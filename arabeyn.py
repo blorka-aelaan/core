@@ -1,25 +1,26 @@
 #!/usr/bin/env python3
-"""arabeyn.py — Ara Beyn: 8 beyin sağlık sinyalini toplar, sadece değişimi İletir.
+"""arabeyn.py — Ara Beyin: bağlı beyin sağlık sinyallerini değişimle iletir.
 
 Mimari:
-  8 beyin → Ara Beyn → (sadece delta) → Üst Beyn
+  sağlık üreten beyinler → Ara Beyin → (yalnızca değişim) → Üst Beyin
 
-Ara Beyn, her beyin'den gelen 0-150 sağlık puanı ve sınıfını toplar.
-Önceki tikle karşılaştırır; puan veya sınıf aynıysa susturur (gürültü filtresi).
-Değişmişse Üst Beyine (callback ile) iletir.
+İlk sağlık sinyali nötr olsa bile iletilir. Aynı puan ve sınıf sonraki
+tiklerde susturulur; bellek içi geçmiş 4096 kayıtla sınırlıdır.
 
 Kayıt: zeka/arabeyn_sinyalleri.jsonl (isteğe bağlı)
 """
 
 import json
-import os
+from collections import deque
 from pathlib import Path
 
 import brain as B
 
+TARIHCE_TAVANI = 4096
+
 
 class AraBeyn:
-    """8 beyin sağlık sinyalinin toplayıcı ve delta filtresi katmanı."""
+    """Bağlı beyin sağlık sinyallerinin toplayıcı ve delta filtresi katmanı."""
 
     def __init__(self, ust_callback=None, log_yol=None):
         """
@@ -28,16 +29,15 @@ class AraBeyn:
         log_yol:      Her sinyal güncellemesinin yazılacağı JSONL dosyası.
         """
         self.beyinler = {}            # {"ag": Brain, "damak": Brain, ...}
-        # Nötr başlangıç: (Normal, 75) — ilk güncellemede gerçek değerle karşılaştırılır.
-        self.son_sinyaller = {}       # {"beyin_adi": (puan, sinif_idx)}
+        self.son_sinyaller = {}       # {"beyin_adi": None | (puan, sinif_idx)}
         self.ust_callback = ust_callback
         self.log_yol = log_yol
-        self.tarihce = []             # (tick, beyin_adi, puan, sinif_idx, degisti)
+        self.tarihce = deque(maxlen=TARIHCE_TAVANI)
 
     def bagla(self, beyin_adi, beyin):
         """Bir beyni Ara Beyine bağlar."""
         self.beyinler[beyin_adi] = beyin
-        self.son_sinyaller[beyin_adi] = (75, 1)  # nötr: Normal, 75
+        self.son_sinyaller[beyin_adi] = None
 
     def guncelle(self, beyin_adi, durum, tick):
         """Beyin sağlık sinyalini üretir; değişmişse Üst Beyine iletir.
@@ -79,16 +79,21 @@ class AraBeyn:
 
     def durum_raporu(self):
         """Tüm bağlı beyinlerin son sağlık durumunu döndürür."""
-        return {
-            ad: {"puan": p, "sinif": B.SINIFLAR[s] if s is not None else None}
-            for ad, (p, s) in self.son_sinyaller.items()
-        }
+        rapor = {}
+        for ad, sinyal in self.son_sinyaller.items():
+            if sinyal is None:
+                rapor[ad] = {"puan": None, "sinif": None}
+            else:
+                puan, sinif_idx = sinyal
+                rapor[ad] = {
+                    "puan": puan,
+                    "sinif": B.SINIFLAR[sinif_idx],
+                }
+        return rapor
 
 
 # --------------------------------------------------------------- Testler
 if __name__ == "__main__":
-    import tempfile
-
     hata = []
 
     def kontrol(kosul, mesaj):
@@ -97,7 +102,7 @@ if __name__ == "__main__":
         else:
             print("  ok: %s" % mesaj[:70])
 
-    # 8 sahte beyin (brain örnekleri)
+    # Sağlık sinyali üreten örnek beyinler
     b1 = B.Brain(seed=1)
     b2 = B.Brain(seed=2)
 

@@ -15,6 +15,7 @@ Mimari
 - ``LearningState``: Öğrenme durumu (seviye, geçmiş, ağırlıklar) diske
                      kalıcılaşır (atomik yazma).
 - ``AssemblyLearner``: Zaman sınırlı öğrenme döngüsünü koordine eder.
+                     ``durum_raporu`` başarı/öğrenme ölçümlerini sınıfsız verir.
 - CLI:               ``--dakika``, ``--kiyas``, ``--rapor``, ``--seed``,
                      ``--kok`` seçenekleri.
 
@@ -35,21 +36,12 @@ import math
 import os
 import random
 import re
+import threading
 import sys
 import time
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional, Sequence, Set, Tuple
-
-
-
-# Gerçek beden erişim doğrulayıcı (openat/read/write/exit_group BPF allow-list).
-# Mevcut strict seccomp (sadece read/write/exit/sigreturn) ile open, read gibi
-# syscall'lar engellenir. Bu modül gerçek dosya erişimine izin veren bir alternatif sunar.
-try:
-    from uzuv.asm_dogrula_beden import dene_beden  # type: ignore
-except ImportError:  # pragma: no cover
-    dene_beden = None
 
 logger = logging.getLogger("asm_ogren")
 
@@ -60,6 +52,12 @@ try:
     from .asm_uzuv import AsmUzuv  # type: ignore[no-redef]
 except ImportError:  # pragma: no cover - doğrudan betik olarak çalıştırıldığında
     from asm_uzuv import AsmUzuv  # type: ignore[no-redef,import-not-found]
+
+# X64DatasetAdapter entegrasyonu — rank_ops, validate_form, get_flows erişimi
+try:
+    from .x64_dataset_adapter import X64DatasetAdapter  # type: ignore
+except ImportError:  # doğrudan betik olarak çalıştırıldığında
+    from x64_dataset_adapter import X64DatasetAdapter  # type: ignore
 
 
 # --------------------------------------------------------------------------- Sabitler
@@ -83,6 +81,7 @@ MAX_MEMORY_BYTES: int = 2 * 1024 * 1024 * 1024
 MAX_STEPS: int = 1000
 BEAM_WIDTH: int = 128
 CURRICULUM_MAX_LEVEL: int = 4
+SEVIYE_BUTCELERI: Dict[int, int] = {1: 15000, 2: 45000, 3: 120000, 4: 200000}
 
 # System V AMD64 çağrı kuralı: ilk 6 tamsayı argümanı.
 ARG_REGISTER: Tuple[str, ...] = ("rdi", "rsi", "rdx", "rcx", "r8", "r9")
@@ -113,6 +112,7 @@ OP = Tuple[str, str, Callable[[Dict[str, Any]], None]]
 
 __all__ = [
     "MASK", "REGISTERS", "INPUT_POOL", "BEAM_WIDTH", "CURRICULUM_MAX_LEVEL",
+    "SEVIYE_BUTCELERI",
     "OP", "CurriculumLevel", "Task", "SolveResult", "WeightTable",
     "LearningState", "Emulator", "TaskGenerator", "BeamSearchSolver",
     "AssemblyLearner", "build_ops", "ops_for_level", "context_key",
@@ -139,14 +139,16 @@ def _family_of(code: str) -> Optional[str]:
 
 def _mov_reg(dest: str, src: str) -> Callable[[Dict[str, Any]], None]:
     def fn(state: Dict[str, Any]) -> None:
-        state[dest] = state[src]
+        if dest != "rsp":
+            state[dest] = state.get(src, 0)
 
     return fn
 
 
 def _mov_imm(dest: str, value: int) -> Callable[[Dict[str, Any]], None]:
     def fn(state: Dict[str, Any]) -> None:
-        state[dest] = value & MASK
+        if dest != "rsp":
+            state[dest] = value & MASK
 
     return fn
 
@@ -154,7 +156,8 @@ def _mov_imm(dest: str, value: int) -> Callable[[Dict[str, Any]], None]:
 def _binary_op(dest: str, src: str,
                op: Callable[[int, int], int]) -> Callable[[Dict[str, Any]], None]:
     def fn(state: Dict[str, Any]) -> None:
-        state[dest] = op(state[dest], state[src])
+        if dest != "rsp":
+            state[dest] = op(state.get(dest, 0), state.get(src, 0))
 
     return fn
 
@@ -162,31 +165,54 @@ def _binary_op(dest: str, src: str,
 def _binary_imm(dest: str, value: int,
                 op: Callable[[int, int], int]) -> Callable[[Dict[str, Any]], None]:
     def fn(state: Dict[str, Any]) -> None:
-        state[dest] = op(state[dest], value)
+        if dest != "rsp":
+            state[dest] = op(state.get(dest, 0), value)
 
     return fn
 
 
 def _lea(dest: str, src: str, scale: int) -> Callable[[Dict[str, Any]], None]:
     def fn(state: Dict[str, Any]) -> None:
-        state[dest] = (state[src] * (1 + scale)) & MASK
+        if dest != "rsp":
+            state[dest] = (state.get(src, 0) * (1 + scale)) & MASK
 
     return fn
 
 
 def _shift_imm(dest: str, value: int, left: bool) -> Callable[[Dict[str, Any]], None]:
     def fn(state: Dict[str, Any]) -> None:
-        if left:
-            state[dest] = (state[dest] << value) & MASK
-        else:
-            state[dest] = state[dest] >> value
+        if dest != "rsp":
+            if left:
+                state[dest] = (state.get(dest, 0) << value) & MASK
+            else:
+                state[dest] = state.get(dest, 0) >> value
+
+    return fn
+
+
+def _sar_imm(dest: str, value: int) -> Callable[[Dict[str, Any]], None]:
+    def fn(state: Dict[str, Any]) -> None:
+        if dest != "rsp":
+            v = state.get(dest, 0) & MASK
+            if v & (1 << 63):
+                v -= (1 << 64)
+            state[dest] = (v >> value) & MASK
+
+    return fn
+
+
+def _xchg_reg(ra: str, rb: str) -> Callable[[Dict[str, Any]], None]:
+    def fn(state: Dict[str, Any]) -> None:
+        if ra != "rsp" and rb != "rsp":
+            state[ra], state[rb] = state.get(rb, 0), state.get(ra, 0)
 
     return fn
 
 
 def _unary(dest: str, op: Callable[[int], int]) -> Callable[[Dict[str, Any]], None]:
     def fn(state: Dict[str, Any]) -> None:
-        state[dest] = op(state[dest]) & MASK
+        if dest != "rsp":
+            state[dest] = op(state.get(dest, 0)) & MASK
 
     return fn
 
@@ -250,7 +276,8 @@ def _mem_write_imm(ra: str, value: int) -> Callable[[Dict[str, Any]], None]:
 
 def _mem_read_reg(ra: str, rb: str) -> Callable[[Dict[str, Any]], None]:
     def fn(state: Dict[str, Any]) -> None:
-        state[ra] = state["bellek"].read_u64(state[rb])
+        if ra != "rsp":
+            state[ra] = state["bellek"].read_u64(state[rb])
 
     return fn
 
@@ -279,8 +306,7 @@ def build_ops() -> List[OP]:
     # --- Register ⇄ Register / Register ⇄ Immidiate ---
     for dest in REGISTERS:
         for src in REGISTERS:
-            if dest != src:
-                add("mov:rr", f"mov {dest}, {src}", _mov_reg(dest, src))
+            add("mov:rr", f"mov {dest}, {src}", _mov_reg(dest, src))
             for mnemonic, op in BINARY_OPS.items():
                 add(f"{mnemonic}:rr", f"{mnemonic} {dest}, {src}",
                     _binary_op(dest, src, op))
@@ -292,9 +318,17 @@ def build_ops() -> List[OP]:
             for mnemonic, op in BINARY_OPS.items():
                 add(f"{mnemonic}:ri", f"{mnemonic} {dest}, {value}",
                     _binary_imm(dest, value, op))
+        for src in REGISTERS:
+            if dest != src and dest != "rsp" and src != "rsp":
+                add("xchg:rr", f"xchg {dest}, {src}", _xchg_reg(dest, src))
         for value in (1, 2, 3):
             add("shl:ri", f"shl {dest}, {value}", _shift_imm(dest, value, True))
             add("shr:ri", f"shr {dest}, {value}", _shift_imm(dest, value, False))
+            add("sar:ri", f"sar {dest}, {value}", _sar_imm(dest, value))
+        if dest != "rsp":
+            add("shl:rcl", f"shl {dest}, cl", lambda state, d=dest: state.__setitem__(d, (state[d] << (state.get("rcx", 0) & 63)) & MASK))
+            add("shr:rcl", f"shr {dest}, cl", lambda state, d=dest: state.__setitem__(d, state[d] >> (state.get("rcx", 0) & 63)))
+            add("sar:rcl", f"sar {dest}, cl", lambda state, d=dest: _sar_imm(d, state.get("rcx", 0) & 63)(state))
         for mnemonic, op in UNARY_OPS.items():
             add(f"{mnemonic}:r", f"{mnemonic} {dest}", _unary(dest, op))
 
@@ -305,6 +339,7 @@ def build_ops() -> List[OP]:
         for rb in REGISTERS:
             add("mov:ra-[rb]", f"mov {ra}, [{rb}]", _mem_read_reg(ra, rb))
             add("mov:[ra]-rb", f"mov [{ra}], {rb}", _mem_write_reg(ra, rb))
+            add("add:ra-[rb]", f"add {ra}, [{rb}]", lambda state, ra=ra, rb=rb: state.__setitem__(ra, (state[ra] + state["bellek"].read_u64(state[rb])) & MASK) if ra != "rsp" else None)
 
     # --- Bayrak işlemleri (yazmacı değiştirmez, sadece ZF/CF/OF) ---
     def _cmp(state: Dict[str, Any], ra: str, rb: str) -> None:
@@ -328,7 +363,7 @@ def build_ops() -> List[OP]:
                 lambda state, ra=ra, rb=rb: _test(state, ra, rb))
 
     # --- Etiket ve atlama (pc tabanlı akış kontrolü) ---
-    LABELS = ("dongu", "son", "baslangic", "kontrol", "cikis")
+    LABELS = ("dongu", "son", "baslangic", "kontrol", "cikis", "l1", "l2")
     for etiket in LABELS:
         add(f"label:{etiket}", f"{etiket}:",
             lambda state, etiket=etiket: None)
@@ -345,6 +380,8 @@ def build_ops() -> List[OP]:
             lambda state, etiket=etiket: state.__setitem__(
                 "pc", state["_label_pos"].get(etiket, state["pc"] + 1))
             if state["ZF"] == 0 else None)
+        add("jc", f"jc {etiket}", lambda state, etiket=etiket: state.__setitem__("pc", state["_label_pos"].get(etiket, state["pc"] + 1)) if state["CF"] == 1 else None)
+        add("jnc", f"jnc {etiket}", lambda state, etiket=etiket: state.__setitem__("pc", state["_label_pos"].get(etiket, state["pc"] + 1)) if state["CF"] == 0 else None)
 
     # --- Yığın işlemleri (push, pop, call, ret) ---
     for ra in REGISTERS:
@@ -471,10 +508,10 @@ def _curriculum() -> Dict[int, CurriculumLevel]:
              "mov:[ra]-imm5", "mov:[ra]-imm10",
              "add:rr", "add:ri", "sub:rr", "sub:ri", "imul:rr", "imul:ri",
              "xor:rr", "xor:ri", "and:rr", "and:ri", "or:rr", "or:ri",
-             "neg:r", "not:r", "inc:r", "dec:r", "shl:ri", "shr:ri", "lea:r",
+             "neg:r", "not:r", "inc:r", "dec:r", "shl:ri", "shr:ri", "sar:ri", "shl:rcl", "shr:rcl", "sar:rcl", "xchg:rr", "lea:r",
              "cmp:rr", "test:rr",
              "push:", "pop:", "call:", "ret",
-             "jmp", "jz", "jnz", "label:",
+             "jmp", "jz", "jnz", "jc", "jnc", "label:", "add:ra-[rb]",
              "syscall"),
             memory=True, flags=True, jumps=True, stack=True, syscall=True,
             max_instructions=10,
@@ -514,6 +551,7 @@ class Task:
     code: str
     training: List[Dict[str, Any]]
     secret: List[Dict[str, Any]]
+    flow_id: Optional[str] = None
 
 
 @dataclass
@@ -527,6 +565,26 @@ class SolveResult:
     attempts_detail: Dict[str, int]
     successful_detail: Dict[str, int]
     timed_out: bool = False
+    kaynak: str = "beam"
+    """Çözümü hangi arama buldu: "beam" ya da "bfs"."""
+
+
+def _verified_family_evidence(result: SolveResult) -> Dict[str, Tuple[int, int]]:
+    """Return one task-level observation per explored family, labeled by the verified program."""
+    if not result.solved:
+        return {}
+    solved_families = {
+        family for code in (result.program or [])
+        if (family := _family_of(code)) is not None
+    }
+    observed_families = {
+        family for family, count in result.attempts_detail.items() if count > 0
+    }
+    observed_families.update(solved_families)
+    return {
+        family: (int(family in solved_families), 1)
+        for family in observed_families
+    }
 
 
 # --------------------------------------------------------------------------- Bağlam anahtarı
@@ -549,7 +607,7 @@ def _iliski_turu(training: Sequence[Dict[str, Any]]) -> str:
             v_in = int(girdi.get(reg, 0)) & MASK
             v_out = int(çıkış.get(reg, v_in)) & MASK
             if v_out == v_in:
-                türler.append("a")
+                continue
             elif v_out == (v_in + 1) & MASK:
                 türler.append("+")
             elif v_out == (v_in - 1) & MASK:
@@ -560,11 +618,11 @@ def _iliski_turu(training: Sequence[Dict[str, Any]]) -> str:
                 türler.append("n")
             else:
                 türler.append("?")
-        out.append("".join(türler))
+        out.append("".join(sorted(türler)) if türler else "id")
     return ",".join(out)
 
 
-def context_key(training: Sequence[Dict[str, Any]]) -> tuple[str, str]:
+def context_key(training: Sequence[Dict[str, Any]], level: Optional[int] = None) -> tuple[str, str]:
     """(fine_context, coarse_context) ikilisi döndürür.
 
     fine: mevcut özel yazmaç/bayrak imzası.
@@ -607,8 +665,10 @@ def context_key(training: Sequence[Dict[str, Any]]) -> tuple[str, str]:
     registers_key = ",".join(registers)
     flags_key = ",".join(flags)
     bits = "".join("1" if feature else "0" for feature in features)
-    fine = f"v2:r[{registers_key}]:f[{flags_key}]:{bits}"
-    coarse = f"v3:L:{_iliski_turu(training)}"
+    seviye_etiketi = f"l{level}:" if level is not None else ""
+    fine = f"v2:{seviye_etiketi}r[{registers_key}]:f[{flags_key}]:{bits}"
+    coarse_level = str(level) if level is not None else "unknown"
+    coarse = f"v4:L{coarse_level}:{_iliski_turu(training)}"
     return fine, coarse
 
 
@@ -679,7 +739,7 @@ def _gorev_ozellik_vektoru(training: Sequence[Dict[str, Any]],
 
     # 44-47: Bellek erişimi varlığı
     has_memory = any(
-        "[" in str(ex.get("cikti", {})) for ex in training
+        "bellek" in ex.get("cikti", {}) or "bellek_girdi" in ex for ex in training
     )
     if has_memory:
         v[44] = 1.0
@@ -688,51 +748,406 @@ def _gorev_ozellik_vektoru(training: Sequence[Dict[str, Any]],
     return v
 
 
+BF_PAY: float = float(os.environ.get("ASM_BF_PAY", "0.25"))
+"""Beam öncesi kaba kuvvet aşamalarının bütçe payı."""
+
+
 # --------------------------------------------------------------------------- Ağırlık tablosu
 
 
 @dataclass
 class WeightTable:
-    """Bağlamsal op-aile ağırlıkları: {baglam: {aile: [isabet, deneme]}}.
+    """Bağlamsal op-aile ağırlıkları: {bağlam: {aile: [başarı, gözlem]}}.
 
-    Ağırlık = (isabet + 1) / (deneme + 10). Görülmemiş bağlamda hepsi eşittir.
+    Başarı, doğrulanmış programda kullanılan aileyi; gözlem, çözülmüş görevde
+    aranan aileyi belirtir. Başarısız arama dalları negatif etiket sayılmaz.
     """
 
     records: Dict[str, Dict[str, List[int]]] = field(default_factory=dict)
 
+    # İki gözlemlik bağlam ortalaması öncülü, az veride lift'i nötre çeker.
+    LIFT_ONSEL = 2.0
+    LIFT_ALT = 0.2
+    LIFT_UST = 5.0
+    NOTR = 0.1
+
     def weights(self, ctx_fine: str, families: Sequence[str],
                 ctx_coarse: Optional[str] = None) -> Dict[str, float]:
-        """Her aile için normalized ağırlık döndürür."""
-        row = self.records.get(ctx_fine, {})
-        sonuç: Dict[str, float] = {}
-        for a in families:
-            w = (row.get(a, [0, 0])[0] + 1) / (row.get(a, [0, 0])[1] + 10)
-            sonuç[a] = max(w, 0.05)  # Alt sınır: başarısızlıkla ağırlık sıfıra yaklaşmasın
+        """Return smoothed, context-relative success rates (neutral weight is 0.1)."""
+        def valid_counts(raw: Any) -> Dict[str, Tuple[int, int]]:
+            if not isinstance(raw, dict):
+                return {}
+            counts: Dict[str, Tuple[int, int]] = {}
+            for family, value in raw.items():
+                if (not isinstance(family, str)
+                        or not isinstance(value, (list, tuple))
+                        or len(value) != 2):
+                    continue
+                successes, observations = value
+                if (isinstance(successes, bool) or not isinstance(successes, int)
+                        or isinstance(observations, bool) or not isinstance(observations, int)
+                        or observations <= 0 or successes < 0):
+                    continue
+                counts[family] = (min(successes, observations), observations)
+            return counts
 
-        # DÜZELTME: Varsayılan ağırlık 0.1 olduğu için 'not row' kontrolü ile coarse'a düş
-        if ctx_coarse is not None and not row:
-            row_coarse = self.records.get(ctx_coarse, {})
-            if row_coarse:
-                for a in families:
-                    w = (row_coarse.get(a, [0, 0])[0] + 1) / (
-                        row_coarse.get(a, [0, 0])[1] + 10
-                    )
-                    sonuç[a] = max(w, 0.05)
-        return sonuç
+        # Older states used unlevelled v2 fine and v3 coarse keys. Prefer
+        # evidence for the same fine-grained task before broader contexts, but
+        # fall back when it cannot distinguish operation families, so an
+        # uninformative new context does not hide prior learning.
+        contexts = [ctx_fine]
+        legacy_fine = re.fullmatch(r"v2:l[1-4]:(.+)", ctx_fine)
+        if legacy_fine:
+            contexts.append(f"v2:{legacy_fine.group(1)}")
+        if ctx_coarse is not None:
+            contexts.append(ctx_coarse)
+        legacy_coarse = (
+            re.fullmatch(r"v4:L[1-4]:(.*)", ctx_coarse)
+            if ctx_coarse is not None else None
+        )
+        if legacy_coarse:
+            contexts.append(f"v3:L:{legacy_coarse.group(1)}")
 
-    def record_attempts(self, ctx: str, attempts: Dict[str, Tuple[int, int]]) -> None:
-        """Deneme ve başarı sayılarını kaydeder.
+        def weighted_counts(
+            candidate: Dict[str, Tuple[int, int]],
+        ) -> Tuple[Dict[str, Tuple[int, int]], float]:
+            total_successes = sum(successes for successes, _ in candidate.values())
+            total_observations = sum(
+                observations for _, observations in candidate.values()
+            )
+            if not total_successes or not total_observations:
+                return {}, 0.0
+            return candidate, total_successes / total_observations
 
-        attempts = {aile: (successful_attempts, total_attempts)}
-        row = [0] = başarılı deneme sayısı, [1] = toplam deneme sayısı
-        """
+        def family_weight(
+            candidate: Dict[str, Tuple[int, int]], rate: float, family: str,
+        ) -> float:
+            successes, observations = candidate.get(family, (0, 0))
+            if observations == 0:
+                return self.NOTR
+            posterior = (
+                successes + self.LIFT_ONSEL * rate
+            ) / (observations + self.LIFT_ONSEL)
+            lift = max(self.LIFT_ALT, min(self.LIFT_UST, posterior / rate))
+            return self.NOTR * lift
+
+        counts: Dict[str, Tuple[int, int]] = {}
+        baseline = 0.0
+        first_informative: Optional[
+            Tuple[Dict[str, Tuple[int, int]], float]
+        ] = None
+        selection_families = tuple(dict.fromkeys((*families, *AILELER)))
+        for context in dict.fromkeys(contexts):
+            candidate, rate = weighted_counts(
+                valid_counts(self.records.get(context))
+            )
+            if candidate:
+                if first_informative is None:
+                    first_informative = (candidate, rate)
+                scores = {
+                    family_weight(candidate, rate, family)
+                    for family in selection_families
+                }
+                if len(scores) > 1:
+                    counts, baseline = candidate, rate
+                    break
+
+        if not counts and first_informative is not None:
+            counts, baseline = first_informative
+
+        sonuc: Dict[str, float] = {}
+        for family in families:
+            if baseline == 0.0:
+                sonuc[family] = self.NOTR
+            else:
+                sonuc[family] = family_weight(counts, baseline, family)
+        return sonuc
+
+    def record_attempts(self, ctx: str, evidence: Dict[str, Any]) -> None:
+        """Accumulate task-level (verified successes, observed tasks) evidence."""
         row = self.records.setdefault(ctx, {})
-        for aile, (successful, total) in attempts.items():
-            row.setdefault(aile, [0, 0])[0] += successful
-            row.setdefault(aile, [0, 0])[1] += total
+        if not isinstance(row, dict):
+            raise ValueError(f"invalid weight context: {ctx!r}")
+        for family, value in evidence.items():
+            if isinstance(value, (tuple, list)) and len(value) == 2:
+                successes, observations = value
+            elif isinstance(value, (int, bool)):
+                successes, observations = int(bool(value)), 1
+            else:
+                raise TypeError(f"invalid evidence for family {family!r}")
+            if (isinstance(successes, bool) or not isinstance(successes, int)
+                    or isinstance(observations, bool) or not isinstance(observations, int)
+                    or successes < 0 or observations < 0):
+                raise ValueError(f"evidence counts must be non-negative integers for {family!r}")
+            observations = max(successes, observations)
+            if observations == 0:
+                continue
+
+            previous = row.get(family, [0, 0])
+            if (not isinstance(previous, (list, tuple)) or len(previous) != 2
+                    or any(isinstance(count, bool) or not isinstance(count, int) or count < 0
+                           for count in previous)):
+                raise ValueError(f"invalid stored evidence for family {family!r}")
+            old_successes, old_observations = previous
+            # Legacy rows had a success count but always stored zero observations;
+            # those unverifiable counts must not overwhelm the corrected model.
+            if old_observations == 0:
+                old_successes = 0
+            else:
+                old_successes = min(old_successes, old_observations)
+            row[family] = [
+                old_successes + successes,
+                old_observations + observations,
+            ]
 
 
-# --------------------------------------------------------------------------- Nöral beyin entegrasyonu (nn_ana rehberi)
+# ============================================================================
+# X64DatasetAdapter entegrasyonu: validate_form + rank_ops + WeightTable
+# ============================================================================
+
+_FLOW_CONTROL_CODES = {"jmp", "jz", "jnz", "call", "ret", "push", "pop", "syscall"}
+
+
+def _operand_form_tipi(operand: str) -> str:
+    op = operand.strip().lower()
+    if op.startswith("[") and op.endswith("]"):
+        return "[MEM]"
+    if op in REGISTERS or op in ("al", "bl", "cl", "dl", "sil", "dil", "bpl", "spl"):
+        return "REG"
+    if op.lstrip("-").isdigit() or op.startswith("0x"):
+        return "IMM"
+    return "LABEL"
+
+
+def _extract_op_and_form(candidate: Any) -> tuple[str, str | None]:
+    """Aday komut kaydından (op, form) ikilisini X64DatasetAdapter formatında çıkarır."""
+    if isinstance(candidate, dict):
+        op = str(candidate.get("op", "")).upper()
+        form = candidate.get("form")
+        return op, (str(form) if form is not None else None)
+    
+    raw = ""
+    if isinstance(candidate, (tuple, list)) and len(candidate) >= 2:
+        raw = str(candidate[1]).strip()
+    else:
+        raw = str(candidate).strip()
+
+    if not raw or raw.endswith(":"):
+        return "", None
+
+    parts = raw.split(None, 1)
+    op = parts[0].upper()
+    if len(parts) == 1:
+        return op, "NO_ARG"
+    
+    args = [a.strip() for a in parts[1].split(",")]
+    form = ",".join(_operand_form_tipi(a) for a in args)
+    return op, form
+
+
+def filter_and_rank_candidates(
+    candidates: list[Any],
+    adapter: Any,
+    weight_table: Any = None,
+    *,
+    prefer_flag_change: bool = False,
+    ctx_fine: str = "",
+    ctx_coarse: str | None = None,
+) -> tuple[list[Any], list[tuple[Any, str | None]]]:
+    """Aday komutları gramerle filtreler, ardından rank_ops ve WeightTable ile sıralar."""
+    valid_candidates: list[Any] = []
+    rejected: list[tuple[Any, str | None]] = []
+
+    for cand in candidates:
+        op, form = _extract_op_and_form(cand)
+        if not op:
+            continue
+        is_valid, fix_hint = adapter.validate_form(op, form)
+        if is_valid:
+            valid_candidates.append(cand)
+        else:
+            rejected.append((cand, fix_hint))
+
+    if not valid_candidates:
+        return [], rejected
+
+    op_list = [_extract_op_and_form(c)[0] for c in valid_candidates]
+    ranked_ops = adapter.rank_ops(op_list, prefer_flag_change=prefer_flag_change)
+    rank_index: dict[str, int] = {}
+    for idx, op_name in enumerate(ranked_ops):
+        if op_name not in rank_index:
+            rank_index[op_name] = idx
+
+    _w_cache: dict[str, float] = {}
+    if weight_table is not None:
+        if hasattr(weight_table, "weights"):
+            fams = list({c[0] for c in valid_candidates if isinstance(c, (tuple, list)) and c})
+            if fams:
+                _w_cache = weight_table.weights(ctx_fine, fams, ctx_coarse)
+        elif isinstance(weight_table, dict):
+            _w_cache = {str(k): float(v) for k, v in weight_table.items() if isinstance(v, (int, float))}
+
+    def _weight_score(cand: Any) -> float:
+        if weight_table is None:
+            return 0.0
+        if isinstance(cand, (tuple, list)) and cand and cand[0] in _w_cache:
+            return float(_w_cache[cand[0]])
+        op, _form = _extract_op_and_form(cand)
+        if hasattr(weight_table, "get"):
+            val = weight_table.get(cand, weight_table.get(op, 0.0))
+        elif hasattr(weight_table, "weight"):
+            val = weight_table.weight(cand)
+        else:
+            val = 0.0
+        try:
+            return float(val)
+        except (TypeError, ValueError):
+            return 0.0
+
+    max_rank = max(1, len(rank_index))
+    ordered = sorted(
+        valid_candidates,
+        key=lambda c: (
+            -_weight_score(c) + 0.05 * (rank_index.get(_extract_op_and_form(c)[0], max_rank) / max_rank),
+            _extract_op_and_form(c)[0],
+        ),
+    )
+    return ordered, rejected
+
+
+# ============================================================================
+# SymbolicFlowPruner — 03_x64_flows_symbolic.jsonl tabanlı erken budama
+# ============================================================================
+
+
+class SymbolicFlowPruner:
+    """Akış işlemlerini önceliklendirir ve kanıtlanabilir bayrak çelişkilerini budar."""
+
+    def __init__(self, flows: list[dict[str, Any]]) -> None:
+        self.flows = flows
+        self._flow_ops_by_id: dict[str, set[str]] = {}
+        self._all_flow_ops: set[str] = set()
+
+        for flow in flows:
+            flow_id = str(
+                flow.get("id")
+                or flow.get("name")
+                or flow.get("flow_id")
+                or ""
+            )
+            ops = self._extract_flow_ops(flow)
+            if flow_id:
+                self._flow_ops_by_id[flow_id] = ops
+            self._all_flow_ops.update(ops)
+
+    @staticmethod
+    def _normalize_op(op: Any) -> str:
+        text = str(op).strip()
+        if not text:
+            return ""
+        token = text.split(maxsplit=1)[0].upper()
+        return token.split(":", 1)[0]
+
+    @classmethod
+    def _extract_flow_ops(cls, flow: dict[str, Any]) -> set[str]:
+        found: set[str] = set()
+        for key in ("seq", "steps", "ops", "pattern"):
+            val = flow.get(key)
+            if isinstance(val, list):
+                for item in val:
+                    if isinstance(item, dict) and "op" in item:
+                        op = cls._normalize_op(item["op"])
+                        if op:
+                            found.add(op)
+                    elif isinstance(item, str):
+                        op = cls._normalize_op(item.replace(",", " "))
+                        if op:
+                            found.add(op)
+        return found
+
+    def flow_ops(self, flow_id: Optional[str]) -> set[str]:
+        if not flow_id:
+            return set()
+        return self._flow_ops_by_id.get(flow_id, set())
+
+    def should_prune(
+        self,
+        path_ops: list[str],
+        *,
+        level: int = 1,
+        mode: str = "normal",
+        target_flow_id: str | None = None,
+        current_flags: dict[str, Any] | None = None,
+        expected_flags: dict[str, Any] | None = None,
+        is_complete: bool = False,
+    ) -> tuple[bool, str | None]:
+        """Tamamlanmış adayın kanıtlanabilir bayrak çelişkisini döndürür.
+
+        Tam modda (mode == "tam" ve target_flow_id mevcut) akış dışındaki
+        op'ları da budar: eğer path_ops içinde akıştan gelen op kümesinde
+        bulunmayan bir op varsa, bu dalı keser. Bu sayede tam mod,
+        ağırlık modunun önüne geçer.
+        """
+        if level < 2 and mode.lower() != "tam":
+            return False, None
+
+        upper_ops = [self._normalize_op(op) for op in path_ops if op]
+        upper_ops = [op for op in upper_ops if op]
+        if not upper_ops:
+            return False, None
+
+        # --- Akış deseni eşleşmesi (tam modda kesin kural) ---
+        # target_flow_id yoksa (ör. düz görev) tam modda tüm akış op'larını kullan.
+        if mode.lower() == "tam":
+            flow_ops = self.flow_ops(target_flow_id) if target_flow_id else self._all_flow_ops
+            if flow_ops:
+                for op in upper_ops:
+                    if op not in flow_ops:
+                        return True, f"flow_mismatch:{op}"
+
+        if is_complete and current_flags and expected_flags:
+            for flag, exp_val in expected_flags.items():
+                if exp_val is not None and flag in current_flags:
+                    if current_flags[flag] != exp_val and len(upper_ops) >= 3:
+                        return True, f"flag_conflict:{flag}"
+
+        return False, None
+
+
+# ============================================================================
+# build_flow_tasks — 03_x64_flows_symbolic.jsonl'dan görev üretimi
+# ============================================================================
+
+
+def build_flow_tasks(
+    flows: list[dict[str, Any]],
+    max_tasks: int | None = None,
+) -> list[dict[str, Any]]:
+    """03_x64_flows_symbolic.jsonl kayıtlarından öğrenim görevleri üretir."""
+    tasks: list[dict[str, Any]] = []
+
+    for idx, flow in enumerate(flows):
+        flow_id = str(flow.get("id") or flow.get("name") or f"FLOW_{idx}")
+        init_state = flow.get("init") or flow.get("in") or {}
+        end_state = flow.get("end") or flow.get("out") or {}
+        seq = flow.get("seq") or flow.get("steps") or []
+
+        tasks.append(
+            {
+                "task_id": f"sym_{flow_id}_{idx}",
+                "source": "03_x64_flows_symbolic.jsonl",
+                "flow_id": flow_id,
+                "level": 2,
+                "init": dict(init_state) if isinstance(init_state, dict) else init_state,
+                "target": dict(end_state) if isinstance(end_state, dict) else end_state,
+                "reference_seq": list(seq) if isinstance(seq, list) else [],
+            }
+        )
+
+        if max_tasks is not None and len(tasks) >= max_tasks:
+            break
+
+    return tasks
 
 
 def _prefix_to_nn_category(prefix: str) -> str:
@@ -859,6 +1274,92 @@ class NNWeightBlender:
 
 
 @dataclass
+class ASMOgretimModel:
+    """Görev özelliklerinden doğrulanmış ASM op ailelerini sıralar."""
+
+    samples: List[Tuple[List[float], str]] = field(default_factory=list)
+    max_samples: int = 4096
+    _sample_keys: Set[Tuple[Tuple[float, ...], str]] = field(
+        default_factory=set, init=False, repr=False
+    )
+
+    def __post_init__(self) -> None:
+        initial = list(self.samples)
+        self.samples = []
+        for features, family in initial:
+            self.add(features, family)
+
+    def add(self, features: Sequence[float], family: str) -> None:
+        vector = tuple(float(value) for value in features)
+        if len(vector) != 48 or not family or not all(math.isfinite(v) for v in vector):
+            return
+        key = (vector, family)
+        if key in self._sample_keys:
+            return
+        self.samples.append((list(vector), family))
+        self._sample_keys.add(key)
+        if len(self.samples) > self.max_samples:
+            removed_features, removed_family = self.samples.pop(0)
+            self._sample_keys.discard((tuple(removed_features), removed_family))
+
+    def tahmin_et(
+        self, features: Sequence[float], top_k: int = 3
+    ) -> List[Tuple[str, float]]:
+        query = [float(value) for value in features]
+        if len(query) != 48 or not all(math.isfinite(v) for v in query):
+            return []
+        query_norm = math.sqrt(sum(value * value for value in query))
+        if query_norm == 0:
+            return []
+
+        scores: Dict[str, float] = {}
+        for sample, family in self.samples:
+            sample_norm = math.sqrt(sum(value * value for value in sample))
+            if sample_norm == 0:
+                continue
+            similarity = sum(a * b for a, b in zip(query, sample)) / (
+                query_norm * sample_norm
+            )
+            if similarity <= 0:
+                continue
+            scores[family] = max(scores.get(family, 0.0), similarity)
+        return sorted(scores.items(), key=lambda item: (-item[1], item[0]))[:max(0, top_k)]
+
+    def save(self, path: Path) -> None:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        temporary = path.with_suffix(path.suffix + ".tmp")
+        payload = {
+            "version": 1,
+            "samples": [
+                {"features": features, "family": family}
+                for features, family in self.samples
+            ],
+        }
+        temporary.write_text(
+            json.dumps(payload, ensure_ascii=False, separators=(",", ":")),
+            encoding="utf-8",
+        )
+        os.replace(temporary, path)
+
+    @classmethod
+    def load(cls, path: Path) -> "ASMOgretimModel":
+        if not path.exists():
+            return cls()
+        payload = json.loads(path.read_text(encoding="utf-8"))
+        if not isinstance(payload, dict) or payload.get("version") != 1:
+            raise ValueError(f"unsupported ASM model format: {path}")
+        model = cls()
+        for sample in payload.get("samples", []):
+            if not isinstance(sample, dict):
+                continue
+            features = sample.get("features")
+            family = sample.get("family")
+            if isinstance(features, list) and isinstance(family, str):
+                model.add(features, family)
+        return model
+
+
+@dataclass
 class LearningState:
     """Kalıcı öğrenme durumu (asm_ogren.json)."""
 
@@ -866,11 +1367,30 @@ class LearningState:
     weights: WeightTable = field(default_factory=WeightTable)
     history: List[Dict[str, Any]] = field(default_factory=list)
     max_length: int = 1
+    level_max_length: Dict[int, int] = field(default_factory=lambda: {1: 1, 2: 1, 3: 1, 4: 1})
+    level_start_idx: int = 0
     max_level: int = 1
     total_tasks: int = 0
     failures: Dict[str, Set[Tuple[str, ...]]] = field(default_factory=dict)
     primitives: Dict[str, List[str]] = field(default_factory=dict)
     programs: Dict[str, List[List[str]]] = field(default_factory=dict)
+
+    def remember_program(
+        self, contexts: Sequence[str], codes: Sequence[str]
+    ) -> None:
+        program = list(codes)
+        if not program:
+            return
+        for context in dict.fromkeys(contexts):
+            programs = self.programs.setdefault(context, [])
+            if program not in programs:
+                programs.append(program)
+                del programs[:-32]
+            if len(program) == 1:
+                primitives = self.primitives.setdefault(context, [])
+                if program[0] not in primitives:
+                    primitives.append(program[0])
+                    del primitives[:-256]
 
     def load(self) -> None:
         """Disktan durumu yükler; dosya yoksa/bozuksa sessizce geri dönülür."""
@@ -879,13 +1399,31 @@ class LearningState:
         except (OSError, ValueError):
             return
         self.max_length = data.get("max_length", 1)
+        self.level_max_length = data.get("level_max_length", {1: 1, 2: 1, 3: 1, 4: 1})
+        if not isinstance(self.level_max_length, dict):
+            self.level_max_length = {1: 1, 2: 1, 3: 1, 4: 1}
+        else:
+            self.level_max_length = {int(k): v for k, v in self.level_max_length.items()}
+        self.level_start_idx = data.get("level_start_idx", 0)
         self.max_level = data.get("max_level", 1)
         self.total_tasks = data.get("total_tasks", 0)
         raw_failures = data.get("failures", {})
-        self.failures = {
-            k: {tuple(x) for x in v} for k, v in raw_failures.items()
-        }
-        self.primitives = data.get("primitives", {})
+        self.failures = {}
+        if isinstance(raw_failures, dict):
+            for k, v in raw_failures.items():
+                if not isinstance(k, str) or not isinstance(v, list):
+                    continue
+                values = {tuple(x) for x in v if isinstance(x, list)}
+                if values:
+                    self.failures[k] = set(list(values)[-200:])
+        raw_primitives = data.get("primitives", {})
+        self.primitives = {}
+        if isinstance(raw_primitives, dict):
+            for k, v in raw_primitives.items():
+                if isinstance(k, str) and isinstance(v, list):
+                    strings = [x for x in v if isinstance(x, str)]
+                    if strings:
+                        self.primitives[k] = list(dict.fromkeys(strings))[-256:]
         raw_programs = data.get("programs", {})
         self.programs = {
             ctx: [
@@ -897,14 +1435,40 @@ class LearningState:
             if isinstance(ctx, str) and isinstance(candidates, list)
         } if isinstance(raw_programs, dict) else {}
         self.weights.records = data.get("bagil", {})
-        self.history = data.get("gecmis", [])
+        raw_history = data.get("gecmis", [])
+        if not isinstance(raw_history, list):
+            logger.warning("ASM öğrenme geçmişi liste değil; geçmiş sıfırlandı")
+            self.history = []
+            return
+        self.history = [
+            dict(record) for record in raw_history
+            if _gecmis_kaydi_gecerli(record)
+        ]
+        if len(self.history) != len(raw_history):
+            logger.warning(
+                "ASM öğrenme geçmişinde %d bozuk kayıt atlandı",
+                len(raw_history) - len(self.history),
+            )
 
     def save(self, keep_history: int = 300) -> None:
         """Durumu atomik olarak diske yazar (geçmişi son ``keep_history``'ye kırpır)."""
+        for k, values in self.failures.items():
+            if len(values) > 200:
+                values = set(list(values)[-200:])
+            self.failures[k] = values
+        for k, values in self.primitives.items():
+            if len(values) > 256:
+                self.primitives[k] = list(dict.fromkeys(values))[-256:]
+        for k, values in self.programs.items():
+            if len(values) > 32:
+                self.programs[k] = [list(program) for program in values[-32:]
+                                   if isinstance(program, list)]
         payload = {
             "bagil": self.weights.records,
             "gecmis": self.history[-keep_history:],
             "max_length": self.max_length,
+            "level_max_length": self.level_max_length,
+            "level_start_idx": self.level_start_idx,
             "max_level": self.max_level,
             "total_tasks": self.total_tasks,
             "failures": {k: [list(x) for x in v] for k, v in self.failures.items()},
@@ -990,7 +1554,7 @@ class Emulator:
                 registers: Sequence[str]) -> bool:
         """Programın tüm örnekler için doğru çıkış üretip üretmediğini döndürür."""
         for example in examples:
-            initial = {r: example[r] for r in registers}
+            initial = {r: example.get(r, 0) for r in registers}
             expected = example["cikti"]
             result = self.run(
                 program, initial,
@@ -1000,7 +1564,11 @@ class Emulator:
             )
             if result is None:
                 return False
-            if any(result[key] != expected[key] for key in expected):
+            if any(
+                result[key] != expected[key]
+                for key in expected
+                if key in ("ZF", "CF", "OF", "bellek") or expected[key] != initial.get(key, 0)
+            ):
                 return False
         return True
 
@@ -1012,7 +1580,7 @@ class Emulator:
         """
         points = 0.0
         for example in examples:
-            initial = {r: example[r] for r in registers}
+            initial = {r: example.get(r, 0) for r in registers}
             expected = example["cikti"]
             result = self.run(
                 program, initial,
@@ -1022,13 +1590,89 @@ class Emulator:
             )
             if result is None:
                 continue
-            tutan = sum(1 for key in expected if result[key] == expected[key])
+            tutan = sum(1 for key in expected if result.get(key) == expected[key])
             if tutan == len(expected):
                 points += 1.0
             else:
                 # Kısmi eşleşme bonusu (tam çözümden her zaman küçük kalır)
                 points += 0.5 * (tutan / max(1, len(expected)))
         return points
+
+    def score_yogun(self, program: Sequence[OP],
+                    examples: Sequence[Dict[str, Any]],
+                    registers: Sequence[str]) -> tuple:
+        """Programın örnekler üzerindeki puanını, imzasını ve ara veriyi döner.
+
+        Döner: (tam_eslesme_sayisi, imza_str, ara_puan_float)
+        """
+        tam = 0
+        imza_parts: List[str] = []
+        ara = 0
+        for example in examples:
+            initial = {r: example.get(r, 0) for r in registers}
+            expected = example["cikti"]
+            result = self.run(
+                program, initial,
+                include_flags=any(flag in expected for flag in ("ZF", "CF", "OF")),
+                initial_memory=example.get("bellek_girdi"),
+                include_memory="bellek" in expected,
+            )
+            if result is None:
+                imza_parts.append("0")
+                continue
+            tutan = sum(1 for key in expected if result.get(key) == expected[key])
+            if tutan == len(expected):
+                tam += 1
+                imza_parts.append("1")
+            else:
+                imza_parts.append("0")
+                # Ara puan: değiştirilen bir register'ın yeni değeri,
+                # girişteki herhangi bir register değerine eşitse veri
+                # bağımlılığı vardır (ör. mov rbx, rax). Sabit atamalar
+                # (ör. mov rbx, 5) bu kuralı karşılamaz.
+                input_values = set(initial.values())
+                for reg in registers:
+                    if (
+                        reg in result
+                        and reg in initial
+                        and result[reg] != initial[reg]
+                        and result[reg] in input_values
+                    ):
+                        ara += 1
+        imza = "|".join(imza_parts)
+        return (tam, imza, float(ara))
+
+    def _hamming_puani(
+        self,
+        res: Dict[str, Any],
+        expected: Dict[str, Any],
+        initial: Dict[str, int],
+        degisen_yazmaclar: Set[str],
+    ) -> float:
+        """Hamming benzerliği tabanlı puanlama (v1).
+
+        Sadece gerçekten değişen yazmaçlarda (64 - bit_farki) / 64.0 hesaplar.
+        Değişmesi gereken ama değişmeyen yazmaçlara -0.25 ceza verir.
+        Değişmeyen yazmaçlar (rsp dahil) dışarıda bırakılır — eski davranışta
+        bunlar bedava ~0.44 taban puanı veriyordu.
+        """
+        if not degisen_yazmaclar:
+            return 0.0
+        puan = 0.0
+        for reg in degisen_yazmaclar:
+            if reg not in expected or reg not in res:
+                continue
+            exp_val = expected[reg] & MASK
+            act_val = res[reg] & MASK
+            init_val = initial.get(reg, 0) & MASK
+            # Değişmesi gereken ama değişmeyen yazmaç: ceza
+            if exp_val != init_val and act_val == init_val:
+                puan -= 0.25
+                continue
+            # Hamming benzerliği: (64 - bit_farki) / 64.0
+            bit_farki = bin(exp_val ^ act_val).count("1")
+            puan += (64 - bit_farki) / 64.0
+        return puan / max(1, len(degisen_yazmaclar))
 
 
 # --------------------------------------------------------------------------- Görev üretimi
@@ -1038,10 +1682,19 @@ class TaskGenerator:
     """Müfredat bazlı görev üretir; emülatörle üretir, AsmUzuv ile doğrular."""
 
     def __init__(self, emulator: Emulator, ops: Sequence[OP],
-                 curriculum: Dict[int, CurriculumLevel]) -> None:
+                 curriculum: Dict[int, CurriculumLevel],
+                 adapter: Any = None) -> None:
         self.emulator = emulator
         self.ops = ops
         self.curriculum = curriculum
+        self.adapter: Any = adapter
+        self._flow_task_specs: List[Dict[str, Any]] = []
+        if adapter is not None:
+            try:
+                self._flow_task_specs = build_flow_tasks(adapter.get_flows())
+            except Exception:
+                self._flow_task_specs = []
+        self._flow_idx: int = 0
 
     def _selected_ops(self, level: int) -> List[OP]:
         return ops_for_level(level, self.ops, self.curriculum)
@@ -1061,6 +1714,123 @@ class TaskGenerator:
                 return True
         return False
 
+    @staticmethod
+    def _normalize_flow_line(line: str) -> str:
+        s = line.strip().lower()
+        if s.endswith(":"):
+            return "dongu:" if s == "l0:" else s
+        s = re.sub(r"\bl0\b", "dongu", s)
+        if " " in s:
+            op, args = s.split(None, 1)
+            parts = [a.strip() for a in args.split(",")]
+            pass
+            sep = ", "
+            return f"{op} {sep.join(parts)}"
+        return s
+
+    @staticmethod
+    def _resolve_dynamic_op(norm_line: str, registers: Sequence[str]) -> Optional[OP]:
+        m = re.match(r"^(mov|add|sub|imul|and|or|xor|shl|shr|sar|cmp|test)\s+([a-z0-9]+),\s*(-?\d+)$", norm_line)
+        if not m:
+            return None
+        mnemonic, dest, val_str = m.group(1), m.group(2), m.group(3)
+        if dest not in registers or dest == "rsp":
+            return None
+        val = int(val_str) & MASK
+        if mnemonic == "mov":
+            return ("mov:ri", norm_line, _mov_imm(dest, val))
+        if mnemonic in BINARY_OPS:
+            return (f"{mnemonic}:ri", norm_line, _binary_imm(dest, val, BINARY_OPS[mnemonic]))
+        if mnemonic in ("shl", "shr"):
+            return (f"{mnemonic}:ri", norm_line, _shift_imm(dest, val & 63, mnemonic == "shl"))
+        if mnemonic == "sar":
+            return ("sar:ri", norm_line, _sar_imm(dest, val & 63))
+        if mnemonic == "cmp":
+            def _cmp_imm(state: Dict[str, Any], d: str = dest, v: int = val) -> None:
+                fark = (state[d] - v) & MASK
+                state["ZF"] = 1 if fark == 0 else 0
+                state["CF"] = 1 if state[d] < v else 0
+                state["OF"] = 1 if (((state[d] ^ v) & (1 << 63)) and ((state[d] ^ fark) & (1 << 63))) else 0
+            return ("cmp:ri", norm_line, _cmp_imm)
+        if mnemonic == "test":
+            def _test_imm(state: Dict[str, Any], d: str = dest, v: int = val) -> None:
+                state["ZF"] = 1 if (state[d] & v) == 0 else 0
+                state["CF"] = 0
+                state["OF"] = 0
+            return ("test:ri", norm_line, _test_imm)
+        return None
+
+    def _flow_task_to_task(
+        self,
+        spec: Dict[str, Any],
+        selected_ops: List[OP],
+        registers: Sequence[str],
+        level: Optional[int] = None,
+    ) -> Optional[Task]:
+        code_list = spec.get("reference_seq", [])
+        if not code_list:
+            return None
+        op_by_code: Dict[str, OP] = {}
+        for prefix, k, f in selected_ops:
+            op_by_code.setdefault(k, (prefix, k, f))
+        ordered_program: List[OP] = []
+        norm_codes: List[str] = []
+        for code_line in code_list:
+            key = self._normalize_flow_line(code_line)
+            if key in op_by_code:
+                ordered_program.append(op_by_code[key])
+                norm_codes.append(key)
+            else:
+                dyn = self._resolve_dynamic_op(key, registers)
+                if dyn is not None:
+                    ordered_program.append(dyn)
+                    norm_codes.append(key)
+                else:
+                    return None
+        if not ordered_program:
+            return None
+        init_state = {str(k).lower(): v for k, v in spec.get("init", {}).items()}
+        target_state = {str(k).lower(): v for k, v in spec.get("target", {}).items()}
+        raw_mem = init_state.get("mem")
+        init_mem = None
+        if isinstance(raw_mem, dict):
+            init_mem = {}
+            for addr_s, val_i in raw_mem.items():
+                a = int(addr_s)
+                for off, b in enumerate((int(val_i) & MASK).to_bytes(8, "little")):
+                    init_mem[a + off] = b
+        examples: List[Dict[str, Any]] = []
+        for attempt in range(6):
+            given = {r: int(init_state.get(r, 0)) & MASK for r in registers}
+            if attempt > 0:
+                for r in registers:
+                    if r not in init_state and r != "rsp":
+                        given[r] = (attempt * 17 + len(r)) & MASK
+            result = self.emulator.run(ordered_program, given, include_flags=True, initial_memory=init_mem, include_memory=bool(init_mem))
+            if result is None:
+                return None
+            cikti = {**given}
+            for k, v in result.items():
+                cikti[k] = v
+            for flag in ("zf", "cf", "of"):
+                if flag in target_state:
+                    cikti[flag.upper()] = int(target_state[flag])
+            example = {**given, "cikti": cikti}
+            if init_mem is not None:
+                example["bellek_girdi"] = dict(init_mem)
+            examples.append(example)
+        if len(examples) < 2:
+            return None
+        return Task(
+            level=level if level is not None else int(spec.get("level", 4)),
+            length=len(ordered_program),
+            program=ordered_program,
+            code="\n".join(norm_codes),
+            training=examples[:3],
+            secret=examples[3:],
+            flow_id=str(spec.get("flow_id") or "") or None,
+        )
+
     def generate(self, asm: AsmUzuv, rng: random.Random, level: int,
                  length: int, max_attempts: int = 100,
                  deadline: Optional[float] = None) -> Optional[Task]:
@@ -1074,6 +1844,17 @@ class TaskGenerator:
         n = min(length, max_instructions)
         if n < 1:
             n = 1
+
+        # Seviye 2+ ve flow task spec mevcutsa, %60 ihtimalle sembolik akış
+        # tabanlı görev üret (genelleme çeşitliliği ve tam-mod önceliği için).
+        if level >= 2 and self._flow_task_specs and rng.random() < 0.60:
+            spec = self._flow_task_specs[self._flow_idx % len(self._flow_task_specs)]
+            self._flow_idx += 1
+            flow_task = self._flow_task_to_task(
+                spec, selected_ops, registers, level=level
+            )
+            if flow_task is not None:
+                return flow_task
 
         for _ in range(max_attempts):
             if deadline is not None and time.monotonic() >= deadline:
@@ -1183,6 +1964,31 @@ class TaskGenerator:
             if len(outputs) <= 1:
                 continue  # çıkış sabit, görev ilgisiz
 
+            # === YENİ: Identity (no-op) kontrolü — _reducible'den önce yap,
+            # boş/no-op görevleri en başta ele, görev üretim hızını 2-3 kat artır.
+            identity = True
+            for ex in examples:
+                for ad in registers:
+                    if ad == "rsp":
+                        continue
+                    if ex["cikti"].get(ad, ex.get(ad, 0)) != (ex.get(ad, 0) & MASK):
+                        identity = False
+                        break
+                if not identity:
+                    break
+                # Bayrak ve bellek değişimi de identity mi denetle
+                for flag in ("ZF", "CF", "OF"):
+                    if flag in ex["cikti"] and ex["cikti"][flag] != ex.get(flag, 0):
+                        identity = False
+                        break
+                if not identity:
+                    break
+                if "bellek" in ex["cikti"]:
+                    identity = False
+                    break
+            if identity:
+                continue  # no-op görev, reddet
+
             # Tek-komutluk indirgenebilirlik kontrolü.
             if self._reducible(
                 examples, n, registers, selected_ops, deadline
@@ -1197,6 +2003,63 @@ class TaskGenerator:
             )
         return None
 
+# =============================================================================
+# Davranışsal Tekrar Budaması (Behavioral Deduplication) Yardımcıları
+# =============================================================================
+
+_FLOW_CONTROL_CODES = {"jmp", "jz", "jnz", "call", "ret", "push", "pop", "syscall"}
+
+
+def _dedup_uygun(code) -> bool:
+    """Bir komut veya komut listesinin davranışsal tekrar budamasına uygun
+    olup olmadığını döner.
+
+    Kural: Akış kontrolü (jmp/jz/jnz/call/ret/push/pop/syscall) içeren
+    komutlar dedup imzasından dışlanır; çünkü aynı ara
+    durumu üretse de gerçekte farklı davranışlar sergileyebilirler.
+    """
+    if isinstance(code, (list, tuple)):
+        return all(_dedup_uygun(c) for c in code)
+    c = code.lower()
+    # Etiket tanımları (":" ile biten) ve akış kontrolü komutları dedup'a uygun değil
+    if c.endswith(":"):
+        return False
+    return not any(fc in c for fc in _FLOW_CONTROL_CODES)
+
+
+def score_yogun(
+    emulator: Emulator,
+    program: List[OP],
+    egitim: Sequence[Dict[str, Any]],
+    registers: Sequence[str],
+    memory_registers: Set[str],
+) -> float:
+    """Bir programın eğitim örnekleri üzerinde ürettiği benzersiz durum sayısını döner.
+
+    Aynı ara yazmaç durumunu (register + bellek) üreten farklı komut dizileri
+    beam'de tekrarlanamaz. Dönüş değeri: benzersiz durum sayısı / toplam örnek.
+    """
+    if not egitim:
+        return 0.0
+    seen_states: Set[Tuple] = set()
+    for ex in egitim:
+        initial = {r: ex.get(r, 0) for r in registers}
+        initial_memory = ex.get("bellek_girdi")
+        result = emulator.run(
+            program,
+            initial,
+            include_flags=False,
+            include_memory=bool(memory_registers),
+            initial_memory=initial_memory,
+        )
+        if result is None:
+            return 0.0
+        reg_state = tuple(result[r] for r in registers if r != "rsp")
+        mem_state = tuple(sorted(result.get("bellek", {}).items())) if memory_registers else ()
+        seen_states.add((reg_state, mem_state))
+    return len(seen_states) / max(1, len(egitim))
+
+
 # --------------------------------------------------------------------------- Çözücü (beam search)
 
 
@@ -1204,22 +2067,27 @@ class BeamSearchSolver:
     """Aile ağırlıklarıyla kışmalı arama (beam search) ile çözüm üretir."""
 
     def __init__(self, emulator: Emulator, ops: Sequence[OP],
-                 curriculum: Dict[int, CurriculumLevel]) -> None:
+                 curriculum: Dict[int, CurriculumLevel],
+                 ogretim_modeli: Optional[Any] = None,
+                 adapter: Any = None,
+                 pruner: Optional[SymbolicFlowPruner] = None) -> None:
         self._deneme_sayaci: Dict[Tuple[str, ...], int] = {}
         self.emulator = emulator
         self.ops = ops
         self.curriculum = curriculum
+        self.ogretim_modeli: Optional[Any] = ogretim_modeli
+        self.adapter: Any = adapter
+        self.pruner: Optional[SymbolicFlowPruner] = pruner
 
     def _selected_ops(self, level: int) -> List[OP]:
         return ops_for_level(level, self.ops, self.curriculum)
 
     def _limiti_sec(self, kutu: Set[Tuple[str, ...]]) -> Set[Tuple[str, ...]]:
         """Başarısızlık kümesini sabit boyutla sınırlandır."""
-        if len(kutu) <= 200:
+        if len(kutu) <= 50:
             return kutu
-        # En çok tekrarlanan (en değerli) 190 başarısızlığı tut
         eder = sorted(kutu, key=lambda x: -self._deneme_sayaci.get(x, 0))
-        return set(eder[:190])
+        return set(eder[:40])
 
     def _kayıtla_basarisizlik(self,
                                state: Optional[LearningState],
@@ -1230,11 +2098,11 @@ class BeamSearchSolver:
         if state is None:
             return
         kutu = state.failures.setdefault(ctx, set())
-        if not kodu and len(kutu) < 200:
+        if not kodu and len(kutu) < 50:
             kodu = ("__boş__",)
         kutu.discard(kodu)
         kutu.add(kodu)
-        if len(kutu) > 200:
+        if len(kutu) > 50:
             kutu = self._limiti_sec(kutu)
             state.failures[ctx] = kutu
         
@@ -1254,7 +2122,7 @@ class BeamSearchSolver:
                          record_evidence: bool = True) -> bool:
         """Tüm örnekler için gerçek makineyle doğrulama (önbellekli)."""
         for example in examples:
-            initial = {r: example[r] for r in registers}
+            initial = {r: example.get(r, 0) for r in registers}
             if deadline is not None and time.monotonic() >= deadline:
                 return False
             expected = example["cikti"]
@@ -1357,7 +2225,7 @@ class BeamSearchSolver:
             MAX_MEMORY_BYTES - 8,
         )
         seen_inputs = {
-            tuple(example[register] for register in registers)
+            tuple(example.get(register, 0) for register in registers)
             for example in known_examples
         }
         probes: List[Dict[str, Any]] = []
@@ -1409,6 +2277,63 @@ class BeamSearchSolver:
             asm, code, probes, registers, cache, deadline, record_evidence
         )
 
+    def solve_bfs(self, asm: AsmUzuv, task: Task, level: int,
+                  deadline: Optional[float] = None,
+                  record_to_brain: bool = True) -> Optional[SolveResult]:
+        """Davranışsal denklik BFS ön aşaması (Seviye <= BFS_MAKS_SEVIYE).
+
+        Bulduğu çözümü beam search ile AYNI kapılardan geçirir: gerçek makinede
+        eğitim ve gizli örnekler + bağımsız sınır girdileri. Çözüm bulamazsa ya da
+        doğrulanamazsa None döner; çağıran beam search'e düşer.
+        """
+        self._bfs_exhausted = False
+        if not BFS_ON_ASAMA or level > BFS_MAKS_SEVIYE:
+            return None
+        coz_genel = _bfs_yukle()
+        if coz_genel is None:
+            return None
+        egitim, sakli = task.training, task.secret
+        registers = self.curriculum[level].registers
+        kalan = BFS_SURE
+        if deadline is not None:
+            kalan = min(kalan, deadline - time.monotonic())
+        if kalan < 0.5:
+            return None
+        def _kabul(p):
+            try:
+                return self.emulator.matches(p, sakli, registers)
+            except KeyError:
+                # Seviye 3'te emulator.matches() eksik register (rcx, vb.) isteyebilir;
+                # bu durumda adayı kabul etme, BFS'de devam et.
+                return False
+        r = coz_genel(task, maks_derinlik=BFS_DERINLIK, zaman_siniri=kalan,
+                      kabul=_kabul)
+        program = r.get("program")
+        if not program:
+            # BFS tüm derinlikleri tüketti ve çözüm bulamadı (zaman_asimi=False).
+            # Bu durumda beam search'in de şansı çok düşüktür.
+            self._bfs_exhausted = bool(not r.get("zaman_asimi", False))
+            return None
+        codes = [kod for _, kod, _ in program]
+        code = "\n".join(codes)
+        cache: Dict[Tuple[Any, ...], bool] = {}
+        if not (self._verify_real_all(asm, code, egitim, registers, cache, deadline,
+                                      record_evidence=record_to_brain)
+                and self._verify_real_all(asm, code, sakli, registers, cache, deadline,
+                                          record_evidence=record_to_brain)
+                and (not task.program
+                     or self._verify_independent(asm, codes, registers, egitim + sakli,
+                                                 cache, deadline, record_to_brain, level))):
+            self._bfs_exhausted = False
+            return None          # emülatör/gerçek uyumsuzluğu: beam search'e bırak
+        degerlendirme = int(r.get("degerlendirme", 0))
+        if record_to_brain:
+            ctx_fine, _ = context_key(egitim, level)
+            asm.program_kaydet(code, ctx_fine, deneme=degerlendirme)
+        aileler = {prefix: 1 for prefix, _kod, _fn in program}
+        return SolveResult(True, list(codes), degerlendirme, 0,
+                           dict(aileler), dict(aileler), kaynak="bfs")
+
     def solve(self, asm: AsmUzuv, task: Task, weights: Any,
               rng: random.Random, level: int,
               state: Optional[LearningState],
@@ -1428,16 +2353,69 @@ class BeamSearchSolver:
             return explored[0] >= budget or (deadline is not None and time.monotonic() >= deadline)
         egitim, sakli = task.training, task.secret
         registers = self.curriculum[level].registers
+        
+        # Flow görevlerinde veya eğitimde bellek verisi varsa belleği açık tut
+        bellek_gerekli = bool(getattr(task, "flow_id", None)) or any(
+            "bellek_girdi" in ex or "bellek" in ex.get("cikti", {})
+            for ex in egitim
+        )
+        memory_registers = set(registers) if (self.curriculum[level].memory and bellek_gerekli) else set()
         attempts = emulator_mismatch = 0
         attempts_detail: Dict[str, int] = {}
         successful_detail: Dict[str, int] = {}
-        ctx_fine, ctx_coarse = context_key(egitim)
+        ctx_fine, ctx_coarse = context_key(egitim, level)
         # Gereksiz 4 ekstra etiketi ve onlara atlayan komutları ele, sadece 'dongu' kalsın
         gereksiz_etiketler = ("son", "baslangic", "kontrol", "cikis")
+        bayrak_var = any(
+            flag in ex["cikti"]
+            for ex in egitim
+            for flag in ("ZF", "CF", "OF")
+        )
+        atlama_var = self.curriculum[level].jumps
+        yigin_var = self.curriculum[level].stack
+        degisen_yazmaclar = {
+            r for r in registers
+            if r != "rsp" and any(ex["cikti"].get(r, ex.get(r, 0)) != (ex.get(r, 0) & MASK) for ex in egitim)
+        }
+
+        def _rsp_hedef_mi(kod_satiri: str) -> bool:
+            parcalar = kod_satiri.split()
+            return len(parcalar) >= 2 and parcalar[1].rstrip(",") == "rsp"
+
         selected_ops = [
             op for op in self._selected_ops(level)
             if not any(e in op[1] for e in gereksiz_etiketler)
+            and (bayrak_var or atlama_var or op[0] not in ("cmp:rr", "test:rr"))
+            and (yigin_var or "rsp" in degisen_yazmaclar or not _rsp_hedef_mi(op[1]))
+            and (bellek_gerekli or "[" not in op[1] or op[1].startswith("lea "))
         ]
+        # Seviye 3 arama uzayını daralt: eğitimde hiç geçmeyen ve çıktıda
+        # değişmeyen yazmaçları hedefleyen komutları çıkar (max 1 scratch_register).
+        if level == 3:
+            egitim_kullanilan: Set[str] = set()
+            for ex in egitim:
+                for r in registers:
+                    if r in ex:
+                        egitim_kullanilan.add(r)
+            yararli_yazmaclar = egitim_kullanilan | degisen_yazmaclar
+
+            def _hedef_yazmac(op: OP) -> Optional[str]:
+                parcalar = op[1].split()
+                if len(parcalar) >= 2:
+                    hedef = parcalar[1].rstrip(",")
+                    if hedef in REGISTERS:
+                        return hedef
+                return None
+
+            scratch_ops: List[OP] = []
+            filtered_ops: List[OP] = []
+            for op in selected_ops:
+                hedef = _hedef_yazmac(op)
+                if hedef is None or hedef in yararli_yazmaclar:
+                    filtered_ops.append(op)
+                elif len(scratch_ops) < 1:
+                    scratch_ops.append(op)
+            selected_ops = filtered_ops + scratch_ops
         search_max_length = self.curriculum[level].max_instructions
         if max_length is not None:
             search_max_length = min(search_max_length, max(1, int(max_length)))
@@ -1468,11 +2446,43 @@ class BeamSearchSolver:
             rng.shuffle(rest)
             ordered.extend(top)
             ordered.extend(rest)
+
+        # Target-Register Bias: çıktıda gerçekten değişen yazmaçları hedefleyen komutları öne al
+        if degisen_yazmaclar:
+            def _hedef_yazmac_etkili(op: OP) -> int:
+                parcalar = op[1].split()
+                if len(parcalar) >= 2:
+                    hedef = parcalar[1].rstrip(",")
+                    if hedef in degisen_yazmaclar:
+                        return 0
+                    if hedef.startswith("["):
+                        return 1
+                return 2
+
+            ordered.sort(key=_hedef_yazmac_etkili)
+
         # Arada rastgele keşif komutlarını da ekle (%15 şansı ile)
         if rng.random() < 0.15:
             op = rng.choice(selected_ops)
             ordered.append(op)
         ordered = list(dict.fromkeys(ordered))  # karıştırılmış tekrarları kaldır
+
+        # Öğrenme modelinden komut önerisi al (eğer model varsa)
+        if self.ogretim_modeli is not None:
+            ozellik = _gorev_ozellik_vektoru(
+                egitim, level, search_max_length)
+            tavsiyeler = self.ogretim_modeli.tahmin_et(ozellik, top_k=3)
+            mevcut_on_ekler = set(op[0] for op in ordered)
+            eklenen_sira = []
+            for aile, _skor in tavsiyeler:
+                if aile not in mevcut_on_ekler:
+                    for op in selected_ops:
+                        if op[0] == aile and op not in ordered:
+                            eklenen_sira.append(op)
+                            mevcut_on_ekler.add(aile)
+                            break
+            if eklenen_sira:
+                ordered = eklenen_sira + ordered
 
         # DÜZELTME: Seviye 4'te gereksiz etiket dallanmasını kısıtla
         # Yalnızca 'dongu:' etiketini açık tut, diğerleri (baslangic:, son:, kontrol:, cikis:)
@@ -1480,6 +2490,53 @@ class BeamSearchSolver:
         if level == 4:
             ordered = [op for op in ordered
                        if not op[1].endswith(":") or op[1] == "dongu:"]
+
+        # X64DatasetAdapter entegrasyonu: validate_form ile dil kuralı filtresi,
+        # rank_ops ile bayrak-değişiklik önceliği, WeightTable ile ağırlık desteği.
+        # Birleştirme kuralı: önce validate_form ile geçersizler çıkarılır, ardından
+        # rank_ops ile bayrak-değiştirenler öne alınır, son olarak WeightTable
+        # ağırlığı eşit öncelikli grubu inceler. Ağırlık sırayı değiştiremez,
+        # yalnızca destekleyici sinyal olarak kullanılır.
+        _ds_adapter = self.adapter or X64DatasetAdapter()
+        ordered_candidates, rejected = filter_and_rank_candidates(
+            ordered, _ds_adapter, weights,
+            prefer_flag_change=bayrak_var,
+            ctx_fine=ctx_fine,
+            ctx_coarse=ctx_coarse,
+        )
+        # Reddedilen adayları günlüğe yaz (debug izleme)
+        if rejected:
+            logger.debug(
+                "validate_form reddetti: %d aday",
+                len(rejected),
+            )
+        ordered = ordered_candidates
+
+        # SymbolicFlowPruner — 03_x64_flows_symbolic.jsonl tabanlı erken budama
+        mode = "tam" if level >= 4 else "normal"
+        target_flow_id = None
+        if task and getattr(task, "flow_id", None):
+            target_flow_id = task.flow_id
+        pruner = self.pruner or SymbolicFlowPruner(_ds_adapter.get_flows())
+        self.pruner = pruner
+        flow_ops = pruner.flow_ops(target_flow_id)
+
+        # Tam modda akış op'ları ağırlık üzerinden önce alınır — ağırlık modu ikinci plana atılır.
+        # Normal modda akış op'larına yalnızca hafif öncelik verilir.
+        if flow_ops:
+            flow_op_set = set(flow_ops)
+            if mode == "tam":
+                ordered = sorted(
+                    ordered,
+                    key=lambda op: (
+                        0 if pruner._normalize_op(op[1]) in flow_op_set else 2,
+                    ),
+                )
+            else:
+                ordered = sorted(
+                    ordered,
+                    key=lambda op: pruner._normalize_op(op[1]) not in flow_ops,
+                )
 
         seen: Set[Tuple[str, ...]] = set()
         cache: Dict[Tuple[Any, ...], bool] = {}
@@ -1492,13 +2549,29 @@ class BeamSearchSolver:
         # çağrıya özel (yerel) kalır.
         failure_cache: Set[Tuple[str, ...]] = set()
 
+        legacy_ctx_fine, _ = context_key(egitim)
+        reuse_contexts = tuple(dict.fromkeys(
+            (ctx_fine, ctx_coarse, legacy_ctx_fine)
+        ))
+
+        def remember_solution(codes: Sequence[str]) -> None:
+            if state is None:
+                return
+            state.remember_program((ctx_fine, ctx_coarse), codes)
 
         # --- 1. Aynı bağlamda daha önce doğrulanan programları yeniden kullan ---
         if state is not None:
-            known_programs = list(state.programs.get(ctx_fine, []))
-            known_programs.extend(
-                [[code] for code in state.primitives.get(ctx_fine, [])]
-            )
+            known_programs = [
+                program
+                for context in reuse_contexts
+                for program in state.programs.get(context, [])
+            ]
+            known_primitives = [
+                primitive
+                for context in reuse_contexts
+                for primitive in state.primitives.get(context, [])
+            ]
+            known_programs.extend([[code] for code in known_primitives])
             operation_by_code = {code: (prefix, code, fn)
                                  for prefix, code, fn in selected_ops}
             already_checked: Set[Tuple[str, ...]] = set()
@@ -1531,6 +2604,7 @@ class BeamSearchSolver:
                             asm, codes, registers, egitim + sakli, cache,
                             deadline, record_to_brain, level,
                         )):
+                    remember_solution(codes)
                     if record_to_brain:
                         asm.program_kaydet(code, ctx_fine, deneme=attempts)
                     return SolveResult(True, list(codes), attempts, 0,
@@ -1547,7 +2621,7 @@ class BeamSearchSolver:
                 attempts_detail[aile] = attempts_detail.get(aile, 0) + 1
             if not self.emulator.matches(program, egitim, registers):
                 return None
-            # Başarılı eşleşme: başarı sayısını güncelle
+            # Eğitim emülatörü eşleşmesidir; nihai doğrulama sonucu sayılmaz.
             for aile in families:
                 successful_detail[aile] = successful_detail.get(aile, 0) + 1
             return [k for _, k, _ in program]
@@ -1581,11 +2655,384 @@ class BeamSearchSolver:
                 emulator_mismatch += 1
                 if state is not None:
                     self._kayıtla_basarisizlik(state, ctx_fine, (code,), attempts + 1)
+                    failure_cache.add((code,))
 
+        # --- Bağımsız Yazmaç Ayrıştırma (Divide & Conquer v2) ---
+        # Birden fazla yazmaç değişiyorsa, her değişen yazmacı ayrı ayrı
+        # 1-2 komutta çözüp okuma-yazma sırasına göre birleştirir.
+        if (
+            solution is None
+            and len(degisen_yazmaclar) >= 2
+            and not bellek_gerekli
+            and not bayrak_var
+            and not atlama_var
+        ):
+            parcalar_by_reg: Dict[str, List[str]] = {}
+            parca_basarili = True
+            tekil_ops = [
+                op for op in ordered
+                if not op[1].endswith(":")
+                and op[1].split()[0] not in ("jmp", "jz", "jnz", "call", "ret", "cmp", "test")
+            ]
+
+            for hedef_reg in sorted(degisen_yazmaclar):
+                if exhausted():
+                    parca_basarili = False
+                    break
+                reg_ops = [
+                    op for op in tekil_ops
+                    if len(op[1].split()) >= 2 and op[1].split()[1].rstrip(",") == hedef_reg
+                ]
+                bulunan_parca: Optional[List[str]] = None
+
+                # 1. Tek komutla bu yazmacı tutturmayı dene
+                for op in reg_ops:
+                    if exhausted():
+                        break
+                    explored[0] += 1
+                    attempts += 1
+                    attempts_detail[op[0]] = attempts_detail.get(op[0], 0) + 1
+                    if all(
+                        (res := self.emulator.run([op], {r: ex.get(r, 0) for r in registers})) is not None
+                        and res.get(hedef_reg) == ex["cikti"].get(hedef_reg)
+                        for ex in egitim
+                    ):
+                        bulunan_parca = [op[1]]
+                        break
+
+                # 2. Tek komut yetmezse tüm reg_ops üzerinde 2 komutla dene ([:32] sınırı kaldırıldı)
+                if bulunan_parca is None and search_max_length >= 2:
+                    for op1 in reg_ops:
+                        if bulunan_parca is not None or exhausted():
+                            break
+                        for op2 in reg_ops:
+                            if exhausted():
+                                break
+                            explored[0] += 1
+                            attempts += 1
+                            attempts_detail[op1[0]] = attempts_detail.get(op1[0], 0) + 1
+                            attempts_detail[op2[0]] = attempts_detail.get(op2[0], 0) + 1
+                            if all(
+                                (res := self.emulator.run([op1, op2], {r: ex.get(r, 0) for r in registers})) is not None
+                                and res.get(hedef_reg) == ex["cikti"].get(hedef_reg)
+                                for ex in egitim
+                            ):
+                                bulunan_parca = [op1[1], op2[1]]
+                                break
+
+                if bulunan_parca is None:
+                    parca_basarili = False
+                    break
+                parcalar_by_reg[hedef_reg] = bulunan_parca
+
+            if parca_basarili and parcalar_by_reg:
+                # Okuma-yazma bağımlılığına göre sıralama adayları üret:
+                # Başka yazmaçları kaynak olarak okuyan parçaları önce çalıştır (örn. mov rdx, rcx -> shr rcx, 2)
+                def _okunan_yazmac_sayisi(reg: str) -> int:
+                    kodlar = " ".join(parcalar_by_reg[reg])
+                    digerleri = [r for r in degisen_yazmaclar if r != reg]
+                    return sum(1 for r in digerleri if re.search(rf"\b{r}\b", kodlar))
+
+                sirali_normal = sorted(degisen_yazmaclar)
+                sirali_ters = list(reversed(sirali_normal))
+                sirali_bagimli = sorted(degisen_yazmaclar, key=lambda r: (-_okunan_yazmac_sayisi(r), r))
+
+                aday_siralamalar: List[List[str]] = []
+                for sira in (sirali_bagimli, sirali_normal, sirali_ters):
+                    aday = [kod for r in sira for kod in parcalar_by_reg[r]]
+                    if 1 <= len(aday) <= search_max_length and aday not in aday_siralamalar:
+                        aday_siralamalar.append(aday)
+
+                for parca_program in aday_siralamalar:
+                    kod_str = "\n".join(parca_program)
+                    if (
+                        self._verify_real_all(
+                            asm, kod_str, egitim, registers, cache, deadline,
+                            record_evidence=record_to_brain,
+                        )
+                        and self._verify_real_all(
+                            asm, kod_str, sakli, registers, cache, deadline,
+                            record_evidence=record_to_brain,
+                        )
+                        and (
+                            not task.program
+                            or self._verify_independent(
+                                asm, parca_program, registers, egitim + sakli,
+                                cache, deadline, record_to_brain, level,
+                            )
+                        )
+                    ):
+                        solution = parca_program
+                        break
+
+        # Primitive kombinasyonları: iki tek-komutlu çözümün birleşimi.
+        # Beam search'e girmeden önce, zaten bilinen tek-komutlu çözümleri
+        # ikili olarak deneyerek daha uzun çözümler hızlı bulunabilir.
+        if solution is None and state is not None:
+            primitives = [
+                primitive
+                for context in reuse_contexts
+                for primitive in state.primitives.get(context, [])
+            ]
+            operation_by_code = {code: (prefix, code, fn)
+                                 for prefix, code, fn in selected_ops}
+            for i in range(len(primitives)):
+                if solution is not None or exhausted():
+                    break
+                for j in range(i + 1, len(primitives)):
+                    if exhausted():
+                        break
+                    kombinasyon = [primitives[i], primitives[j]]
+                    if len(kombinasyon) > search_max_length:
+                        continue
+                    candidate = [operation_by_code.get(code) for code in kombinasyon]
+                    if any(op is None for op in candidate):
+                        continue
+                    program = [op for op in candidate if op is not None]
+                    explored[0] += 1
+                    attempts += 1
+                    for prefix, _code, _fn in program:
+                        attempts_detail[prefix] = attempts_detail.get(prefix, 0) + 1
+                    if self.emulator.matches(program, egitim, registers):
+                        kod_str = "\n".join(kombinasyon)
+                        if (self._verify_real_all(
+                                asm, kod_str, egitim, registers, cache, deadline,
+                                record_evidence=record_to_brain,
+                            )
+                            and self._verify_real_all(
+                                asm, kod_str, sakli, registers, cache, deadline,
+                                record_evidence=record_to_brain,
+                            )
+                            and (
+                                not task.program
+                                or self._verify_independent(
+                                    asm, kombinasyon, registers,
+                                    egitim + sakli, cache, deadline,
+                                    record_to_brain, level,
+                                )
+                            )):
+                            solution = kombinasyon
+                            break
+
+        # Kaba kuvvet aşamaları (uzunluk 2 ve 3-4) beam'in bütçesini yemesin:
+        # uzunluk 2 için kısıtlı bütçe, uzunluk 3-4 için ayrı bütçe.
+        _bf_basla = explored[0]
+        _bf_limit_2 = max(1, int(budget * BF_PAY * 0.4))  # %40 uzunluk 2'ye
+        _bf_limit_34 = max(1, int(budget * BF_PAY * 0.6))  # %60 uzunluk 3-4'ye
+
+        def bf_bitti_2() -> bool:
+            return exhausted() or (explored[0] - _bf_basla) >= _bf_limit_2
+
+        def bf_bitti_34() -> bool:
+            return exhausted() or (explored[0] - _bf_basla) >= _bf_limit_2 + _bf_limit_34
+
+        # Uzunluk 2: beam kırpmasına girmeden hedef odaklı iki-komut geçişi.
+        # shl/add/inc gibi kısa bileşimler ilk beam sıralamasında düşük puan
+        # alabildiği için burada doğrudan eğitim ve gerçek makineyle doğrulanır.
+        if solution is None and search_max_length >= 2:
+            hedef_ops = [
+                op for op in ordered
+                if op[1].split()[0] not in ("jmp", "jz", "jnz", "call", "ret")
+                and not op[1].endswith(":")
+                and (
+                    not degisen_yazmaclar
+                    or (len(op[1].split()) >= 2 and op[1].split()[1].rstrip(",") in degisen_yazmaclar)
+                    or "[" in op[1]
+                )
+            ]
+            hedef_ops = hedef_ops[:64]
+            for ilk in hedef_ops:
+                if solution is not None or bf_bitti_2():
+                    break
+                for ikinci in hedef_ops:
+                    if solution is not None or bf_bitti_2():
+                        break
+                    candidate = [ilk, ikinci]
+                    candidate_codes = [ilk[1], ikinci[1]]
+                    explored[0] += 1
+                    attempts += 1
+                    attempts_detail[ilk[0]] = attempts_detail.get(ilk[0], 0) + 1
+                    attempts_detail[ikinci[0]] = attempts_detail.get(ikinci[0], 0) + 1
+                    if not self.emulator.matches(candidate, egitim, registers):
+                        continue
+                    kod = "\n".join(candidate_codes)
+                    if (
+                        self._verify_real_all(
+                            asm, kod, egitim, registers, cache, deadline,
+                            record_evidence=record_to_brain,
+                        )
+                        and self._verify_real_all(
+                            asm, kod, sakli, registers, cache, deadline,
+                            record_evidence=record_to_brain,
+                        )
+                        and (
+                            not task.program
+                            or self._verify_independent(
+                                asm, candidate_codes, registers,
+                                egitim + sakli, cache, deadline,
+                                record_to_brain, level,
+                            )
+                        )
+                    ):
+                        solution = candidate_codes
+                        break
+
+        # Uzunluk 3-4: rax/rbx odaklı kompozisyonları beam'den önce dene.
+        # Kernighan gibi ara yazmaç kullanan çözümler yüksek aile çeşitliliği
+        # nedeniyle ana beam sıralamasında kaybolabiliyordu. Scratch register
+        # (output'ta değişmeyen yazmaç) hedefleyen komutları da dahil etmek
+        # gerekli: örn. mov rbx, rax; sub rbx, 1; and rax, rbx.
+        if solution is None and search_max_length >= 3:
+            scratch_registers = set(registers) - degisen_yazmaclar - {"rsp"}
+            odak_ops = [
+                op for op in ordered
+                if op[1].split()[0] not in ("jmp", "jz", "jnz", "call", "ret")
+                and not op[1].endswith(":")
+            ]
+
+            def _odak_sirala(op: OP) -> tuple:
+                parcalar = op[1].split()
+                if len(parcalar) >= 2:
+                    hedef = parcalar[1].rstrip(",")
+                    if hedef in scratch_registers:
+                        return (0, op[1])  # Scratch register: en önce dene
+                    if hedef in degisen_yazmaclar:
+                        return (1, op[1])  # Çıktıda değişen yazmaç: ikinci
+                return (2, op[1])  # Diğer: son sırala
+
+            odak_ops.sort(key=_odak_sirala)
+            # Her gruptan eş sayıda al: scratch register ops (karışım yapmak için)
+            # ve hedef yazmaç ops'ı birlikte dahil et. Bu sayede hem scratch-register
+            # başlangıçlı hem de hedef-yazmaç bitişik kombinasyonlar denenir.
+            scratch_ops = [op for op in odak_ops if _odak_sirala(op)[0] == 0]
+            target_ops = [op for op in odak_ops if _odak_sirala(op)[0] == 1]
+            other_ops = [op for op in odak_ops if _odak_sirala(op)[0] == 2]
+            odak_ops = scratch_ops[:36] + target_ops[:24] + other_ops[:8]
+            for uzunluk in range(3, min(5, search_max_length + 1)):
+                if solution is not None or bf_bitti_34():
+                    break
+                import itertools
+                for candidate in itertools.product(odak_ops, repeat=uzunluk):
+                    if solution is not None or bf_bitti_34():
+                        break
+                    codes = [op[1] for op in candidate]
+                    if len(set(codes)) == 1:
+                        continue
+                    explored[0] += 1
+                    attempts += 1
+                    for prefix, _code, _fn in candidate:
+                        attempts_detail[prefix] = attempts_detail.get(prefix, 0) + 1
+                    if not self.emulator.matches(candidate, egitim, registers):
+                        continue
+                    kod = "\n".join(codes)
+                    if (
+                        self._verify_real_all(
+                            asm, kod, egitim, registers, cache, deadline,
+                            record_evidence=record_to_brain,
+                        )
+                        and self._verify_real_all(
+                            asm, kod, sakli, registers, cache, deadline,
+                            record_evidence=record_to_brain,
+                        )
+                        and (
+                            not task.program
+                            or self._verify_independent(
+                                asm, codes, registers,
+                                egitim + sakli, cache, deadline,
+                                record_to_brain, level,
+                            )
+                        )
+                    ):
+                        solution = codes
+                        break
+
+        # Scratch register kalıbı: mov scratch, rax; op scratch, imm;
+        # op rax, scratch; op scratch, scratch. Bu, ara yazmaç kullanan
+        # çözümleri (örn. Kernighan x & (x-1)) beam search'te kaybolmadan
+        # bulmayı sağlar. Scratch yazmaçları çıkışta değişmeyen yazmaçlardır.
+        if solution is None and search_max_length >= 4:
+            scratch_registers = sorted(set(registers) - degisen_yazmaclar - {"rsp"})
+            copy_ops = [
+                op for op in ordered
+                if op[1].startswith(f"mov {scratch_registers[0]}, rax")
+            ] if scratch_registers else []
+            # Genel: her scratch yazmaç için mov scratch, rax
+            copy_ops = [
+                op for op in ordered
+                if op[1].split()[0] == "mov"
+                and len(op[1].split()) >= 3
+                and op[1].split()[2].rstrip(",") == "rax"
+                and op[1].split()[1].rstrip(",") in scratch_registers
+            ]
+            modify_ops = [
+                op for op in ordered
+                if op[1].split()[0] in ("add", "sub", "xor", "and", "or")
+                and len(op[1].split()) >= 3
+                and op[1].split()[1].rstrip(",") in scratch_registers
+                and op[1].split()[2].rstrip(",").lstrip("-").isdigit()
+            ]
+            combine_ops = [
+                op for op in ordered
+                if op[1].split()[0] in ("add", "sub", "xor", "and", "or")
+                and len(op[1].split()) >= 3
+                and op[1].split()[1].rstrip(",") in degisen_yazmaclar
+                and op[1].split()[2].rstrip(",") in scratch_registers
+            ]
+            restore_ops = [
+                op for op in ordered
+                if op[1].split()[0] in ("xor", "sub")
+                and len(op[1].split()) >= 3
+                and op[1].split()[1].rstrip(",") in scratch_registers
+                and op[1].split()[2].rstrip(",") == op[1].split()[1].rstrip(",")
+            ]
+
+            for copy in copy_ops:
+                if solution is not None or exhausted():
+                    break
+                for modify in modify_ops:
+                    if solution is not None or exhausted():
+                        break
+                    for combine in combine_ops:
+                        if solution is not None or exhausted():
+                            break
+                        for restore in restore_ops:
+                            if solution is not None or exhausted():
+                                break
+                            candidate = [copy, modify, combine, restore]
+                            codes = [op[1] for op in candidate]
+                            explored[0] += 1
+                            attempts += 1
+                            for prefix, _code, _fn in candidate:
+                                attempts_detail[prefix] = attempts_detail.get(prefix, 0) + 1
+                            if not self.emulator.matches(candidate, egitim, registers):
+                                continue
+                            kod = "\n".join(codes)
+                            if (
+                                self._verify_real_all(
+                                    asm, kod, egitim, registers, cache, deadline,
+                                    record_evidence=record_to_brain,
+                                )
+                                and self._verify_real_all(
+                                    asm, kod, sakli, registers, cache, deadline,
+                                    record_evidence=record_to_brain,
+                                )
+                                and (
+                                    not task.program
+                                    or self._verify_independent(
+                                        asm, codes, registers,
+                                        egitim + sakli, cache, deadline,
+                                        record_to_brain, level,
+                                    )
+                                )
+                            ):
+                                solution = codes
+                                break
 
         # Uzunluk >= 2: beam search — her seviyede en iyi BEAM_WIDTH adayı tutar.
         if solution is None:
             beam: List[Tuple[List[OP], int]] = []
+            # Davranışsal tekrar budaması: aynı ara durumu üreten dalları elenir.
+            dedup_seen: Set[Tuple] = set()
             for prefix, code, fn in ordered:
                 key = (code,)
                 if exhausted():
@@ -1598,13 +3045,43 @@ class BeamSearchSolver:
                 explored[0] += 1
                 attempts += 1
                 attempts_detail[prefix] = attempts_detail.get(prefix, 0) + 1
-                puan = float(self.emulator.score([(prefix, code, fn)], egitim, registers))
+                # Hamming tabanlı puanlama (sadece değişen yazmaçlarda, tüm örnekler)
+                hamming_toplam_init = 0.0
+                skip_init = False
+                for ex in egitim:
+                    initial = {r: ex.get(r, 0) for r in registers}
+                    expected = ex["cikti"]
+                    res = self.emulator.run(
+                        [(prefix, code, fn)], initial,
+                        include_flags=any(flag in expected for flag in ("ZF", "CF", "OF")),
+                        include_memory="bellek" in expected,
+                    )
+                    if res is None:
+                        skip_init = True
+                        break
+                    hamming_toplam_init += self.emulator._hamming_puani(
+                        res, expected, initial, degisen_yazmaclar
+                    )
+                if skip_init:
+                    continue
+                puan = hamming_toplam_init / max(1, len(egitim))
+                # Etiketlere keşif bonusu ver ki ilk adımda elenmesin
+                if code.endswith(":"):
+                    puan += 0.5
+                beam.append(([(prefix, code, fn)], puan))
                 # Etiketlere keşif bonusu ver ki ilk adımda elenmesin
                 if code.endswith(":"):
                     puan += 0.5
                 beam.append(([(prefix, code, fn)], puan))
             beam.sort(key=lambda item: -item[1])
-            beam = beam[:BEAM_WIDTH]
+            # Eğer tek komutla hiçbir örnekte tam eşleşme yoksa, tüm
+            # komutları beam'de tut. Scratch register kullanımı (ör.
+            # mov rbx, rax) gibi ileriye yönelik işlemleri kaçırmamak
+            # için beam genişliği kırpmasını atla.
+            if beam and max(p for _, p in beam) < 1.0:
+                pass  # Tüm komutları beam'de bırak
+            else:
+                beam = beam[:BEAM_WIDTH]
 
             mevcut_uzunluk = 1
             while (mevcut_uzunluk < self.curriculum[level].max_instructions
@@ -1622,6 +3099,7 @@ class BeamSearchSolver:
                         if etiket_var and code.endswith(":"):
                             continue
                         yeni_program = program + [(prefix, code, fn)]
+
                         anahtar = tuple(k for _, k, _ in yeni_program)
                         if state is not None and anahtar in failure_cache:
                             continue
@@ -1630,30 +3108,120 @@ class BeamSearchSolver:
                         seen.add(anahtar)
                         if exhausted():
                             break
+
+                        branch_ops = [c for _, c, _ in yeni_program]
+                        goal_flags: dict[str, Any] = {}
+                        if egitim:
+                            for f in ("ZF", "CF", "OF"):
+                                if f in egitim[0].get("cikti", {}):
+                                    goal_flags[f] = egitim[0]["cikti"][f]
+
+                        dedup_safe = all(_dedup_uygun(c) for _, c, _ in yeni_program)
+                        dedup_sig_parts = []
+                        branch_flags: dict[str, Any] = {}
+                        hamming_toplam = 0.0
+                        tam_eslesme = 0.0
+                        kirli = True
+                        run_failed = False
+
+                        for ex_i, ex in enumerate(egitim):
+                            initial = {r: ex.get(r, 0) for r in registers}
+                            expected = ex["cikti"]
+                            res = self.emulator.run(
+                                yeni_program,
+                                initial,
+                                include_flags=True,
+                                include_memory=bool(memory_registers),
+                                initial_memory=ex.get("bellek_girdi"),
+                            )
+                            if res is None:
+                                run_failed = True
+                                break
+                            if ex_i == 0:
+                                branch_flags = {f: res[f] for f in ("ZF", "CF", "OF") if f in res}
+                            if kirli:
+                                for r in registers:
+                                    if r != "rsp" and res.get(r, 0) != initial.get(r, 0):
+                                        kirli = False
+                                        break
+                            if dedup_safe:
+                                reg_part = tuple(res[r] for r in registers if r != "rsp")
+                                flag_part = (res["ZF"], res["CF"], res["OF"])
+                                mem_part = (
+                                    tuple(sorted(res.get("bellek", {}).items()))
+                                    if memory_registers else ()
+                                )
+                                dedup_sig_parts.append((reg_part, flag_part, mem_part))
+
+                            hamming_toplam += self.emulator._hamming_puani(
+                                res, expected, initial, degisen_yazmaclar
+                            )
+                            if all(res.get(k) == expected[k] for k in expected):
+                                tam_eslesme += 1.0
+
+                        if run_failed or kirli:
+                            continue
+
+                        pruned, reason = pruner.should_prune(
+                            branch_ops,
+                            level=level,
+                            mode=mode,
+                            target_flow_id=target_flow_id,
+                            current_flags=branch_flags,
+                            expected_flags=goal_flags,
+                            is_complete=len(branch_ops) >= search_max_length,
+                        )
+                        if pruned:
+                            logger.debug("flow_prune: %s (%s)", reason, " ".join(branch_ops))
+                            continue
+
+                        if dedup_safe:
+                            dedup_sig = tuple(dedup_sig_parts)
+                            if dedup_sig in dedup_seen:
+                                continue
+                            dedup_seen.add(dedup_sig)
+
                         explored[0] += 1
                         attempts += 1
                         attempts_detail[prefix] = attempts_detail.get(prefix, 0) + 1
-                        tam_eslesme = self.emulator.score(yeni_program, egitim, registers)
-                        puan = float(tam_eslesme)
+                        puan = hamming_toplam / max(1, len(egitim))
                         if tam_eslesme >= len(egitim):
                             puan += _EXACT_BONUS
-                        # Etiket varsa ve henüz atlama komutu eklenmediyse şans tanı
                         if (etiket_var or code.endswith(":")) and tam_eslesme < len(egitim):
                             puan += 0.5
-                        # Etiketten sonraki ilk komut cmp/test/syscall/push/pop değilse, direkt yazmaç değiştiren işlem tercih et
                         if etiket_var and not code.endswith(":"):
                             komut_prefix = code.split()[0] if " " in code else code
                             if komut_prefix not in ("cmp", "test", "syscall", "push", "pop"):
                                 puan += 0.3
                         yeni_beam.append((yeni_program, puan))
                 if exhausted():
-                    break
+                    # Bütçe bu seviyenin ortasında bitti. Eskiden yeni_beam burada
+                    # atılıyordu; oysa içinde eğitim örneklerinin tamamını sağlayan
+                    # (kesin eşleşen) adaylar olabilir. Yalnızca onları bırakıp
+                    # aşağıdaki doğrulamaya ver; yoksa çık. (Seviye >= 2'de bir
+                    # seviyeyi bitirmek bütçeyi aştığı için beam hiç ikinci
+                    # derinliğe geçemiyordu.)
+                    yeni_beam = [x for x in yeni_beam if x[1] >= _EXACT_BONUS]
+                    if not yeni_beam:
+                        break
                 # Etiketli (döngü) adaylara beam içinde özel kontenjan ayır (boş komutlar tarafından ezilmesin)
                 etiketliler = [x for x in yeni_beam if any(k.endswith(":") for _, k, _ in x[0])]
                 normals = [x for x in yeni_beam if not any(k.endswith(":") for _, k, _ in x[0])]
                 etiketliler.sort(key=lambda item: -item[1])
                 normals.sort(key=lambda item: -item[1])
-                beam = (etiketliler[:BEAM_WIDTH // 2] + normals[:BEAM_WIDTH])[:BEAM_WIDTH]
+                # Hiçbir aday puan almadığında tüm yeni_beam'i tut: scratch register
+                # kullanan iki adımlı programlar (ör. mov rbx, rax; dec rbx)
+                # ilk adımda puan 0 alır ama ikinci adımda çözüm yoluna
+                # girebilir. Beam kırpması bu programları eler.
+                if all(p == 0 for _, p in yeni_beam):
+                    beam = etiketliler + normals  # Hepsini tut, kırpma yok
+                else:
+                    # Bazıları puan aldığında: en iyi BEAM_WIDTH'i al, ama
+                    # skor-0 olanlardan da bazılarına yer ver (state change
+                    # yapanlardan). Bu, scrath register kullanan programların
+                    puanli = [x for x in yeni_beam if x[1] > 0]
+                    puansiz = [x for x in yeni_beam if x[1] == 0]
+                    beam = puanli[:BEAM_WIDTH] + puansiz[:BEAM_WIDTH // 2]
                 mevcut_uzunluk += 1
 
                 for program, puan in beam:
@@ -1681,17 +3249,11 @@ class BeamSearchSolver:
                         emulator_mismatch += 1
                         if state is not None:
                             self._kayıtla_basarisizlik(state, ctx_fine, (kod,), attempts + 1)
+                            failure_cache.add((kod,))
 
         # --- 2. Doğrulanan programları sonraki aynı-bağlam aramalarında kullan ---
-        if solution is not None and state is not None:
-            programs = state.programs.setdefault(ctx_fine, [])
-            if solution not in programs:
-                programs.append(list(solution))
-                del programs[:-32]
-            if len(solution) == 1:
-                primitives = state.primitives.setdefault(ctx_fine, [])
-                if solution[0] not in primitives:
-                    primitives.append(solution[0])
+        if solution is not None:
+            remember_solution(solution)
 
         # --- 3. Çözülen programı AsmUzuv beynine kalıcı yaz ---
         if solution is not None and asm is not None and record_to_brain:
@@ -1712,24 +3274,219 @@ class BeamSearchSolver:
 # --------------------------------------------------------------------------- Öğrenme döngüsü
 
 
+# --------------------------------------------------------------------------- Seviye kontrolcüsü
+
+ZOR_ESIK: int = 3
+"""'Zor' görev: nominal uzunluk >= ZOR_ESIK. Kısa görevler başarıyı şişirir."""
+ZOR_ORANI: float = 0.5
+"""Görev üretiminde zor görev payı (seviye bunu destekliyorsa)."""
+KONTROL_PENCERE: int = 30
+KONTROL_MIN_ZOR: int = 8
+TERFI_ORANI: float = 0.50
+DUSUS_ORANI: float = 0.20
+MIN_KALIS: int = 15
+"""Bir seviyeye girdikten sonra terfi için geçmesi gereken en az görev sayısı."""
+SOGUMA: int = 100
+"""Seviye düşürüldükten sonra bu kadar görev boyunca terfi yok (gelgit önleme)."""
+
+
+BFS_ON_ASAMA: bool = os.environ.get("ASM_BFS", "1") != "0"
+"""Davranışsal denklik BFS ön aşaması. Kapatmak için ortam değişkeni ASM_BFS=0."""
+BFS_MAKS_SEVIYE: int = 3
+"""BFS yalnızca bu seviyeye kadar kullanılır (Seviye 1-3: yazmaç, bayrak, bellek)."""
+BFS_DERINLIK: int = 3
+"""En fazla bu uzunlukta programlar kapsamlı aranır (saf Python'da pratik sınır)."""
+BFS_SURE: float = 40.0
+"""Görev başına BFS süre sınırı (sn); aşılırsa beam search'e düşülür."""
+
+BFS_ATLA_BEAM: bool = os.environ.get("ASM_BFS_ATLA_BEAM", "0") != "0"
+"""BFS derinlik sınırını tükettiyse ve görev nominal ≥4 ise beam search'i atla.
+Varsayılan kapalı (güvenli taraf). ASM_BFS_ATLA_BEAM=1 ile açılır."""
+
+_BFS_COZ: Any = None
+_BFS_UYARILDI: bool = False
+
+
+def _bfs_yukle() -> Any:
+    """esdeger_genel.coz_genel'i tembel yükler; bulunamazsa None (BFS kapalı kalır)."""
+    global _BFS_COZ, _BFS_UYARILDI
+    if _BFS_COZ is not None:
+        return _BFS_COZ
+    try:
+        try:
+            from .esdeger_genel import coz_genel  # type: ignore[import-not-found]
+        except ImportError:
+            from esdeger_genel import coz_genel  # type: ignore[import-not-found,no-redef]
+    except ImportError:
+        if not _BFS_UYARILDI:
+            logger.warning("esdeger_genel bulunamadı: BFS ön aşaması kapalı")
+            _BFS_UYARILDI = True
+        return None
+    _BFS_COZ = coz_genel
+    return _BFS_COZ
+
+
+def _bilgilendirici(kayit: Dict[str, Any]) -> bool:
+    """Gerçek yeteneği ölçen görev mi?
+
+    Zor (nominal uzunluk >= ZOR_ESIK) ve ya çözülememiş ya da ZOR_ESIK veya daha
+    uzun bir programla çözülmüş. Daha kısa bir eşdeğeriyle çözülen (indirgenebilir)
+    görevler ve çözüm uzunluğu bilinmeyen eski kayıtlar sayılmaz.
+    """
+    uzunluk = kayit.get("uzunluk")
+    if (
+        isinstance(uzunluk, bool)
+        or not isinstance(uzunluk, int)
+        or uzunluk < ZOR_ESIK
+    ):
+        return False
+    cozuldu = kayit.get("cozuldu")
+    if not isinstance(cozuldu, bool):
+        return False
+    if not cozuldu:
+        return True
+    cozum = kayit.get("cozum_uzunluk")
+    return (
+        isinstance(cozum, int)
+        and not isinstance(cozum, bool)
+        and cozum >= ZOR_ESIK
+    )
+
+
+def _gecmis_kaydi_gecerli(kayit: Any) -> bool:
+    if not isinstance(kayit, dict) or not isinstance(kayit.get("cozuldu"), bool):
+        return False
+    for alan, minimum in (("seviye", 1), ("uzunluk", 1), ("deneme", 0)):
+        deger = kayit.get(alan)
+        if (
+            isinstance(deger, bool)
+            or not isinstance(deger, int)
+            or deger < minimum
+        ):
+            return False
+    return True
+
+
+def seviye_karari(history: Sequence[Dict[str, Any]], level: int,
+                  max_level: int) -> int:
+    """+1 = terfi, -1 = düşür, 0 = kal.
+
+    Karar yalnızca mevcut seviyedeki ardışık kalışa ve bilgilendirici (zor,
+    indirgenemez) görevlere bakar; kısa görevlerle şanslı bir seri terfi ettirmez.
+    """
+    kalis = 0
+    for g in reversed(history):
+        if not isinstance(g, dict) or g.get("seviye") != level:
+            break
+        kalis += 1
+    kalan = history[len(history) - kalis:] if kalis else []
+    pencere = [g for g in kalan if _bilgilendirici(g)][-KONTROL_PENCERE:]
+    if len(pencere) < KONTROL_MIN_ZOR:
+        return 0
+    oran = sum(1 for g in pencere if g.get("cozuldu") is True) / len(pencere)
+
+    # Soğuma: en son seviye geçişi aşağı doğruysa ve yakınsa terfi yok.
+    soguyor = False
+    for i in range(len(history) - 1, 0, -1):
+        onceki_kayit, simdiki_kayit = history[i - 1], history[i]
+        if not isinstance(onceki_kayit, dict) or not isinstance(simdiki_kayit, dict):
+            soguyor = True
+            break
+        onceki = onceki_kayit.get("seviye")
+        simdiki = simdiki_kayit.get("seviye")
+        if (
+            isinstance(onceki, bool)
+            or not isinstance(onceki, int)
+            or isinstance(simdiki, bool)
+            or not isinstance(simdiki, int)
+        ):
+            soguyor = True
+            break
+        if onceki != simdiki:
+            soguyor = simdiki < onceki and (len(history) - i) < SOGUMA
+            break
+
+    if oran >= TERFI_ORANI and level < max_level and kalis >= MIN_KALIS and not soguyor:
+        return 1
+    if oran < DUSUS_ORANI and level > 1:
+        return -1
+    return 0
+
+
+def _normalize_memory_mapping(value: Any, field: str) -> Dict[int, int]:
+    if not isinstance(value, dict):
+        raise ValueError(f"{field} must be a memory mapping")
+
+    normalized: Dict[int, int] = {}
+    for raw_address, byte in value.items():
+        if (
+            isinstance(raw_address, str)
+            and raw_address.isascii()
+            and raw_address.isdecimal()
+        ):
+            address = int(raw_address)
+        elif isinstance(raw_address, int) and not isinstance(raw_address, bool):
+            address = raw_address
+        else:
+            raise ValueError(f"{field} addresses must be decimal integers")
+        if address in normalized:
+            raise ValueError(f"{field} contains duplicate address {address}")
+        if not 0 <= address < MAX_MEMORY_BYTES:
+            raise ValueError(
+                f"{field} address {address} is outside the memory bounds"
+            )
+        if (
+            isinstance(byte, bool)
+            or not isinstance(byte, int)
+            or not 0 <= byte <= 255
+        ):
+            raise ValueError(f"{field} values must be bytes from 0 to 255")
+        normalized[address] = byte
+    return normalized
+
+
 class AssemblyLearner:
     """Zaman sınırlı öğrenme döngüsünü koordine eder."""
 
     def __init__(self, asm: AsmUzuv, state: LearningState,
                  curriculum: Dict[int, CurriculumLevel], ops: Sequence[OP],
-                 emulator: Emulator, rng: random.Random) -> None:
+                 emulator: Emulator, rng: random.Random,
+                 adapter: Any = None) -> None:
         self.asm = asm
         self.state = state
         self.curriculum = curriculum
         self.ops = ops
         self.emulator = emulator
         self.rng = rng
-        self.generator = TaskGenerator(emulator, ops, curriculum)
-        self.solver = BeamSearchSolver(emulator, ops, curriculum)
+        self.adapter: Any = adapter
+        self.generator = TaskGenerator(emulator, ops, curriculum,
+                                       adapter=adapter)
         self.verify_cache: Dict[Tuple[Any, ...], bool] = {}
         # Program arama uzunluğu sınırı: yüksekte başla (1 = çözülemeyen
         # uzun programların aranmasını engelleyen kurtarma döngüsünü önler).
         self.state.max_length = max(2, self.state.max_length)
+        # BFS çözüm kayıt defteri: (özellik_vektörü, çözüm_kodları, seviye, uzunluk)
+        self.bfs_cozum_kayitlari: List[Tuple[List[float], List[str], int, int]] = []
+        self.ogretim_model_yolu = state.path.with_suffix(".model.json")
+        try:
+            loaded_model = ASMOgretimModel.load(self.ogretim_model_yolu)
+        except (OSError, ValueError, TypeError):
+            logger.warning(
+                "ASM öğretim modeli yüklenemedi: %s",
+                self.ogretim_model_yolu,
+                exc_info=True,
+            )
+            loaded_model = ASMOgretimModel()
+        self.ogretim_modeli: Optional[ASMOgretimModel] = (
+            loaded_model if loaded_model.samples else None
+        )
+        self._ogretim_son_gorev_sayisi = 0
+        self._ogretim_islenen_kayit = 0
+        self.solver = BeamSearchSolver(
+            emulator, ops, curriculum, ogretim_modeli=self.ogretim_modeli,
+            adapter=adapter)
+        self._durum_kilidi = threading.Lock()
+        self._durum_cache: Dict[str, Any] = self._durum_raporu_uret()
 
     def solve_examples(
         self,
@@ -1805,28 +3562,33 @@ class AssemblyLearner:
                                 f"{group}[{index}].{label}.{register} must be an integer"
                             )
                         target[register] = value & MASK
-                expected = {
+                expected: Dict[str, Any] = {
                     register: initial[register]
                     for register in writable_registers
                 }
                 expected.update(normalized_outputs)
-
                 kayit: Dict[str, Any] = {**initial, "cikti": expected}
-                if "bellek_girdi" in row and isinstance(row["bellek_girdi"], dict):
-                    kayit["bellek_girdi"] = {int(k): int(v) & 255 for k, v in row["bellek_girdi"].items()}
-                if "bellek" in row and isinstance(row["bellek"], dict):
-                    expected["bellek"] = {int(k): int(v) & 255 for k, v in row["bellek"].items()}
+                if "bellek_girdi" in row:
+                    kayit["bellek_girdi"] = _normalize_memory_mapping(
+                        row["bellek_girdi"],
+                        f"{group}[{index}].bellek_girdi",
+                    )
+                if "bellek" in row:
+                    expected["bellek"] = _normalize_memory_mapping(
+                        row["bellek"],
+                        f"{group}[{index}].bellek",
+                    )
                 normalized.append(kayit)
             return normalized
 
         normalized_training = normalize(training, "training")
         normalized_validation = normalize(validation, "validation")
         training_inputs = {
-            tuple(example[register] for register in cfg.registers if register != "rsp")
+            tuple(example.get(register, 0) for register in cfg.registers if register != "rsp")
             for example in normalized_training
         }
         validation_inputs = {
-            tuple(example[register] for register in cfg.registers if register != "rsp")
+            tuple(example.get(register, 0) for register in cfg.registers if register != "rsp")
             for example in normalized_validation
         }
         if training_inputs & validation_inputs:
@@ -1853,13 +3615,12 @@ class AssemblyLearner:
             deadline=time.monotonic() + timeout_seconds,
         )
         if sonuc.solved:
-            ctx_fine, _ = context_key(normalized_training)
-            self.state.weights.record_attempts(
-                ctx_fine,
-                {aile: (sonuc.successful_detail.get(aile, 0), sonuc.attempts_detail.get(aile, 0))
-                 for aile in set(sonuc.successful_detail) | set(sonuc.attempts_detail)}
-            )
+            ctx_fine, ctx_coarse = context_key(normalized_training, level)
+            evidence = _verified_family_evidence(sonuc)
+            self.state.weights.record_attempts(ctx_fine, evidence)
+            self.state.weights.record_attempts(ctx_coarse, evidence)
             self.state.save()
+        self._durum_raporu_guncelle()
         return sonuc
 
     def run(self, minutes: float,
@@ -1884,10 +3645,14 @@ class AssemblyLearner:
             cfg = self.curriculum[level]
             # max_length'ı mevcut seviyenin geçerli aralığına sıkıştır
             # (kaydedilmiş durumdan gelen eskiler / aşırı değerler için).
+            zor_taban = min(ZOR_ESIK, cfg.max_instructions)
             self.state.max_length = max(
-                2, min(self.state.max_length, cfg.max_instructions))
-            length = self.rng.randint(
-                1, max(1, min(self.state.max_length, cfg.max_instructions)))
+                zor_taban, min(self.state.max_length, cfg.max_instructions))
+            tavan = max(1, min(self.state.max_length, cfg.max_instructions))
+            if tavan >= ZOR_ESIK and self.rng.random() < ZOR_ORANI:
+                length = self.rng.randint(ZOR_ESIK, tavan)   # zor görev
+            else:
+                length = self.rng.randint(1, tavan)
             task = self.generator.generate(
                 self.asm, self.rng, level, length,
                 max_attempts=20, deadline=deadline)
@@ -1896,29 +3661,50 @@ class AssemblyLearner:
                     break
                 continue
 
-            ctx_fine, ctx_coarse = context_key(task.training)
+            ctx_fine, ctx_coarse = context_key(task.training, level)
 
-            # Hibrit: nn_ana varsa beam search'ı nöral beyinle yönlendir
-            if nn_ana is not None:
-                blend_weights = NNWeightBlender(
-                    self.state.weights, nn_ana,
-                    stim_features or _gorev_ozellik_vektoru(
-                        task.training, level, length),
-                    alpha=0.6,
-                )
-                solve_weights = blend_weights
-            else:
-                solve_weights = self.state.weights
+            # Hibrit: nn_ana varsa beam search'ı nöral beyinle yönlendir;
+            # nn_ana yoksa alpha=0 ile sadece WeightTable kullanılır.
+            blend_weights = NNWeightBlender(
+                self.state.weights, nn_ana,
+                stim_features or _gorev_ozellik_vektoru(
+                    task.training, level, length),
+                alpha=0.6 if nn_ana is not None else 0.0,
+            )
+            solve_weights = blend_weights
 
             # WeightTable'a fine ve coarse anahtarları tanıt
             if hasattr(solve_weights, "set_context_keys"):
                 solve_weights.set_context_keys(ctx_fine, ctx_coarse)
 
-            result = self.solver.solve(
-                self.asm, task, solve_weights, self.rng, level, self.state,
-                record_to_brain=True, deadline=deadline,
-                max_length=self.state.max_length,
-            )
+            if hasattr(self.solver, "solve_bfs"):
+                result = self.solver.solve_bfs(
+                    self.asm, task, level, deadline=deadline,
+                    record_to_brain=True)
+            else:
+                result = None
+            # BFS çözüm kaydı: gerçek öğrenme için eğitim verisi üret
+            if result is not None and result.solved and result.kaynak == "bfs":
+                self._bfs_cozumunu_kaydet(task, level, length, result)
+            if result is None:
+                # BFS tüm derinlikleri tüketti ve çözüm bulamadı; görev zor
+                # (nominal ≥4) ve bayrak açık ise beam search'i atla.
+                atla = (BFS_ATLA_BEAM
+                        and getattr(self.solver, "_bfs_exhausted", False)
+                        and task.program
+                        and len(task.program) > ZOR_ESIK)
+                if atla:
+                    result = SolveResult(
+                        False, None, 0, 0, {}, {},
+                        timed_out=False, kaynak="beam_skipped",
+                    )
+                else:
+                    result = self.solver.solve(
+                        self.asm, task, solve_weights, self.rng, level, self.state,
+                        record_to_brain=True, deadline=deadline,
+                        max_length=self.state.max_length,
+                        budget=SEVIYE_BUTCELERI.get(level, 60000),
+                    )
             # Dinamik alpha: nn_ana'nın başarı/başarısızlığını kaydet
             if nn_ana is not None and isinstance(solve_weights, NNWeightBlender):
                 solve_weights.report_result(result.solved)
@@ -1927,21 +3713,12 @@ class AssemblyLearner:
                  if (family := _family_of(code)) is not None]
                 if result.solved else []
             )
-            # Ağırlık güncellemesi YALNIZCA başarıyla çözülen görevlerde:
-            # başarısız aramada denenen her aileye "deneme" artmak yerine
-            # isabet kalırsa bu ailelerin ağırlığı (isabet+1)/(deneme+10)
-            # formülüyle sürekli düşer ve doğru olabilecek ama yanlış
-            # kombinasyonda kullanılan aileler asla denenmez hale gelir
-            # (anti-learning döngüsü). Başarısız aramada ağırlığı hiç
-            # değiştirmeyelim; yalnızca keşfedilen çözümdeki aileleri
-            # pekiştirelim.
+            # Başarısız arama dalları güvenilir negatif örnek değildir. Yalnız
+            # doğrulanmış çözümden gelen görev düzeyindeki kanıtı kaydet.
             if result.solved:
-                # başarılı agırlaştırma: row[aile][0] = başarılı deneme, row[aile][1] = toplam deneme
-                self.state.weights.record_attempts(
-                    ctx_fine,
-                    {aile: (result.successful_detail.get(aile, 0), result.attempts_detail.get(aile, 0))
-                     for aile in set(result.successful_detail) | set(result.attempts_detail)}
-                )
+                evidence = _verified_family_evidence(result)
+                self.state.weights.record_attempts(ctx_fine, evidence)
+                self.state.weights.record_attempts(ctx_coarse, evidence)
 
                 # ---------- Geri besleme: asm_ogren başarılarını nn_ana'ya öğret ----------
                 # Döngüyü kapat: "bu fiziksel durumda bu op ailesi işe yaradı"
@@ -1965,16 +3742,6 @@ class AssemblyLearner:
                     self._nn_ana_teach_count = getattr(self, "_nn_ana_teach_count", 0) + 1
                     if self._nn_ana_teach_count % 10 == 0:
                         nn_ana.kaydet()
-                # ---------- Gerçek beden erişim doğrulama ----------
-                if dene_beden is not None and result.solved:
-                    kod_str = "\n".join(result.program or [])
-                    if "syscall" in kod_str:
-                        s = dene_beden(kod=kod_str)
-                        if s["tamam"]:
-                            logger.info(
-                                "asm_ogren: gerçek beden erişim doğrulandı, eslesme=%s",
-                                s["eslesme"],
-                            )
             self.state.total_tasks += 1
             # Program uzunluğunu son 10 göreve göre uyarla: başarılıysa tam
             # müfredat uzunluğuna, düşük başarıysa daha kısa (ama en az 2
@@ -1988,7 +3755,8 @@ class AssemblyLearner:
             if basari10 >= 0.5:
                 self.state.max_length = min(
                     self.state.max_length + 1, cfg.max_instructions)
-            elif basari10 < 0.3 and self.state.max_length > 2:
+            elif (basari10 < 0.3
+                  and self.state.max_length > min(ZOR_ESIK, cfg.max_instructions)):
                 self.state.max_length -= 1
             self.state.history.append({
                 "seviye": level,
@@ -1996,6 +3764,8 @@ class AssemblyLearner:
                 "cozuldu": result.solved,
                 "deneme": result.attempts,
                 "emu_yanilgi": result.emulator_mismatch,
+                "cozum_uzunluk": len(result.program) if result.program else None,
+                "kaynak": getattr(result, "kaynak", "beam"),
             })
 
             if result.solved:
@@ -2009,34 +3779,119 @@ class AssemblyLearner:
             # Müfredat ileri / geri dönüş: düşük başarı seviyeyi düşürür,
             # yüksek başarı raisesır. Böylece orgama zor bir seviyede
             # sonsuza kadar sıkışmaz ("çapak kalsa" durumu önlenir).
-            son = [g for g in self.state.history[-40:]
-                   if g.get("seviye") == self.state.max_level][-20:]
-            basari = (sum(g["cozuldu"] for g in son) / len(son) if son else 0.0)
-            if len(son) >= 10:
-                if (basari >= 0.70
-                        and self.state.max_level < CURRICULUM_MAX_LEVEL):
-                    self.state.max_level += 1
-                    logger.info(
-                        "müfredat: ileri seviye %d (%s)",
-                        self.state.max_level,
-                        self.curriculum[self.state.max_level].name,
-                    )
-                elif basari < 0.30 and self.state.max_level > 1:
-                    self.state.max_level -= 1
-                    logger.info(
-                        "müfredat: geri seviye %d (%s)",
-                        self.state.max_level,
-                        self.curriculum[self.state.max_level].name,
-                    )
+            karar = seviye_karari(
+                self.state.history, self.state.max_level, CURRICULUM_MAX_LEVEL)
+            if karar > 0:
+                self.state.max_level += 1
+                logger.info("müfredat: ileri seviye %d (%s)",
+                            self.state.max_level,
+                            self.curriculum[self.state.max_level].name)
+            elif karar < 0:
+                self.state.max_level -= 1
+                logger.info("müfredat: geri seviye %d (%s)",
+                            self.state.max_level,
+                            self.curriculum[self.state.max_level].name)
 
-            if self.state.total_tasks % 2 == 0:
+            if self.state.total_tasks % 10 == 0:
                 self.state.save()
                 self.report()
+                # Her 20 görevde bir gerçek öğrenme modelini eğit
+                if len(self.bfs_cozum_kayitlari) >= 5 and (
+                        self.state.total_tasks - self._ogretim_son_gorev_sayisi) >= 20:
+                    self._ogretim_modelini_egit()
+                    self.solver.ogretim_modeli = self.ogretim_modeli
+                    self._ogretim_son_gorev_sayisi = self.state.total_tasks
+                self._durum_raporu_guncelle()
 
+        self._durum_raporu_guncelle()
         self.state.save()
         if self.asm is not None:
             self.asm.log("asm_ogren", gorev=self.state.total_tasks,
                          maks_seviye=self.state.max_level)
+
+    def _bfs_cozumunu_kaydet(
+        self, task: Task, level: int, length: int, result: SolveResult
+    ) -> None:
+        if not result.solved or result.kaynak != "bfs" or not result.program:
+            return
+        ctx_fine, ctx_coarse = context_key(task.training, level)
+        self.state.remember_program((ctx_fine, ctx_coarse), result.program)
+        features = _gorev_ozellik_vektoru(task.training, level, length)
+        self.bfs_cozum_kayitlari.append(
+            (features, list(result.program), level, length)
+        )
+
+    def _ogretim_modelini_egit(self) -> None:
+        """Doğrulanmış BFS çözümlerinden aile sınıflandırıcısını günceller."""
+        model = self.ogretim_modeli or ASMOgretimModel()
+        new_records = self.bfs_cozum_kayitlari[self._ogretim_islenen_kayit:]
+        for features, codes, _level, _length in new_records:
+            if not codes:
+                continue
+            family = _family_of(codes[0])
+            if family is not None:
+                model.add(features, family)
+        self._ogretim_islenen_kayit = len(self.bfs_cozum_kayitlari)
+        if len(model.samples) < 5:
+            return
+        try:
+            model.save(self.ogretim_model_yolu)
+        except OSError:
+            logger.exception(
+                "ASM öğretim modeli kaydedilemedi: %s",
+                self.ogretim_model_yolu,
+            )
+        self.ogretim_modeli = model
+        logger.info("ASM öğretim modeli güncellendi: %d örnek", len(model.samples))
+
+    def _durum_raporu_uret(self) -> Dict[str, Any]:
+        """Öğrenme işçisinin durumundan ana döngüye aktarılacak kopyayı üretir."""
+        son = [
+            kayit for kayit in self.state.history[-20:]
+            if isinstance(kayit, dict) and isinstance(kayit.get("cozuldu"), bool)
+        ]
+        bilgilendirici = [kayit for kayit in son if _bilgilendirici(kayit)]
+        cozulen = sum(kayit["cozuldu"] for kayit in son)
+        bilgilendirici_cozulen = sum(
+            kayit["cozuldu"] for kayit in bilgilendirici
+        )
+        return {
+            "toplam_gorev": self.state.total_tasks,
+            "maks_seviye": self.state.max_level,
+            "azami_uzunluk": self.state.max_length,
+            "son_ornek_sayisi": len(son),
+            "son_cozulen": cozulen,
+            "son_basari_orani": cozulen / len(son) if son else None,
+            "bilgilendirici_ornek_sayisi": len(bilgilendirici),
+            "bilgilendirici_cozulen": bilgilendirici_cozulen,
+            "bilgilendirici_basari_orani": (
+                bilgilendirici_cozulen / len(bilgilendirici)
+                if bilgilendirici else None
+            ),
+            "primtik": sum(
+                len(kodlar) for kodlar in self.state.primitives.values()
+                if isinstance(kodlar, (list, tuple, set))
+            ),
+            "basarisiz_kumbara": sum(
+                len(kayitlar) for kayitlar in self.state.failures.values()
+                if isinstance(kayitlar, (list, tuple, set))
+            ),
+            "baglam_sayisi": len(self.state.weights.records),
+            "ogretim_model_ornek": (
+                len(self.ogretim_modeli.samples)
+                if self.ogretim_modeli is not None else 0
+            ),
+        }
+
+    def _durum_raporu_guncelle(self) -> None:
+        rapor = self._durum_raporu_uret()
+        with self._durum_kilidi:
+            self._durum_cache = rapor
+
+    def durum_raporu(self) -> Dict[str, Any]:
+        """Üst beyne kilitli, değiştirilemeyen bir anlık durum kopyası verir."""
+        with self._durum_kilidi:
+            return dict(self._durum_cache)
 
     def report(self, n: int = 20) -> None:
         """Son ``n`` görevin özetini yazdırır."""
@@ -2054,6 +3909,19 @@ class AssemblyLearner:
             f"seviye {self.state.max_level} | ort. deneme {ort:.0f} | "
             f"primtik {toplam_primtik} | başarısız önbellek {toplam_basarisiz}"
         )
+        # Uzunluğa göre başarı (son 100 görev) + gerçek yeteneği ölçen görevler
+        genis = self.state.history[-100:]
+        uz: Dict[int, List[int]] = {}
+        for g in genis:
+            c = uz.setdefault(g.get("uzunluk", 0), [0, 0])
+            c[1] += 1
+            c[0] += 1 if g.get("cozuldu") else 0
+        bilg = [g for g in genis if _bilgilendirici(g)]
+        bilg_ok = sum(1 for g in bilg if g.get("cozuldu"))
+        print("      uzunluğa göre (son 100): " + " ".join(
+            f"{k}:{v[0]}/{v[1]}" for k, v in sorted(uz.items()))
+            + f" | zor görev başarısı {bilg_ok}/{len(bilg)}"
+            + f" | BFS ile çözülen {sum(1 for g in genis if g.get('kaynak') == 'bfs')}")
 
 
 # --------------------------------------------------------------------------- Karşılaştırma
@@ -2067,8 +3935,9 @@ def compare(asm: AsmUzuv, state: LearningState, count: int,
     """
     duz = {aile: 1.0 for aile in AILELER}
     emulator = Emulator()
-    generator = TaskGenerator(emulator, OPS, CURRICULUM)
-    solver = BeamSearchSolver(emulator, OPS, CURRICULUM)
+    adapter = asm.dataset_adapter
+    generator = TaskGenerator(emulator, OPS, CURRICULUM, adapter=adapter)
+    solver = BeamSearchSolver(emulator, OPS, CURRICULUM, adapter=adapter)
     rng = random.Random(seed)
     sonuc: Dict[str, List[Tuple[int, SolveResult]]] = {"düz": [], "öğrenilmiş": []}
 
@@ -2079,11 +3948,11 @@ def compare(asm: AsmUzuv, state: LearningState, count: int,
         task = generator.generate(asm, rng, level, length)
         if task is None:
             continue
-        ctx_fine, ctx_coarse = context_key(task.training)
+        ctx_fine, ctx_coarse = context_key(task.training, level)
         for label, weights in (("düz", duz),
                                ("öğrenilmiş", state.weights.weights(ctx_fine, AILELER, ctx_coarse))): # type: ignore
             task_rng = random.Random(seed * 1000 + i)
-            res = solver.solve(asm, task, weights, task_rng, level, None,
+            res = solver.solve(asm, task, weights, task_rng, level, state,
                                record_to_brain=False)
             sonuc[label].append((length, res))
 
@@ -2097,6 +3966,35 @@ def compare(asm: AsmUzuv, state: LearningState, count: int,
 
 
 # --------------------------------------------------------------------------- CLI
+
+
+def _cozum_aciklamasi(program: Optional[List[str]]) -> str:
+    """Çözüm programından insan tarafından okunabilir açıklama üretir.
+
+    Her komut satırını op ailesine göre sınıflandırır ve kısa bir açıklama
+    ile numaralandırır. ``program`` None veya boşsa "çözüm bulunamadı"
+    döner.
+    """
+    if not program:
+        return "çözüm bulunamadı"
+    aciklamalar = {
+        "mov": "kaynak değerini hedef yazmac/belleğe kopyalar",
+        "arithmetic": "aritmetik işlem (toplama/çıkarma/çarpma) gerçekleştirir",
+        "logic": "mantıksal işlem (AND/OR/XOR) gerçekleştirir",
+        "shift": "bit kaydırma işlemi gerçekleştirir",
+        "unary": "tek operandlı işlem (INC/DEC/NEG/NOT) gerçekleştirir",
+        "control": "akış kontrolü / sistem çağrısı / yığın işlemi gerçekleştirir",
+        "memory": "bellek okuma/yazma işlemi gerçekleştirir",
+        "diger": "diğer işlem gerçekleştirir",
+    }
+    satirlar = []
+    for i, kod in enumerate(program, 1):
+        family = _family_of(kod)
+        cat = _prefix_to_nn_category(family) if family else "diger"
+        satirlar.append(
+            f"  {i}. {kod} — {aciklamalar.get(cat, aciklamalar['diger'])}"
+        )
+    return "\n".join(satirlar)
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -2137,7 +4035,9 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
 
     rng = random.Random(args.seed)
     emulator = Emulator()
-    learner = AssemblyLearner(asm, state, CURRICULUM, OPS, emulator, rng)
+    adapter = asm.dataset_adapter
+    learner = AssemblyLearner(asm, state, CURRICULUM, OPS, emulator, rng,
+                              adapter=adapter)
 
     if args.coz_json:
         try:
@@ -2165,6 +4065,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         print(json.dumps({
             "cozuldu": result.solved,
             "program": result.program,
+            "aciklama": _cozum_aciklamasi(result.program),
             "deneme": result.attempts,
             "emulator_uyusmazligi": result.emulator_mismatch,
             "zaman_asimi": result.timed_out,

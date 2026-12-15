@@ -294,6 +294,14 @@ function isle(k) {
       seri(D.seriler.E, k.t, k.E);
       seri(D.seriler.H, k.t, k.H);
       seri(D.seriler.R, k.t, k.R);
+      // ---------- Yeni: Ruh hali / mood vektörü (Aşama 9) ----------
+      if (typeof k.mood_mutluluk === "number") D.mood.mutluluk = k.mood_mutluluk;
+      if (typeof k.mood_korku === "number") D.mood.korku = k.mood_korku;
+      if (typeof k.mood_guven === "number") D.mood.guven = k.mood_guven;
+      if (typeof k.mood_merak === "number") D.mood.merak = k.mood_merak;
+      if (typeof k.mood_sikilma === "number") D.mood.sikilma = k.mood_sikilma;
+      if (typeof k.mood_beden_baski === "number") D.mood.beden_baski = k.mood_beden_baski;
+      if (typeof k.mood_dominant === "string") D.mood.dominant = k.mood_dominant;
       break;
     case "ust_beyn_override": {
       const u = D.ust;
@@ -438,6 +446,7 @@ export function durum() {
   const surec = jsonOk(path.join(ROOT, "zeka", "surec.json"), {});
   const damak = jsonOk(path.join(ROOT, "zeka", "damak.json"), {});
   const agBeyin = jsonOk(path.join(ROOT, "zeka", "ag_beyin.json"), null);
+  const agCevre = jsonOk(path.join(ROOT, "zeka", "ag_cevre.json"), null);
   const usbBeyin = jsonOk(path.join(ROOT, "zeka", "usb.json"), null);
   const nnUsb = jsonOk(path.join(ROOT, "zeka", "nn_usb.json"), null);
   const nnAg = jsonOk(path.join(ROOT, "zeka", "nn_ag.json"), null);
@@ -467,32 +476,61 @@ export function durum() {
     : agScanTimes.length >= 5
       ? Math.max(0, agScanTimes[0] + 86400 - agNow)
       : Math.max(0, agScanTimes[agScanTimes.length - 1] + 86400 / 5 - agNow);
+  const agCevreByIp = new Map();
+  for (const device of Object.values(agCevre?.cihazlar || {})) {
+    if (!device || typeof device.son_ip !== "string") continue;
+    const existing = agCevreByIp.get(device.son_ip);
+    if (!existing || (device.son_gorulme || 0) > (existing.son_gorulme || 0)) {
+      agCevreByIp.set(device.son_ip, device);
+    }
+  }
   const agDevicesAll = Object.entries(agBeyin?.devices || {})
-    .map(([ip, device]) => ({
-      ip,
-      online: !!device.online,
-      seen_count: device.seen_count || 0,
-      last_seen: device.last_seen || null,
-      hints: device.hints || [],
-      hostname: device.hostname || null,
-      classification_note: device.classification_note || "",
-      services: Object.entries(device.services || {}).map(([type, evidence]) => ({
-        type,
-        instance: evidence.instance || "",
-        seen_count: evidence.seen_count || 0,
-        last_seen: evidence.last_seen || null,
-      })),
-      ports: Object.entries(device.ports || {}).map(([port, evidence]) => {
-        const info = agBeyin?.ports?.[port] || {};
-        return {
-          port,
-          name: info.name || "Bilinmeyen",
-          purpose: info.purpose || "Kayitli acik TCP portu",
+    .map(([ip, device]) => {
+      const profile = agCevreByIp.get(ip);
+      return {
+        ip,
+        online: !!device.online,
+        seen_count: device.seen_count || 0,
+        last_seen: device.last_seen || null,
+        hints: device.hints || [],
+        hostname: device.hostname || null,
+        classification_note: device.classification_note || "",
+        device_type: profile?.sinif && profile.sinif !== "bilinmiyor"
+          ? profile.sinif : null,
+        device_type_confidence: Number.isFinite(profile?.sinif_guven)
+          ? profile.sinif_guven : 0,
+        device_type_stability: Number.isFinite(profile?.sinif_kararliligi)
+          ? profile.sinif_kararliligi : 0,
+        device_type_observation_days: Array.isArray(profile?.sinif_gecmisi)
+          ? profile.sinif_gecmisi.length : 0,
+        familiarity: profile ? (profile.tanidiklik || "gozlemde") : null,
+        familiarity_days: profile
+          ? Number.isFinite(profile.tanidiklik_gun_sayisi)
+            ? profile.tanidiklik_gun_sayisi
+            : Array.isArray(profile.gorulen_gunler) ? profile.gorulen_gunler.length : 0
+          : null,
+        familiarity_span_days: profile
+          ? Number.isFinite(profile.tanidiklik_yayilim_gun)
+            ? profile.tanidiklik_yayilim_gun : 0
+          : null,
+        services: Object.entries(device.services || {}).map(([type, evidence]) => ({
+          type,
+          instance: evidence.instance || "",
           seen_count: evidence.seen_count || 0,
           last_seen: evidence.last_seen || null,
-        };
-      }).sort((a, b) => a.port.localeCompare(b.port)),
-    }))
+        })),
+        ports: Object.entries(device.ports || {}).map(([port, evidence]) => {
+          const info = agBeyin?.ports?.[port] || {};
+          return {
+            port,
+            name: info.name || "Bilinmeyen",
+            purpose: info.purpose || "Kayitli acik TCP portu",
+            seen_count: evidence.seen_count || 0,
+            last_seen: evidence.last_seen || null,
+          };
+        }).sort((a, b) => a.port.localeCompare(b.port)),
+      };
+    })
     .sort((a, b) => (b.last_seen || 0) - (a.last_seen || 0));
   // Web panelde çok uzun listeye neden olmamak için sadece son 20 cihaz gösterilir.
   const AG_WEB_DEVICE_LIMIT = 20;
@@ -549,22 +587,22 @@ export function durum() {
         ad: nnUsb.ad,
         katmanlar: nnUsb.katmanlar,
         lr: nnUsb.lr,
-        son_mse: nnUsb.son_mse || 0,
-        öğrenme_sayısı: nnUsb.öğrenme_sayısı || 0,
+        son_mse: nnUsb.son_mse ?? (nnUsb.hız_geçmişi?.length ? nnUsb.hız_geçmişi[nnUsb.hız_geçmişi.length - 1] : 0),
+        öğrenme_sayısı: nnUsb.öğrenme_sayısı ?? nnUsb.adım ?? 0,
       } : null,
       nn_ag: nnAg ? {
         ad: nnAg.ad,
         katmanlar: nnAg.katmanlar,
         lr: nnAg.lr,
-        son_mse: nnAg.son_mse || 0,
-        öğrenme_sayısı: nnAg.öğrenme_sayısı || 0,
+        son_mse: nnAg.son_mse ?? (nnAg.hız_geçmişi?.length ? nnAg.hız_geçmişi[nnAg.hız_geçmişi.length - 1] : 0),
+        öğrenme_sayısı: nnAg.öğrenme_sayısı ?? nnAg.adım ?? 0,
       } : null,
       nn_ana: nnAna ? {
         ad: nnAna.ad,
         katmanlar: nnAna.katmanlar,
         lr: nnAna.lr,
-        son_mse: nnAna.son_mse || 0,
-        öğrenme_sayısı: nnAna.öğrenme_sayısı || 0,
+        son_mse: nnAna.son_mse ?? (nnAna.hız_geçmişi?.length ? nnAna.hız_geçmişi[nnAna.hız_geçmişi.length - 1] : 0),
+        öğrenme_sayısı: nnAna.öğrenme_sayısı ?? nnAna.adım ?? 0,
       } : null,
     },
     kullan: {
@@ -621,6 +659,10 @@ export function durum() {
       port_knowledge: Object.entries(agBeyin.ports || {})
         .map(([port, info]) => ({ port, ...info }))
         .sort((a, b) => a.port.localeCompare(b.port)),
+      protocol_knowledge: agBeyin.protocols || {},
+      procedure_training: agBeyin.procedure_training || {},
+      procedure_examples_count: Array.isArray(agBeyin.procedure_examples)
+        ? agBeyin.procedure_examples.length : 0,
       last_scan: agBeyin.last_scan || null,
     } : null,
     damak: { samples: damak.samples || 0 },

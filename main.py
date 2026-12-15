@@ -132,6 +132,11 @@ def main() -> None:
             kul.don()
             jour.log("kullan_hedef",
                      tip=(kul.hedef or {}).get("tip"))
+            try:
+                kul.katalog_taramasini_baslat()
+            except RuntimeError as _e:
+                jour.log("komut_katalog_baslatma_hatasi",
+                         hata=str(_e)[:200])
     except Exception as _e:
         _modul_hatalari.append("kullan")
         kul = None
@@ -225,6 +230,20 @@ def main() -> None:
         ust = None
         jour.log("modul_degraded", modul="ust_beyn", hata=str(_e)[:200])
 
+    # Aelaan — kendi kodunu izleyen bilinç-altı beyin (Adim 8)
+    try:
+        from aelaan.izleyici import AelaanBeyini
+        aelaan = AelaanBeyini()
+        jour.log("aelaan_load", dosya=len(aelaan.beyin_envanter))
+        # Otomatik baslatma: core/ dizinini tara ve degisiklikleri tespit et
+        if aelaan is not None:
+            aelaan.tarla(str(ROOT))
+            jour.log("aelaan_tarla", dosya=len(aelaan.beyin_envanter))
+    except Exception as _e:
+        _modul_hatalari.append("aelaan")
+        aelaan = None
+        jour.log("modul_degraded", modul="aelaan", hata=str(_e)[:200])
+
     # Düşünme (eylem-öncesi simülasyon) + kendini-öğretim
     try:
         dusun = dusunme_mod.Dusunme(ust, path=ROOT / "zeka" / "dusunme.json")
@@ -303,6 +322,7 @@ def main() -> None:
         olum_beyin=olum_beyin,
         selftrainer=selftrainer,
         uyku=uyku,
+        aelaan=aelaan,
     )
 
     try:
@@ -318,6 +338,10 @@ def main() -> None:
         organism.lifecycle.handle_death(args.ticks, state, organism.hedef_tip)
         organism.lifecycle.save_all(state["ticks"])
         organism.lifecycle.kapat()
+        try:
+            organism._agir_is_kuyrugu.shutdown(wait=False, cancel_futures=True)
+        except AttributeError:
+            pass
         jour.log("shutdown", ticks=state["ticks"])
 
 

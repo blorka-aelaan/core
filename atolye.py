@@ -94,6 +94,11 @@ class Atolye:
         self.yedek_kok.mkdir(parents=True, exist_ok=True)
         # ---------- Yeni: Kod düzenleme korumaları ----------
         self.kod_duzenle_cooldown_sn = 60.0     # 60 sn'de en fazla bir kod değişikliği
+        try:
+            from surum_yonetimi import SurumYoneticisi
+            self.surum_yonetimi = SurumYoneticisi(Path(__file__).resolve().parent)
+        except Exception:
+            self.surum_yonetimi = None
         self.son_kod_duzenle_zamani = 0.0
         self.kod_degisiklik_gecmisi = []         # {dosya, zaman, onceki_bayt, yeni_bayt, basarili, mesaj}
         # ESKİ DÜNYA DÜZELTMESİ: sahte onarım (içeriği okuyup geri yazma)
@@ -499,7 +504,16 @@ class Atolye:
                 res = {"obs": "biçim: dosya.py|icerik", "kind": "atolye", "bos": 1}
             else:
                 dosya, icerik2 = icerik.split("|", 1)
-                ok, mesaj = self.kod_duzenle(dosya.strip(), icerik2)
+                plan = self.kod_duzenle_planla(dosya.strip(), icerik2)
+                self.journal.log("kod_duzenle_plan", dosya=dosya.strip(), uygun=plan["uygun"], gerekli_onay=plan.get("gereken_onay", True), neden=plan.get("neden"))
+                if getattr(self, "surum_yonetimi", None) is not None and plan["uygun"]:
+                    kayit = self.surum_yonetimi.candidate_kaydet({dosya.strip(): icerik2}, "atolye kod duzenle")
+                    dogrulama = self.surum_yonetimi.candidate_dogrula()
+                    ok = bool(dogrulama["basarili"])
+                    mesaj = "candidate hazır" if ok else "candidate derleme hatası"
+                    self.journal.log("candidate_kod", dosya=dosya.strip(), id=kayit["id"], sha1=kayit["sha1"], derleme=ok)
+                else:
+                    ok, mesaj = False, "sürüm yöneticisi yok"
                 res = {"obs": mesaj, "kind": "atolye", "bos": not ok}
         else:
             res = {"yarat": lambda: self.yarat(icerik),
@@ -848,7 +862,26 @@ class Atolye:
                     return False, "yasaklı çağrı: %s" % ad
         return True, ""
 
-    def kod_duzenle(self, dosya, icerik):
+    def kod_duzenle_planla(self, dosya, icerik):
+        """Kod düzenleme için snapshot’tan önce AST ve yol planı üretir; yazmaz."""
+        dosya = str(dosya or "").strip()
+        icerik = str(icerik or "")
+        kok = Path(__file__).resolve().parent
+        hedef = (kok / dosya).resolve()
+        try:
+            hedef.relative_to(kok.resolve())
+        except ValueError:
+            return {"uygun": False, "neden": "yol dışı"}
+        if not str(hedef).endswith(".py"):
+            return {"uygun": False, "neden": "sadece .py"}
+        if not hedef.exists():
+            return {"uygun": False, "neden": "dosya yok"}
+        ok, neden = self._ast_guvenli_mi(icerik)
+        if not ok:
+            return {"uygun": False, "neden": neden}
+        return {"uygun": True, "dosya": dosya, "bayt": len(icerik.encode("utf-8")), "gereken_onay": True}
+
+    def kod_duzenle(self, dosya, icerik, onay=False):
         """Organizma kendi .py dosyasını AST-güvenli şekilde yeniden yazar.
 
         Korumalar:
@@ -857,6 +890,10 @@ class Atolye:
           * Otomatik geri alma: derlenmezse .yedek_kod'dan eski dosya geri yüklenir.
           * Değişiklik geçmişi: her deneme kod_degisiklik_gecmisi'ye kaydedilir.
         """
+        if not onay:
+            return False, "açık onay yok; önce kod_duzenle_planla kullan"
+
+
         simdi = time.time()
 
         # 1) Cooldown
@@ -865,7 +902,7 @@ class Atolye:
             self.kod_degisiklik_gecmisi.append({"dosya": dosya, "zaman": simdi, "basarili": False, "mesaj": "cooldown: %d sn bekle" % kalan})
             return False, "cooldown: %d sn bekle" % kalan
 
-        kök = Path(__file__).resolve().parent.parent
+        kök = Path(__file__).resolve().parent
         hedef = (kök / dosya).resolve()
         try:
             hedef.relative_to(kök.resolve())

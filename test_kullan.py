@@ -24,8 +24,12 @@ os.environ["GOLGE_LOG"] = ""   # kapı günlüğü testlerde kapalı (kirlilik y
 import kullan as K
 
 
+_TEST_JOURNAL_DIR = tempfile.TemporaryDirectory(prefix="core-test-kullan-")
+_TEST_JOURNAL = os.path.join(_TEST_JOURNAL_DIR.name, "journal.jsonl")
+
+
 def yeni_kullan():
-    k = K.Kullan({})
+    k = K.Kullan({"stage": {"journal": _TEST_JOURNAL}})
     k._komut_tehlike.help_aciklamalar.clear()
     return k
 
@@ -404,6 +408,15 @@ assert k._harita(k.hedef)["readlink"] == ["readlink", "/usr/bin/ls"]
 r = k._dogrula("/usr/bin/ls", ["realpath", "/usr/bin/ls"])
 assert r is True, r
 print("21 DOSYA_BUL: realpath/readlink OK")
+with tempfile.TemporaryDirectory() as _tmp:
+    _ad = "Wired connection 1"
+    _yol = os.path.join(_tmp, _ad)
+    with open(_yol, "w", encoding="utf-8"):
+        pass
+    k.hedef = {"tip": "DOSYA_BUL", "ad": _ad, "kok": _tmp}
+    r = k._dogrula(_yol + "\n", ["find", _tmp, "-name", _ad])
+    assert r is True, r
+print("21a DOSYA_BUL: boşluklu dosya adı OK")
 
 # 22) DOSYA_OKU: xz/bzip2/zstd sıkıştırılmış dosya için _dogrula
 k = yeni_kullan()
@@ -429,6 +442,11 @@ r = k._dogrula("CPU(s):                %d\n" % (_os.cpu_count() or 1),
 assert r is True, r
 r = k._dogrula("CPU(s):                99999\n", ["lscpu"])
 assert r is False, r
+r = k._dogrula(
+    "Mimari: x86_64\nİşlemciler: %d\n" % (_os.cpu_count() or 1),
+    ["lscpu"],
+)
+assert r is True, r
 k.hedef = {"tip": "SISTEM_SOR", "konu": "bellek", "kb": 123}
 assert k._harita(k.hedef) == {"free": ["free"]}
 # free çıktısı /proc/meminfo MemTotal ile judge-time eşleşir

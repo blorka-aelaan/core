@@ -3,6 +3,8 @@
 
 import tempfile
 import json
+import threading
+from collections import deque
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -186,6 +188,10 @@ def test_task_and_previous_action_context():
     org.sur = SimpleNamespace(eksik=False, yeni=False)
     org.kul = SimpleNamespace(hedef_deneme=0, ara="")
     org.atolye = SimpleNamespace(model={})
+    org._gorev_onerileri = deque(
+        maxlen=organism_mod.GOREV_ONERI_SINIRI
+    )
+    org._gorev_onerileri_kilidi = threading.Lock()
     org.home_world = home_world.HomeWorld({})
     org._home_world_signature = None
     org.jour = SimpleNamespace(log=lambda *_args, **_kwargs: None)
@@ -223,6 +229,18 @@ def test_legacy_upper_model_migration():
             for row in migrated.mlp.ağırlıklar[0]
         )
     print("Eski üst-beyin enerji ağırlıkları ölçek eşdeğerliğiyle taşındı")
+
+
+def test_reward_large_values_are_normalized():
+    calc = reward.OdulHesaplayici()
+    result = calc.hesapla(
+        gain=70, cost=2, veto=0, relief_done=30,
+        res={"novel": 1, "beden_saglik": 0.8}, act="eat",
+        in_danger=False, was_danger=False, pain=0,
+        pain_penalty=0, relief_bonus=0,
+    )
+    assert result["sistem"] == 83.8
+    assert result["alt_beyin"] == 10.0
 
 
 def test_brain_contextual_learning_benchmark():
@@ -329,6 +347,7 @@ if __name__ == "__main__":
     test_verified_command_reward()
     test_reward_confidence_tracks_variability()
     test_reward_learning_separation()
+    test_reward_large_values_are_normalized()
     test_energy_signal_normalization()
     test_task_and_previous_action_context()
     test_legacy_upper_model_migration()

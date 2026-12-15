@@ -11,14 +11,21 @@ main.py'deki while döngüsünü ayrıştırır:
 from __future__ import annotations
 
 import json
+import math
+import queue
+import re
+import threading
+from collections import deque
 from pathlib import Path
 from typing import Any, Dict, List, Optional
+from concurrent.futures import Future, ThreadPoolExecutor
 
 import time
 
 import body as body_mod
 import brain as brain_mod
 import ag_beyin as ag_beyin_mod
+import arabeyn as arabeyn_mod
 import usb_beyn as usb_beyn_mod
 import noral_beyn as noral_beyn_mod
 import hata_katalogu as hata_katalogu_mod
@@ -27,16 +34,24 @@ import damak as damak_mod
 import ders as ders_mod
 import journal as journal_mod
 from oz_hedef import HedefSeviyesi
+from uzuv.sensor_kesif import SensorKesifMotoru
 import kullan as kullan_mod
 import meta_ogrenme as meta_ogrenme_mod
 import surec as surec_mod
+import resource_guard as resource_guard_mod
 import home_world as home_world_mod
 import uzuv as uzuv_mod
+from beyin_kanali import UzuvKomutu, UzuvSonucu
+import sistem_hafiza as sistem_hafiza_mod
+from uzuv.bilincesel_zeka import uyku_konsolidasyonu
 import noral_beyn as ust_beyn_mod
 import reward as reward_mod
 from ag_cevre import olay_alanlari
 from decision import DecisionEngine
 from lifecycle import LifecycleManager
+
+GOREV_ONERI_SINIRI = 8
+GOREV_ONERI_METIN_SINIRI = 500
 
 
 class Organism:
@@ -70,6 +85,7 @@ class Organism:
         selftrainer: Any,
         uyku: Any = None,
         hedef_tip: Optional[str] = None,
+        aelaan: Any = None,
     ) -> None:
         self.cfg = cfg
         self.root = root
@@ -81,6 +97,14 @@ class Organism:
 
         self.mind = mind
         self.ust = ust
+        self.ara_beyn: Optional[arabeyn_mod.AraBeyn] = None
+        if callable(getattr(self.mind, "uretsaglik_sinyeli", None)):
+            ust_sinyal_al = getattr(self.ust, "beyin_sinyali_al", None)
+            self.ara_beyn = arabeyn_mod.AraBeyn(
+                ust_callback=ust_sinyal_al if callable(ust_sinyal_al) else None,
+                log_yol=Path(root) / "zeka" / "arabeyn_sinyalleri.jsonl",
+            )
+            self.ara_beyn.bagla("mind", self.mind)
         self.drives = drives
         self.bod = bod
         self.tez = tez
@@ -106,18 +130,29 @@ class Organism:
         self.dusun = dusun
         self.atolye = atolye
         self.sur = sur
+        self.resource_guard = resource_guard_mod.ResourceGuard(root)
         self.guv = guv
         self.paket_beyin = paket_beyin
         self.olum_ok = olum_ok
         self.olum_beyin = olum_beyin
         self.selftrainer = selftrainer
         self.uyku = uyku
+        self.aelaan = aelaan
         self.ag_beyin = ag_beyin_mod.AgBeyin(root)
         self.usb_beyn = usb_beyn_mod.UsbBeyin(root)
         # ---------- Nöral beyinler (kanal bazlı, kendi dosyalarıyla) ----------
         self.nn_usb = noral_beyn_mod.NöralBeyn("usb", [6, 5, 3], lr=0.15)
         self.nn_ag = noral_beyn_mod.NöralBeyn("ag", [6, 5, 3], lr=0.15)
         self.nn_ana = noral_beyn_mod.NöralBeyn("ana", [48, 256, 5], lr=0.12)
+        self.sistem_bedeni = sistem_hafiza_mod.yukle()
+        self._benlik_yukle(root)
+        self.guvenli_dsl = sistem_hafiza_mod.GuvenliDegisimDSL()
+        self.guvenli_degisim = sistem_hafiza_mod.GuvenliDegisim()
+        try:
+            from surum_yonetimi import SurumYoneticisi
+            self.surum_yonetimi = SurumYoneticisi(root)
+        except Exception:
+            self.surum_yonetimi = None
 
         # Zamansal bağlam (S_{t-1}, E_{t-1}) NöralUstBeyn'de tutulur: ust.zamansal_guncelle()
         self.hedef_tip = hedef_tip
@@ -151,6 +186,9 @@ class Organism:
         # Üst beyin'e ag_beyin referansını bağla (scan_hazir_mi, scan_calistir, scan_odulu_besle)
         ust.ag_beyin = self.ag_beyin
         self.reward_h = reward_mod.OdulHesaplayici(cfg)
+        # Donanim sensör kesif motoru (Aşama 3)
+        self.sensor_kesif_motoru = SensorKesifMotoru()
+        self.son_sensor_keşif_bilgisi: Optional[Dict[str, Any]] = None
         self.lifecycle = LifecycleManager(
             mind=mind,
             ust=ust,
@@ -173,6 +211,7 @@ class Organism:
             golge_azami_mb=cfg.get("stage", {}).get("golge_azami_mb", 70),
             selftrainer=selftrainer,
             status_fn=self._status,
+            oz=oz,
         )
 
         # Döngü durumu
@@ -192,17 +231,55 @@ class Organism:
         self._onceki_stim: Optional[str] = None
         self._onceki_act: Optional[str] = None
         self._onceki_sinyal_v: Optional[List[float]] = None
+        self._agir_is_kuyrugu = ThreadPoolExecutor(
+            max_workers=1, thread_name_prefix="core-agir-is"
+        )
+        self._agir_is_future: Optional[Future] = None
+        self._agir_is_kilidi = threading.Lock()
+        self._uzuv_sonuc_kuyrugu = queue.SimpleQueue()
+        self._uzuv_istek_sayaci = 0
 
         # Faz 5: neden / kanıt üretimi
         self.neden = neden_mod.NedenUretici(self.mind, self.dusun)
 
         # Faz 7: dışsal geri bildirim takibi
         self._dis_sal_geribildirim: Optional[str] = None
+        self._gorev_onerileri = deque(maxlen=GOREV_ONERI_SINIRI)
+        self._gorev_onerileri_kilidi = threading.Lock()
+        self._gorev_oneri_sayaci = 0
+
+    def _benlik_yukle(self, root: Path) -> None:
+        try:
+            from benlik import BenlikSnapshot
+            self.benlik = BenlikSnapshot(root)
+        except (ImportError, OSError) as exc:
+            self.benlik = None
+            self.journal.log("benlik_init_hata", hata=str(exc)[:200])
+            return
+
+        son = self.benlik.veri
+        self.journal.log(
+            "benlik_recall",
+            son_tik=son.get("son_tik", 0),
+            gelisim=len(son.get("gelisim", [])),
+            asm=son.get("asm", {}),
+            hedefler=son.get("hedefler", {}),
+        )
+        try:
+            asm_bilgi = son.get("asm", {})
+            if hasattr(self.oz, "otonom_kendi_hedef_uret"):
+                self.oz.otonom_kendi_hedef_uret(
+                    int(son.get("son_tik", 0)), {"asm": asm_bilgi}
+                )
+        except Exception as exc:
+            self.journal.log("benlik_hedef_geri_yukle_hata", hata=str(exc)[:200])
 
     # ------------------------------------------------------------------ durum raporu
 
     def _status(self) -> Dict[str, Any]:
         """Güncel organizma durumu (günlük / ölüm kaydı için)."""
+        agir_is = getattr(self, "_agir_is_future", None)
+        oneriler = self._gorev_onerileri_snapshot()
         return {
             "ticks": self.state.get("ticks", 0),
             "energy": round(self.drives.energy, 1),
@@ -212,7 +289,139 @@ class Organism:
             "hayatta_kalma": self.drives.hayatta_kalma_modu,
             "brain_links": len(self.mind.w) if self.mind is not None else 0,
             "ust_samples": self.ust.samples,
+            "agir_is": "calisiyor" if agir_is is not None and not agir_is.done() else "bos",
+            "gorev_onerileri": oneriler,
         }
+
+    def _gorev_onerileri_snapshot(self) -> List[Dict[str, Any]]:
+        with self._gorev_onerileri_kilidi:
+            return [dict(oneri) for oneri in self._gorev_onerileri]
+
+    def _gorev_onerisi_var(self) -> bool:
+        with self._gorev_onerileri_kilidi:
+            return bool(self._gorev_onerileri)
+
+    def _gorev_onerisi_tokenlari(self) -> List[str]:
+        oneriler = self._gorev_onerileri_snapshot()
+        if not oneriler:
+            return []
+        son = oneriler[-1]
+        tokenlar = ["oneri:var", "oneri_turu:" + son["tur"]]
+        kelimeler = dict.fromkeys(
+            re.findall(r"\w+", son["metin"].casefold())
+        )
+        for kelime in kelimeler:
+            if len(tokenlar) >= 6:
+                break
+            tokenlar.append("oneri_kelime:" + kelime[:24])
+        return tokenlar
+
+    def _gorev_onerisi_ekle(self, metin: Any, tik: int, tur: str) -> bool:
+        if not isinstance(metin, str) or not metin.strip():
+            self.jour.log(
+                "door_oneri_reddedildi", neden="bos_veya_metinsel_degil",
+                tur=tur, tik=tik,
+            )
+            return False
+        metin = metin.strip()
+        if len(metin) > GOREV_ONERI_METIN_SINIRI:
+            self.jour.log(
+                "door_oneri_reddedildi", neden="fazla_uzun",
+                karakter=len(metin), tur=tur, tik=tik,
+            )
+            return False
+
+        with self._gorev_onerileri_kilidi:
+            eski = (
+                self._gorev_onerileri.popleft()
+                if len(self._gorev_onerileri) == GOREV_ONERI_SINIRI
+                else None
+            )
+            self._gorev_oneri_sayaci += 1
+            oneri = {
+                "id": self._gorev_oneri_sayaci,
+                "tur": tur,
+                "metin": metin,
+                "tik": int(tik),
+                "durum": "bekliyor",
+            }
+            self._gorev_onerileri.append(oneri)
+        if eski is not None:
+            self.jour.log(
+                "door_oneri_kuyruk_tasti", dusen_id=eski["id"], tik=tik
+            )
+        self.jour.log(
+            "door_oneri_alindi", oneri_id=oneri["id"], tur=tur,
+            karakter=len(metin), tik=tik,
+        )
+        return True
+
+    def _door_kuyrugunu_isle(self, tik: int) -> None:
+        while True:
+            try:
+                mesaj = self.door.queue.get_nowait()
+            except queue.Empty:
+                return
+
+            if isinstance(mesaj, dict):
+                if mesaj.get("type") == "gorev_onerisi":
+                    self._gorev_onerisi_ekle(mesaj.get("text"), tik, "gorev")
+                elif mesaj.get("type") == "gossip_ack":
+                    self.jour.log("gossip_ack", **mesaj)
+                else:
+                    self.jour.log("door_msg", **mesaj)
+            elif isinstance(mesaj, str) and mesaj.startswith("feedback:"):
+                fb = mesaj.split(":", 1)[1]
+                self._dis_sal_geribildirim = fb
+                self.jour.log("door_feedback_isle", deger=fb, tik=tik)
+            elif isinstance(mesaj, str) and mesaj.startswith("gorev:"):
+                self._gorev_onerisi_ekle(
+                    mesaj[len("gorev:"):], tik, "gorev"
+                )
+            elif isinstance(mesaj, str) and mesaj.startswith("door_inbox:"):
+                metin = mesaj[len("door_inbox:"):]
+                if metin.startswith("gorev:"):
+                    self._gorev_onerisi_ekle(
+                        metin[len("gorev:"):], tik, "gorev"
+                    )
+                else:
+                    self._gorev_onerisi_ekle(metin, tik, "mesaj")
+            else:
+                self.jour.log(
+                    "door_mesaj_yoksayildi",
+                    tur=type(mesaj).__name__,
+                    onizleme=str(mesaj)[:100],
+                    tik=tik,
+                )
+
+    def _saglik_snapshot_yaz(self, tik: int) -> None:
+        from collections import Counter
+
+        yol = self.root / "zeka" / "saglik.json"
+        yol.parent.mkdir(parents=True, exist_ok=True)
+        agir_is = getattr(self, "_agir_is_future", None)
+        veri = {
+            "surum": 1,
+            "zaman": time.time(),
+            "tik": tik,
+            "durum": self._status(),
+            "son_eylem": self.state.get("last", "-"),
+            "tekrar_sayaci": int(self._tekrar_sayaci),
+            "en_cok_son_eylemler": dict(Counter(self.mind.recent_actions).most_common(8)),
+            "agir_is": "calisiyor" if agir_is is not None and not agir_is.done() else "bos",
+            "moduller": {
+                "atolye": self.atolye is not None,
+                "uyku": self.uyku is not None,
+                "ust_beyin": self.ust is not None,
+                "dusunme": self.dusun is not None,
+                "benlik": getattr(self, "benlik", None) is not None,
+                "kapı": self.door is not None,
+            },
+            "hata_sayilari": dict(sorted(self._hata_son_n.items())),
+        }
+        tmp = yol.with_suffix(".tmp")
+        tmp.write_text(json.dumps(veri, ensure_ascii=False, indent=2), encoding="utf-8")
+        tmp.replace(yol)
 
     # ------------------------------------------------------------------ tek tik
 
@@ -221,6 +430,13 @@ class Organism:
         tik = self.state.get("ticks", 0)
         tik += 1
         self.state["ticks"] = tik
+        self._uzuv_sonuclarini_isle(tik)
+        if tik % 50 == 0:
+            try:
+                self._saglik_snapshot_yaz(tik)
+                self.jour.log("heartbeat", **self._status())
+            except Exception as exc:
+                self.jour.log("heartbeat_hata", hata=str(exc)[:200])
         if self.kul is not None:
             self.hedef_tip = (self.kul.hedef or {}).get("tip")
 
@@ -247,13 +463,28 @@ class Organism:
             else 1.0
         )
         self._yerel_surecleri_izle(tik)
+        self._kaynak_baskisini_yonet()
         if tik % 10 == 0:
             self._ag_envanteri_guncelle()
         if getattr(self.sur, "eksik", False):
             self.drives.decay_factor *= self.sur.dusman
         self._uzuv_riskini_guncelle(tik)
+        if tik and tik % 200 == 0:
+            self.sistem_bedeni = sistem_hafiza_mod.tazele(self.sistem_bedeni)
         self._uykuyu_denetime_al(tik)
         self._beden_duyularini_olcer(tik)
+        self._yemek_var_ust = (
+            bool(self.bod.find_food()) if self.drives.needs_food else False
+        )
+        if tik and tik % 200 == 0:
+            self._guvenli_dsl_denetle(tik)
+            try:
+                b_buda = self.mind.belleği_buda()
+                self.jour.log("bellek_budama", **b_buda)
+            except Exception as exc:
+                self.jour.log("bellek_budama_hata", hata=str(exc)[:200])
+        if tik % 100 == 0 and self.aelaan is not None:
+            uyku_konsolidasyonu()
 
         # ---------- 1. Sinyal toplayıcı ----------
         stim = self._topla_sinyal()                    # string for brain.decide()
@@ -285,7 +516,7 @@ class Organism:
         dusun_act = None
         if self.dusun is not None:
             try:
-                _t, _s = self.dusun.tahmin(self._sinyal_ust, None)
+                _t, _s = self.dusun.dusun_ve_sec(self._sinyal_ust, feasible)
                 if _t is not None:
                     dusun_act = _t
                     dusun_bonus = float(_s) * 0.5  # tahmin skorunun yarısı kadar bonus
@@ -321,7 +552,7 @@ class Organism:
             )
 
             # Override komutuna göre feasible'ı kısıtla / genişlet
-            feasible, act = self.decision.duzenle_feasible(stim, feasible, act)
+            feasible, act = self.decision.duzenle_feasible(stim, feasible, act, sinyal_sayisal=stim_ust)
             if asm_requested:
                 act = "rest"
         else:
@@ -329,14 +560,14 @@ class Organism:
             # ACIL seviye hedefleri: hayatta kalma eylemleri (enerji kritik, acı)
             if self.drives.in_danger:
                 if "eat" not in [g.get("eylem") for g in self.oz.hedef_deposu[HedefSeviyesi.ACIL]]:
-                    self.oz.hedef_deposu[HedefSeviyesi.ACIL].append({
+                    self.oz.gecici_hedef_ekle(HedefSeviyesi.ACIL, {
                         "tip": "acil_yem",
                         "aciklama": "enerji kritikte acil yemek gerekiyor",
                         "eylem": "eat",
                     })
                 if self.drives.energy < self.drives.pain_threshold * 0.5:
                     if "rest" not in [g.get("eylem") for g in self.oz.hedef_deposu[HedefSeviyesi.ACIL]]:
-                        self.oz.hedef_deposu[HedefSeviyesi.ACIL].append({
+                        self.oz.gecici_hedef_ekle(HedefSeviyesi.ACIL, {
                             "tip": "acil_dinlen",
                             "aciklama": "enerji kritik seviyede acil dinlenme",
                             "eylem": "rest",
@@ -410,7 +641,7 @@ class Organism:
         try:
             if asm_new_request:
                 if act == "rest":
-                    self.decision.asm_son = self._asm_ogren_komutunu_calistir()
+                    self.decision.asm_son = self._asm_ogren_komutunu_baslat()
                 else:
                     self.jour.log(
                         "asm_ogren_atlandi",
@@ -633,7 +864,7 @@ class Organism:
             self._tekrar_sayaci = 0
             self._onceki_akt = act
 
-        if self._tekrar_sayaci >= 20:
+        if self._tekrar_sayaci >= 8:
             self.drives.sikilan(novelty=0.3)
             self.jour.log(
                 "sikilma_kirici",
@@ -745,6 +976,9 @@ class Organism:
         _disk_baski = max(0.0, (self.drives.disk_yuzde - 80.0) / 20.0)
         _bellek_baski = max(0.0, (self.drives.bellek_yuzde - 80.0) / 20.0)
         _beden_baski = max(_disk_baski, _bellek_baski)
+        _debian_paket_norm = min(1.0, float(self.sistem_bedeni.get("kurulu_paket", 0)) / 5000.0)
+        _debian_servis_norm = min(1.0, float(len(self.sistem_bedeni.get("servisler", []))) / 100.0)
+        _debian_port_norm = min(1.0, float(len(self.sistem_bedeni.get("dinleyen_portlar", []))) / 30.0)
 
         # Yeni keşif: res içindeki novel veya yeni cihaz/ağ sinyali
         _yeni_keşif = float(res.get("novel", 0.0))
@@ -782,9 +1016,27 @@ class Organism:
             },
             asm_son=self.decision.asm_son,
             dis_sal_geribildirim=self._dis_sal_geribildirim,
+            sensor_keşif_bilgisi=self.son_sensor_keşif_bilgisi,
         )
         reward = reward_parts["alt_beyin"]
         upper_reward = reward_parts["ust_beyn"]
+        try:
+            asm_bilgi = self.ust.asm_istatistik() if hasattr(self.ust, "asm_istatistik") else {}
+            hedef_olaylari = self.oz.guncelle(
+                reward, int(self.state.get("ticks", 0)), {"asm": asm_bilgi}
+            )
+            for olay in hedef_olaylari or []:
+                tur = (
+                    "oz_hedef_tamamlandi"
+                    if olay.get("durum") == "tamamlandi"
+                    else "oz_hedef_ilerleme"
+                )
+                self.jour.log(tur, **olay)
+        except Exception as _oz_hata:
+            self.jour.log("oz_hedef_guncelle_hata", hata=str(_oz_hata)[:200])
+
+        # Sensor keşif bilgisini tek seferlik tüketen, sıfırla
+        self.son_sensor_keşif_bilgisi = None
 
         # Çalışma belleğine gerçek ödülü yaz (daha önce working_remember
         # sadece strength ile kaydı yapmıştı; şimdi ödül bilgisi eklenir)
@@ -840,7 +1092,14 @@ class Organism:
             )
 
         # Alt-beyin öğrenme — hata sınıflandırması önce
-        eylem_basarili = reward >= 0.0
+        # Komut gerçekten çalıştıysa (body'den kind dönüyor, obs hata içermiyorsa)
+        # başarılı sayılır; negatif reward (ör. novel:0) yanlış komut dememeli.
+        _komut_calisti = isinstance(res, dict) and res.get("kind") in (
+            "go", "explore", "read", "write", "delete", "mkdir", "rmdir",
+            "copy", "move", "chmod", "chown", "help", "console",
+            "eat", "rest", "sense_self", "nest", "wander", "atolye",
+        ) and not str(res.get("obs", "")).startswith(("yol yok", "keşif yol yok", "keşif izinsiz", "dosya yok", "izin yok"))
+        eylem_basarili = reward >= 0.0 or _komut_calisti
         guven = self.mind.guven(stim, act) if self.mind is not None else 0.0
         baglam_uygun = not (
             self.drives.in_danger and act not in ("eat", "rest", "sense_self")
@@ -878,21 +1137,7 @@ class Organism:
                 stim, act, reward, r_merak=float(res.get("merak", 0.0))
             )
             self.dusun.observe(self._sinyal_ust, act, reward) if self.dusun is not None else None
-        # (1) AraBeyn — Brain sağlık sinyali eğitimi: saglik_egitim'i doldur
-        try:
-            _durum = {"komut": act, "dogru": bool(reward >= 0.0),
-                      "surpriz": float(res.get("merak", 0.0))}
-            _puan = float(max(-50.0, min(150.0, reward * 10.0 + 75.0)))
-            if reward >= 3.0:
-                _sinif = "Mükemmel"
-            elif reward >= 0.0:
-                _sinif = "Normal"
-            else:
-                _sinif = "Ölüm Tehlikesi"
-            if self.mind is not None:
-                self.mind.ogren_saglik(_durum, _puan, _sinif)
-        except Exception:
-            pass
+        self._beyin_saglik_guncelle(tik, act, reward, res)
 
         # ---------- Faz 5: neden / kanıt kaydı ----------
         _tehlike_o, _tehlike_a = None, None
@@ -925,6 +1170,41 @@ class Organism:
                 self._odul_ust,
                 keşif=(self.decision.kaynak_ust == "kesif"),
             )
+            if getattr(self, "benlik", None) is not None:
+                try:
+                    alternatifler = []
+                    if hasattr(self.mind, "score"):
+                        for aday in feasible:
+                            try:
+                                alternatifler.append({
+                                    "eylem": aday,
+                                    "puan": round(float(self.mind.score(stim, aday)), 4),
+                                })
+                            except Exception:
+                                pass
+                    alternatifler.sort(key=lambda item: item["puan"], reverse=True)
+                    self.benlik.karar_kaydet({
+                        "tik": int(tik),
+                        "komut": self.decision.komut_ust,
+                        "idx": int(self.decision.idx_ust),
+                        "guven": round(float(self.decision.guven_ust), 4),
+                        "kaynak": self.decision.kaynak_ust,
+                        "ust_odul": round(float(upper_reward), 4),
+                        "alt_odul": round(float(reward), 4),
+                        "eylem": act,
+                        "alternatifler": alternatifler[:8],
+                        "uyaran": stim,
+                        "ic_gudu": {
+                            "enerji": round(float(self.drives.energy), 2),
+                            "aciklik": round(float(self.drives.hunger), 2),
+                            "sikilma": round(float(getattr(self.drives, "sikilma", 0.0)), 4),
+                            "tehlike": bool(self.drives.in_danger),
+                        },
+                        "basarili": bool(reward >= 0.0),
+                    })
+                except Exception:
+                    pass
+
             self.jour.log(
                 "ust_ogren",
                 sinyal=[float(x) for x in self._sinyal_ust],
@@ -949,6 +1229,7 @@ class Organism:
                 sessiz=bool(_scan.get("noop", False)),
             )
 
+        self.drives._mood_guncelle()
         # Canlı durum: web paneli için enerji / açlık / ödül verisi
         self.jour.log(
             "act",
@@ -1079,24 +1360,7 @@ class Organism:
             except Exception as _e:
                 self.jour.log("gossip_hata", hata=str(_e)[:200])
 
-        import queue
-        # Door kuyruğunu boşalt
-        try:
-            while True:
-                _dm = self.door.queue.get_nowait()
-                if isinstance(_dm, dict) and _dm.get("type") == "gossip_ack":
-                    self.jour.log("gossip_ack", **_dm)
-                elif isinstance(_dm, dict):
-                    self.jour.log("door_msg", **_dm)
-                elif isinstance(_dm, str) and _dm.startswith("feedback:"):
-                    # Faz 7: dışsal geri bildirim (iyi/kotu)
-                    fb = _dm.split(":", 1)[1]
-                    self._dis_sal_geribildirim = fb
-                    self.jour.log(
-                        "door_feedback_isle", deger=fb, tik=tik
-                    )
-        except queue.Empty:
-            pass
+        self._door_kuyrugunu_isle(tik)
 
         # Faz 4: su anki durumu bir sonraki tik icin kaydet
         self._onceki_stim = stim
@@ -1108,6 +1372,28 @@ class Organism:
 
         time.sleep(self.tick_sleep)
         return self.drives.alive
+
+    def _beyin_saglik_guncelle(
+        self, tik: int, act: str, reward: float, res: Dict[str, Any]
+    ) -> None:
+        """Öğrenilmiş ana-beyin sağlığını AraBeyn üzerinden üst-beyne iletir."""
+        egit = getattr(self.mind, "ogren_saglik", None)
+        if not callable(egit):
+            return
+        durum = {
+            "komut": act,
+            "dogru": bool(reward >= 0.0),
+            "surpriz": float(res.get("merak", 0.0)),
+        }
+        puan = float(max(-50.0, min(150.0, reward * 10.0 + 75.0)))
+        sinif = (
+            "Mükemmel" if reward >= 3.0
+            else "Normal" if reward >= 0.0
+            else "Ölüm Tehlikesi"
+        )
+        egit(durum, puan, sinif)
+        if self.ara_beyn is not None:
+            self.ara_beyn.guncelle("mind", durum, tik)
 
     def _hesapla_feasible(self) -> List[str]:
         """Mevcut yapılabilir eylem listesini döndürür."""
@@ -1188,6 +1474,12 @@ class Organism:
                 ornek=self.sur.ornek,
                 adet=len(self.sur.adet),
             )
+
+    def _kaynak_baskisini_yonet(self) -> None:
+        """Apply the explicit, default-off local process policy."""
+        result = self.resource_guard.tick()
+        if result:
+            self.jour.log("surec_koruma", **result)
 
     def _uzuv_riskini_guncelle(self, tik: int) -> None:
         """Read a fresh ASM risk signal; stale reports must not affect decisions."""
@@ -1420,17 +1712,192 @@ class Organism:
         )
 
     def _asm_ogren_komutunu_calistir(self) -> Optional[Dict[str, Any]]:
-        """Üst-beyin isteğiyle kısa, kaynak-korumalı ASM öğrenme oturumu çalıştırır."""
+        """ASM komutunu senkron çalıştırır; test/araç uyumluluğu için tutulur."""
         if self.drives.energy <= 30.0 or self.drives.in_danger:
             self.jour.log("asm_ogren_atlandi", neden="kaynak_az")
             return None
-        sonuc = self.ust.asm_öğren(
-            dakika=2.0,
-            nn_ana=None,
+        komut = self._asm_ogren_komutu_uret()
+        try:
+            veri = self._asm_komutunu_yurut(komut)
+        except Exception as exc:
+            sonuc = UzuvSonucu(
+                komut.istek_id, komut.uzuv, komut.komut, "hata",
+                hata=f"{type(exc).__name__}: {str(exc)[:200]}",
+            )
+            self.ust.uzuv_sonucu_al(sonuc)
+            self.jour.log("asm_ogren_hata", istek_id=komut.istek_id,
+                          tur=type(exc).__name__, hata=str(exc)[:200])
+            raise
+        sonuc = UzuvSonucu(
+            komut.istek_id, komut.uzuv, komut.komut, "tamam", veri=veri,
         )
-        self.ust.save()
-        self.jour.log("asm_ogren_dongu", **sonuc)
+        self.ust.uzuv_sonucu_al(sonuc)
+        self.jour.log(
+            "asm_ogren_dongu",
+            istek_id=sonuc.istek_id,
+            **dict(sonuc.veri),
+        )
+        return veri
+
+    def _asm_ogren_komutu_uret(self) -> UzuvKomutu:
+        self._uzuv_istek_sayaci += 1
+        return UzuvKomutu(
+            self._uzuv_istek_sayaci,
+            "asm",
+            "ogren",
+            {"dakika": 2.0},
+        )
+
+    def _asm_komutunu_yurut(self, komut: UzuvKomutu) -> Dict[str, Any]:
+        if komut.uzuv != "asm" or komut.komut != "ogren":
+            raise ValueError("desteklenmeyen uzuv komutu")
+        dakika = komut.veri.get("dakika")
+        if isinstance(dakika, bool) or not isinstance(dakika, (int, float)):
+            raise ValueError("dakika sayısal olmalı")
+        dakika = float(dakika)
+        if not math.isfinite(dakika) or dakika < 0:
+            raise ValueError("dakika sonlu ve negatif olmayan bir sayı olmalı")
+        return self.ust.asm_öğren(dakika=dakika)
+
+    def _agir_is_durumunu_topla(
+        self, future: Future, komut: UzuvKomutu
+    ) -> None:
+        try:
+            sonuc = UzuvSonucu(
+                komut.istek_id, komut.uzuv, komut.komut,
+                "tamam", veri=future.result(),
+            )
+        except Exception as exc:
+            sonuc = UzuvSonucu(
+                komut.istek_id, komut.uzuv, komut.komut, "hata",
+                veri={"tur": type(exc).__name__},
+                hata=str(exc)[:200] or type(exc).__name__,
+            )
+        self._uzuv_sonuc_kuyrugu.put(sonuc)
+        with self._agir_is_kilidi:
+            if self._agir_is_future is future:
+                self._agir_is_future = None
+
+    def _uzuv_sonuclarini_isle(self, tik: int) -> None:
+        while True:
+            try:
+                sonuc = self._uzuv_sonuc_kuyrugu.get_nowait()
+            except queue.Empty:
+                return
+            if not self.ust.uzuv_sonucu_al(sonuc):
+                self.jour.log(
+                    "uzuv_sonuc_eski",
+                    uzuv=sonuc.uzuv,
+                    istek_id=sonuc.istek_id,
+                    tik=tik,
+                )
+                continue
+            if sonuc.durum == "tamam":
+                self.jour.log(
+                    "asm_ogren_dongu",
+                    istek_id=sonuc.istek_id,
+                    **dict(sonuc.veri),
+                )
+            else:
+                self.jour.log(
+                    "asm_ogren_hata",
+                    istek_id=sonuc.istek_id,
+                    tur=sonuc.veri.get("tur", "Exception"),
+                    hata=sonuc.hata,
+                )
+
+    def _asm_ogren_komutunu_baslat(self) -> Optional[Dict[str, Any]]:
+        """ASM oturumunu tek işçiyle başlatır; yaşam tığı bloklanmaz."""
+        if self.drives.energy <= 30.0 or self.drives.in_danger:
+            self.jour.log("asm_ogren_atlandi", neden="kaynak_az")
+            return None
+
+        with self._agir_is_kilidi:
+            if (
+                self._agir_is_future is not None
+                and not self._agir_is_future.done()
+            ):
+                self.jour.log("asm_ogren_atlandi", neden="is_zaten_calisiyor")
+                return {"durum": "calisiyor"}
+
+            komut = self._asm_ogren_komutu_uret()
+            future = self._agir_is_kuyrugu.submit(
+                self._asm_komutunu_yurut, komut
+            )
+            self._agir_is_future = future
+        future.add_done_callback(
+            lambda completed: self._agir_is_durumunu_topla(completed, komut)
+        )
+        self.jour.log(
+            "asm_ogren_basladi", dakika=2.0, istek_id=komut.istek_id
+        )
+        return {"durum": "basladi"}
+
+    def _guvenli_dsl_denetle(self, tik):
+        """Salt-okunan sistem snapshot/DSL denetimi; mutasyon çalıştırmaz."""
+        try:
+            once_yol, once_veri = self.guvenli_degisim.snapshot()
+            islem = {
+                "port": self.guvenli_dsl.islem("port_listele"),
+                "servis": self.guvenli_dsl.islem("servis_durumu", "core"),
+                "paket": self.guvenli_dsl.islem("paket_bilgi"),
+            }
+            after_yol, after_veri = self.guvenli_degisim.snapshot()
+            dogrulama = self.guvenli_degisim.dogrula(once_yol, after_yol)
+            import hashlib
+            once_sha = hashlib.sha1(Path(once_yol).read_bytes()).hexdigest()[:12]
+            after_sha = hashlib.sha1(Path(after_yol).read_bytes()).hexdigest()[:12]
+            self.jour.log(
+                "guvenli_sistem_denetim",
+                tik=int(tik),
+                islem={k:v["islem"] for k,v in islem.items()},
+                rc={k:v["sandbox"].get("rc") for k,v in islem.items()},
+                basarili=bool(dogrulama.get("basarili")),
+                once=str(once_yol), once_sha=once_sha,
+                after_sha=after_sha, sonra=str(after_yol),
+            )
+            if getattr(self, "benlik", None) is not None:
+                try:
+                    oz = getattr(self, "oz", None); hedefler = oz.durum() if oz is not None and hasattr(oz, "durum") else {}
+                    ust = getattr(self, "ust", None); asm = ust.asm_istatistik() if ust is not None and hasattr(ust, "asm_istatistik") else {}
+                    self.benlik.kaydet(tik=int(tik), hedefler=hedefler, asm=asm, sistem=self.sistem_bedeni)
+                    self.benlik.gelisim_ekle({"olay": "guvenli_sistem_denetim", "tik": int(tik), "basarili": bool(dogrulama.get("basarili")), "once_sha": once_sha, "after_sha": after_sha})
+                except Exception:
+                    pass
+            return dogrulama
+        except Exception as exc:
+            self.jour.log("guvenli_sistem_denetim_hata", tik=int(tik), hata=str(exc)[:200])
+            return None
+
+
+    def _sensor_kesif_calistir(self, adim_no: int,
+                               sensor_yolu: Optional[str] = None) -> Optional[Dict[str, Any]]:
+        """Donanim sensör kesif adimini calistirir ve sonucu kaydeder.
+
+        Basarili olunca son_sensor_keşif_bilgisi guncellenir ve bir sonraki
+        reward hesaplamada kullanilir.
+        """
+        sonuc = self.sensor_kesif_motoru.kesfet(
+            adim_no=adim_no,
+            sensor_yolu=sensor_yolu,
+            dogrula=True,
+        )
+        if sonuc.get("basarili"):
+            self.son_sensor_keşif_bilgisi = {
+                "adım_no": sonuc["adım"],
+                "başarılı": True,
+                "kapasite_artış": sonuc.get("kapasite_artış", {}),
+            }
+            self.jour.log("sensor_keşif_basarili", **sonuc)
+        else:
+            self.son_sensor_keşif_bilgisi = {
+                "adım_no": adim_no,
+                "başarılı": False,
+                "kapasite_artış": {},
+            }
+            self.jour.log("sensor_keşif_basarisiz", hata=sonuc.get("hata"))
         return sonuc
+
 
     def _periyodik_10(
         self,
@@ -1564,8 +2031,22 @@ class Organism:
         return 40 if self.drives.safe_to_explore else 100
 
     def _beslenmeyi_sinirla(self, stim, feasible, act):
-        """Özhedef veya üst-beyin eylemleri eklese de gereksiz yemeyi engelle."""
+        """Açken mevcut yemeği seç; tokken gereksiz yemeyi engelle."""
         if self.drives.needs_food:
+            if getattr(self, "_yemek_var_ust", False):
+                if "eat" not in feasible:
+                    feasible = [*feasible, "eat"]
+                if act != "eat":
+                    self.jour.log(
+                        "acil_beslenme_onceligi",
+                        onceki=act,
+                        energy=round(self.drives.energy, 1),
+                        hunger=round(self.drives.hunger, 1),
+                    )
+                return feasible, "eat"
+            feasible = [action for action in feasible if action != "eat"]
+            if act == "eat":
+                act = self.mind.decide(stim, feasible) if feasible else "rest"
             return feasible, act
         feasible = [action for action in feasible if action != "eat"]
         if act == "eat":
@@ -1617,6 +2098,9 @@ class Organism:
         _disk_baski = max(0.0, (self.drives.disk_yuzde - 80.0) / 20.0)
         _bellek_baski = max(0.0, (self.drives.bellek_yuzde - 80.0) / 20.0)
         _beden_baski = max(_disk_baski, _bellek_baski)
+        _debian_paket_norm = min(1.0, float(self.sistem_bedeni.get("kurulu_paket", 0)) / 5000.0)
+        _debian_servis_norm = min(1.0, float(len(self.sistem_bedeni.get("servisler", []))) / 100.0)
+        _debian_port_norm = min(1.0, float(len(self.sistem_bedeni.get("dinleyen_portlar", []))) / 30.0)
 
         s_t = ust_beyn_mod.topla_sinyalleri(
             drives=self.drives,
@@ -1639,7 +2123,9 @@ class Organism:
             cpu_yuk=_cpu.get("cpu_yuk", 0.0),
             proses_norm=_proses.get("proses_norm", 0.0),
             disk_yuzde_norm=self.drives.disk_yuzde / 100.0,
-            mesaj_var=1.0 if door_msgs else 0.0,
+            mesaj_var=(
+                1.0 if door_msgs or self._gorev_onerisi_var() else 0.0
+            ),
             bellek_yuzde_norm=self.drives.bellek_yuzde / 100.0,
             usb_cihaz_norm=min(1.0, self.drives.usb_cihaz_sayisi / 50.0),
             usb_keşif_bonusu=self.drives.usb_keşif_bonusu,
@@ -1649,6 +2135,9 @@ class Organism:
             disk_baski=_disk_baski,
             bellek_baski=_bellek_baski,
             beden_baski=_beden_baski,
+            debian_paket_norm=_debian_paket_norm,
+            debian_servis_norm=_debian_servis_norm,
+            debian_port_norm=_debian_port_norm,
         )
         # Dönen vektör HAM S_t'dir: dusunme / nn_ana / ust.sec / kavram hafızası eski
         # 48 boyutlu sözleşmeyi görür. ΔS ve E_{t-1} beyinde ayrı kanal olarak hesaplanır.
@@ -1683,6 +2172,14 @@ class Organism:
             "act:" + self.state.get("last", "-")[:10],
         ]
         parcalar.extend(world["tokens"])
+        bedeni = getattr(self, "sistem_bedeni", {}) or {}
+        dagitim = bedeni.get("dagitim", {}) if isinstance(bedeni, dict) else {}
+        if dagitim.get("kod_adi"):
+            parcalar.append("os:debian-" + str(dagitim.get("kod_adi", "")).lower())
+        parcalar.append("kernel:" + str(bedeni.get("kernel", "bilinmiyor")).split("-")[0])
+        parcalar.append("paket:%d" % min(100, int(bedeni.get("kurulu_paket", 0)) // 30))
+        parcalar.append("servis:%d" % min(30, len(bedeni.get("servisler", []))))
+        parcalar.append("port:%d" % min(20, len(bedeni.get("dinleyen_portlar", []))))
         if self.hedef_tip:
             parcalar.append("gorev:" + self.hedef_tip)
             tip = self.hedef_tip.split(":", 1)[1] if ":" in self.hedef_tip else self.hedef_tip
@@ -1690,6 +2187,7 @@ class Organism:
             aile = aile_map.get(tip) if isinstance(aile_map, dict) else None
             if aile:
                 parcalar.append("gorev_aile:" + aile)
+        parcalar.extend(self._gorev_onerisi_tokenlari())
         sur_eksik = getattr(self.sur, "eksik", False)
         sur_yeni = getattr(self.sur, "yeni", False)
         if getattr(self, "uzuv_risk", False):

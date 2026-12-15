@@ -142,6 +142,175 @@ def test_eski_arayuz_calisir():
         assert k in d
 
 
+# ------------------------------------------------------------------ otomatik kendi hedefler
+def test_otonom_kendi_hedef_uretimi():
+    z = _oz()
+    z.son_baglam = "rahatlama"
+    hid = z.otonom_kendi_hedef_uret(100, {"asm": {"hazır": True, "maks_seviye": 2}})
+    assert hid is not None
+    hedef = next(h for h in z.kalici_hedefler() if h["id"] == hid)
+    assert hedef["kaynak"] == "kendi"
+    assert "Assembly" in hedef["baslik"]
+    assert z.otonom_kendi_hedef_uret(150, {"asm": {"hazır": True, "maks_seviye": 2}}) is None
+
+
+def test_otonom_hedef_tehlikede_hayatta_kalma_odakli():
+    z = _oz()
+    z.son_baglam = "tehlike"
+    hid = z.otonom_kendi_hedef_uret(100, {"asm": {"hazır": True, "maks_seviye": 4}})
+    assert hid is not None
+    hedef = next(h for h in z.kalici_hedefler() if h["id"] == hid)
+    assert hedef["seviye"] == "ACIL"
+    assert "Hayatta kalma" in hedef["baslik"]
+
+
+def test_oz_hedef_plani_kanıtla_ilerler_ve_tamamlanir():
+    z = _oz()
+    hid = z.otonom_kendi_hedef_uret(
+        100, {"asm": {"hazır": True, "maks_seviye": 2}}
+    )
+    hedef = z.kalici.hedefler[hid]
+    assert len(hedef["plan"]) == 3
+
+    try:
+        z.hedef_degistir(
+            hid, "durum", "tamamlandi", "erken bitirme denemesi", tik=101
+        )
+        assert False, "kanıtlanmamış hedef tamamlanmamalı"
+    except PermissionError:
+        pass
+
+    olaylar = z.kalici.ilerlemeyi_guncelle(
+        {"asm": {"maks_seviye": 2}}, tik=102
+    )
+    assert len([o for o in olaylar if o.get("adim")]) == 2
+    assert hedef["durum"] == "aktif"
+    assert hedef["ilerleme"]["oran"] == 66.7
+
+    olaylar = z.kalici.ilerlemeyi_guncelle(
+        {"asm": {"maks_seviye": 3}}, tik=103
+    )
+    assert any(o.get("durum") == "tamamlandi" for o in olaylar)
+    assert hedef["durum"] == "tamamlandi"
+    assert hedef["tamamlanma_kaniti"]["deger"] == 3.0
+    assert z.durum()["planlar"][0]["ilerleme"] == 100.0
+
+
+def test_oz_hedef_plani_bozuk_metric_yolu_reddedilir():
+    z = _oz()
+    hid = z.hedef_ekle("Ölçülebilir hedef", "sınırları doğrulamak için gerekçe", 10)
+    try:
+        z.kalici.planla(
+            hid,
+            {"metric": "x..y", "operator": ">=", "target": 1},
+            [{"id": "step_1", "baslik": "Bir adım", "metric": "x",
+              "operator": ">=", "target": 1}],
+            11,
+        )
+        assert False, "bozuk metric yolu kabul edilmemeli"
+    except ValueError:
+        pass
+    assert not z.kalici.hedefler[hid]["plan"]
+
+
+def test_tamamlanan_otonom_hedefden_sonra_yeni_hedef_uretilebilir():
+    z = _oz()
+    bilgi = {"asm": {
+        "hazır": True,
+        "maks_seviye": 3,
+        "primtik": 10,
+        "durum": {
+            "toplam_gorev": 50,
+            "bilgilendirici_ornek_sayisi": 4,
+        },
+    }}
+    hid = z.otonom_kendi_hedef_uret(100, bilgi)
+    hedef = z.kalici.hedefler[hid]
+    assert hedef["baslik"] == oh.BECERI_BASLIGI
+    assert len(hedef["plan"]) == 7
+    z.kalici.ilerlemeyi_guncelle({
+        "asm": {
+            "primtik": 15,
+            "durum": {
+                "toplam_gorev": 55,
+                "bilgilendirici_ornek_sayisi": 4,
+            },
+        }
+    }, tik=101)
+    assert hedef["durum"] == "aktif"
+    z.kalici.ilerlemeyi_guncelle({
+        "asm": {
+            "primtik": 15,
+            "durum": {
+                "toplam_gorev": 55,
+                "bilgilendirici_ornek_sayisi": 5,
+            },
+        }
+    }, tik=102)
+    assert hedef["durum"] == "tamamlandi"
+
+    yeni_hid = z.otonom_kendi_hedef_uret(200, bilgi)
+    assert yeni_hid != hid
+    assert z.kalici.hedefler[yeni_hid]["baslik"] == oh.BECERI_BASLIGI
+    assert z.kalici.hedefler[yeni_hid]["basari_olcutu"]["target"] == 15.0
+
+
+def test_eski_asm_istatistigi_ile_hedef_plani_uyumlu_kalir():
+    z = _oz()
+    hid = z.otonom_kendi_hedef_uret(
+        100, {"asm": {"hazır": True, "maks_seviye": 3, "primtik": 10}}
+    )
+    hedef = z.kalici.hedefler[hid]
+
+    assert len(hedef["plan"]) == 5
+    assert all(
+        not adim["metric"].startswith("asm.durum.")
+        for adim in hedef["plan"]
+    )
+
+
+def test_hayatta_kalma_hedefi_ardisik_rahatlama_kaniti_ister():
+    z = _oz()
+    z.drives.in_danger = True
+    z.son_baglam = "tehlike"
+    hid = z.otonom_kendi_hedef_uret(
+        100, {"asm": {"hazır": True, "maks_seviye": 3}}
+    )
+    z.drives.in_danger = False
+
+    for tik in range(101, 110):
+        z.guncelle(0, tik, {"asm": {"hazır": True, "maks_seviye": 3}})
+    assert z.kalici.hedefler[hid]["durum"] == "aktif"
+
+    z.drives.in_danger = True
+    z.guncelle(0, 110, {"asm": {"hazır": True, "maks_seviye": 3}})
+    z.drives.in_danger = False
+    for tik in range(111, 121):
+        olaylar = z.guncelle(0, tik, {"asm": {"hazır": True, "maks_seviye": 3}})
+    assert z.kalici.hedefler[hid]["durum"] == "tamamlandi"
+    assert any(o.get("durum") == "tamamlandi" for o in olaylar)
+
+
+def test_gecici_hedef_kuyrugu_sinirli_ve_oncelikli():
+    z = _oz()
+    for i in range(oh.MAX_GECICI_HEDEF):
+        assert z.gecici_hedef_ekle(
+            oh.HedefSeviyesi.UZUN,
+            {"tip": "uzun", "aciklama": "hedef %d" % i},
+        )
+    assert not z.gecici_hedef_ekle(
+        oh.HedefSeviyesi.UZUN, {"tip": "uzun", "aciklama": "başka hedef"}
+    )
+    assert z.gecici_hedef_ekle(
+        oh.HedefSeviyesi.ACIL, {"tip": "acil", "aciklama": "acil hedef"}
+    )
+    assert z.durum()["hedef_toplam"] == oh.MAX_GECICI_HEDEF
+    assert not z.gecici_hedef_ekle(
+        oh.HedefSeviyesi.ACIL, {"tip": "acil", "aciklama": "acil hedef"}
+    )
+    assert z.mevcut_hedef()["tip"] == "acil"
+
+
 # ------------------------------------------------------------------ bayat bayrak
 class _Ust:
     def __init__(self, komutlar):
@@ -189,6 +358,15 @@ def test_bayat_ag_tara_bayragi_sifirlanir():
     assert not de.ag_tara_calisti
     de.sec_override([0.0], 0.0)          # yeniden tarama
     assert de.ag_tara_calisti and ag.cagri == 2
+
+
+def test_benlik_recall_asm_hedefi():
+    z = _oz()
+    hid = z.otonom_kendi_hedef_uret(100, {"asm": {"hazır": True, "maks_seviye": 2}})
+    assert hid is not None
+    h = next(g for g in z.kalici_hedefler() if g["id"] == hid)
+    assert "Assembly" in h["baslik"]
+    assert z.otonom_kendi_hedef_uret(150, {"asm": {"hazır": True, "maks_seviye": 2}}) is None
 
 
 if __name__ == "__main__":

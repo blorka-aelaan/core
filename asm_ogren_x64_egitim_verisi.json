@@ -1,0 +1,618 @@
+{
+  "MOV_state_transition": [
+    20,
+    20
+  ],
+  "MOVZX_state_transition": [
+    5,
+    5
+  ],
+  "MOVSX_state_transition": [
+    5,
+    5
+  ],
+  "MOVSXD_state_transition": [
+    5,
+    5
+  ],
+  "XCHG_state_transition": [
+    5,
+    5
+  ],
+  "BSWAP_state_transition": [
+    10,
+    10
+  ],
+  "LEA_state_transition": [
+    5,
+    5
+  ],
+  "ADD_state_transition": [
+    5,
+    5
+  ],
+  "ADC_state_transition": [
+    5,
+    5
+  ],
+  "SUB_state_transition": [
+    5,
+    5
+  ],
+  "SBB_state_transition": [
+    5,
+    5
+  ],
+  "IMUL_state_transition": [
+    10,
+    10
+  ],
+  "MUL_state_transition": [
+    5,
+    5
+  ],
+  "INC_state_transition": [
+    5,
+    5
+  ],
+  "DEC_state_transition": [
+    5,
+    5
+  ],
+  "NEG_state_transition": [
+    5,
+    5
+  ],
+  "NOT_state_transition": [
+    5,
+    5
+  ],
+  "AND_state_transition": [
+    5,
+    5
+  ],
+  "OR_state_transition": [
+    5,
+    5
+  ],
+  "XOR_state_transition": [
+    5,
+    5
+  ],
+  "SHL_state_transition": [
+    10,
+    10
+  ],
+  "SHR_state_transition": [
+    10,
+    10
+  ],
+  "SAR_state_transition": [
+    10,
+    10
+  ],
+  "ROL_state_transition": [
+    10,
+    10
+  ],
+  "ROR_state_transition": [
+    10,
+    10
+  ],
+  "RCL_state_transition": [
+    5,
+    5
+  ],
+  "RCR_state_transition": [
+    5,
+    5
+  ],
+  "CMP_state_transition": [
+    4,
+    5
+  ],
+  "TEST_state_transition": [
+    0,
+    5
+  ],
+  "SETE_state_transition": [
+    5,
+    5
+  ],
+  "SETNE_state_transition": [
+    5,
+    5
+  ],
+  "SETG_state_transition": [
+    5,
+    5
+  ],
+  "SETGE_state_transition": [
+    5,
+    5
+  ],
+  "SETL_state_transition": [
+    5,
+    5
+  ],
+  "SETLE_state_transition": [
+    5,
+    5
+  ],
+  "SETA_state_transition": [
+    5,
+    5
+  ],
+  "SETAE_state_transition": [
+    5,
+    5
+  ],
+  "SETB_state_transition": [
+    5,
+    5
+  ],
+  "SETBE_state_transition": [
+    5,
+    5
+  ],
+  "CMOVE_state_transition": [
+    0,
+    5
+  ],
+  "CMOVNE_state_transition": [
+    5,
+    5
+  ],
+  "CMOVG_state_transition": [
+    5,
+    5
+  ],
+  "CMOVL_state_transition": [
+    0,
+    5
+  ],
+  "BSF_state_transition": [
+    5,
+    5
+  ],
+  "BSR_state_transition": [
+    5,
+    5
+  ],
+  "POPCNT_state_transition": [
+    5,
+    5
+  ],
+  "TZCNT_state_transition": [
+    5,
+    5
+  ],
+  "LZCNT_state_transition": [
+    5,
+    5
+  ],
+  "BT_state_transition": [
+    0,
+    5
+  ],
+  "BTS_state_transition": [
+    5,
+    5
+  ],
+  "BTR_state_transition": [
+    1,
+    5
+  ],
+  "BTC_state_transition": [
+    5,
+    5
+  ],
+  "PUSH_state_transition": [
+    10,
+    10
+  ],
+  "POP_state_transition": [
+    10,
+    10
+  ],
+  "CLC_state_transition": [
+    0,
+    5
+  ],
+  "STC_state_transition": [
+    5,
+    5
+  ],
+  "CMC_state_transition": [
+    5,
+    5
+  ],
+  "CLD_state_transition": [
+    0,
+    5
+  ],
+  "STD_state_transition": [
+    0,
+    5
+  ],
+  "NOP_state_transition": [
+    0,
+    5
+  ],
+  "MOV_grammar_rule": [
+    2,
+    3
+  ],
+  "MOVZX_grammar_rule": [
+    1,
+    1
+  ],
+  "MOVSX_grammar_rule": [
+    1,
+    1
+  ],
+  "MOVSXD_grammar_rule": [
+    1,
+    1
+  ],
+  "XCHG_grammar_rule": [
+    1,
+    1
+  ],
+  "BSWAP_grammar_rule": [
+    2,
+    2
+  ],
+  "LEA_grammar_rule": [
+    1,
+    1
+  ],
+  "ADD_grammar_rule": [
+    1,
+    2
+  ],
+  "ADC_grammar_rule": [
+    1,
+    1
+  ],
+  "SUB_grammar_rule": [
+    1,
+    1
+  ],
+  "SBB_grammar_rule": [
+    1,
+    1
+  ],
+  "IMUL_grammar_rule": [
+    2,
+    2
+  ],
+  "MUL_grammar_rule": [
+    1,
+    1
+  ],
+  "INC_grammar_rule": [
+    1,
+    1
+  ],
+  "DEC_grammar_rule": [
+    1,
+    1
+  ],
+  "NEG_grammar_rule": [
+    1,
+    1
+  ],
+  "NOT_grammar_rule": [
+    1,
+    1
+  ],
+  "AND_grammar_rule": [
+    1,
+    1
+  ],
+  "OR_grammar_rule": [
+    1,
+    1
+  ],
+  "XOR_grammar_rule": [
+    1,
+    1
+  ],
+  "SHL_grammar_rule": [
+    1,
+    1
+  ],
+  "SHR_grammar_rule": [
+    1,
+    1
+  ],
+  "SAR_grammar_rule": [
+    1,
+    1
+  ],
+  "ROL_grammar_rule": [
+    1,
+    1
+  ],
+  "ROR_grammar_rule": [
+    1,
+    1
+  ],
+  "RCL_grammar_rule": [
+    1,
+    1
+  ],
+  "RCR_grammar_rule": [
+    1,
+    1
+  ],
+  "CMP_grammar_rule": [
+    1,
+    1
+  ],
+  "TEST_grammar_rule": [
+    1,
+    1
+  ],
+  "SETE_grammar_rule": [
+    1,
+    1
+  ],
+  "SETNE_grammar_rule": [
+    1,
+    1
+  ],
+  "SETG_grammar_rule": [
+    1,
+    1
+  ],
+  "SETGE_grammar_rule": [
+    1,
+    1
+  ],
+  "SETL_grammar_rule": [
+    1,
+    1
+  ],
+  "SETLE_grammar_rule": [
+    1,
+    1
+  ],
+  "SETA_grammar_rule": [
+    1,
+    1
+  ],
+  "SETAE_grammar_rule": [
+    1,
+    1
+  ],
+  "SETB_grammar_rule": [
+    1,
+    1
+  ],
+  "SETBE_grammar_rule": [
+    1,
+    1
+  ],
+  "CMOVE_grammar_rule": [
+    1,
+    1
+  ],
+  "CMOVNE_grammar_rule": [
+    1,
+    1
+  ],
+  "CMOVG_grammar_rule": [
+    1,
+    1
+  ],
+  "CMOVL_grammar_rule": [
+    1,
+    1
+  ],
+  "BSF_grammar_rule": [
+    1,
+    1
+  ],
+  "BSR_grammar_rule": [
+    1,
+    1
+  ],
+  "POPCNT_grammar_rule": [
+    1,
+    1
+  ],
+  "TZCNT_grammar_rule": [
+    1,
+    1
+  ],
+  "LZCNT_grammar_rule": [
+    1,
+    1
+  ],
+  "BT_grammar_rule": [
+    1,
+    1
+  ],
+  "BTS_grammar_rule": [
+    1,
+    1
+  ],
+  "BTR_grammar_rule": [
+    1,
+    1
+  ],
+  "BTC_grammar_rule": [
+    1,
+    1
+  ],
+  "PUSH_grammar_rule": [
+    1,
+    1
+  ],
+  "POP_grammar_rule": [
+    1,
+    2
+  ],
+  "CLC_grammar_rule": [
+    1,
+    1
+  ],
+  "STC_grammar_rule": [
+    1,
+    1
+  ],
+  "CMC_grammar_rule": [
+    1,
+    1
+  ],
+  "CLD_grammar_rule": [
+    1,
+    1
+  ],
+  "STD_grammar_rule": [
+    1,
+    1
+  ],
+  "NOP_grammar_rule": [
+    1,
+    1
+  ],
+  "F_LOOP_DEC_akis": [
+    1,
+    4
+  ],
+  "F_SWAP_XOR_akis": [
+    1,
+    3
+  ],
+  "F_PUSH_POP_akis": [
+    1,
+    4
+  ],
+  "mov_rr": [
+    1,
+    1
+  ],
+  "mov_ri": [
+    0,
+    6
+  ],
+  "add_rr": [
+    1,
+    1
+  ],
+  "sub_rr": [
+    1,
+    5
+  ],
+  "jmp": [
+    1,
+    4
+  ],
+  "push_r": [
+    1,
+    1
+  ],
+  "pop_r": [
+    1,
+    5
+  ],
+  "hlt": [
+    1,
+    5
+  ],
+  "inc_r": [
+    1,
+    5
+  ],
+  "dec_r": [
+    1,
+    4
+  ],
+  "not_r": [
+    1,
+    1
+  ],
+  "cmp_rr": [
+    0,
+    5
+  ],
+  "test_rr": [
+    1,
+    3
+  ],
+  "rax": [
+    1,
+    2
+  ],
+  "rbx": [
+    0,
+    8
+  ],
+  "rcx": [
+    1,
+    4
+  ],
+  "rdx": [
+    1,
+    3
+  ],
+  "r8": [
+    1,
+    1
+  ],
+  "r9": [
+    0,
+    4
+  ],
+  "r10": [
+    0,
+    9
+  ],
+  "r11": [
+    1,
+    3
+  ],
+  "1": [
+    0,
+    8
+  ],
+  "2": [
+    1,
+    1
+  ],
+  "5": [
+    1,
+    2
+  ],
+  "10": [
+    0,
+    4
+  ],
+  "16": [
+    0,
+    4
+  ],
+  "db": [
+    1,
+    4
+  ],
+  "equ": [
+    1,
+    3
+  ],
+  "zayif_mov": [
+    1,
+    8
+  ],
+  "zayif_add": [
+    1,
+    9
+  ],
+  "zayif_jmp": [
+    0,
+    9
+  ]
+}

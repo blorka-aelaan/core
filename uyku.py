@@ -39,7 +39,7 @@ import os
 import subprocess
 import time
 from pathlib import Path
-from typing import Optional
+from typing import Any, Optional
 
 import zeka
 
@@ -331,15 +331,15 @@ class Uyku:
                             ornek = self._nn_usb_rüya(nn_usb)
                     elif ad == "ag":
                         # Ag beyni konsolidasyonu: journal'dan yeni trafigi
-                        # okuyup zeka/ag_beyin.json'a yaz
+                        # okuyup komut/port prosedurlerini uyku sirasinda egit
                         ornek = self._ag_konsolide(ag_beyin)
                         # ---------- Nöral rüya: Ag trafik deneyimlerini nn'den tekrar geçir ----------
                         if nn_ag is not None:
-                            ornek = self._nn_ag_rüya(nn_ag)
+                            ornek += self._nn_ag_rüya(nn_ag)
                     elif ad == "asm_ogren":
                         # Assembly (uzuv) beyni konsolidasyonu: LearningState'i
                         # diske yaz ve ogrenme istatistiklerini kaydet.
-                        ornek = self._asm_ogren_konsolide()
+                        ornek = self._asm_ogren_konsolide(asm_ogren)
                     elif ad == "rüya":
                         # ---------- Nöral rüya: Ana beyin deneyim tekrarı ----------
                         # Journal'deki learn/act kayıtlarını nn_ana'dan tekrar geçirir.
@@ -458,6 +458,31 @@ class Uyku:
                         kayit = json.loads(satir)
                     except ValueError:
                         continue
+                    if kayit.get("kind") == "kullan":
+                        target = kayit.get("hedef")
+                        command = kayit.get("komut")
+                        success = kayit.get("dogru")
+                        verified = kayit.get("dogrulanmis")
+                        reward = kayit.get("odul")
+                        if (
+                            target in ("AG_TARA", "BENI_TARA")
+                            and isinstance(command, str)
+                            and type(success) is bool
+                            and verified is True
+                            and kayit.get("calisti") is True
+                            and isinstance(reward, (int, float))
+                            and not isinstance(reward, bool)
+                        ):
+                            ag_beyin.learn_command_outcome(
+                                target=target,
+                                command=command,
+                                success=success,
+                                verified=True,
+                                reward=float(reward),
+                                observed_at=kayit.get("t", time.time()),
+                                event_id=ag_beyin.command_event_id(kayit),
+                            )
+                        continue
                     if kayit.get("kind") != "ag_yeni_trafigi":
                         continue
                     key = kayit.get("key", "")
@@ -473,9 +498,10 @@ class Uyku:
                         kayitli += 1
         except OSError:
             pass
-        return kayitli
+        egitim = ag_beyin.sleep_train_procedures()
+        return kayitli + int(egitim["examples_seen"])
 
-    def _asm_ogren_konsolide(self) -> int:
+    def _asm_ogren_konsolide(self, asm_ogren: Any = None) -> int:
         """Assembly (uzuv) beyni konsolidasyonu.
 
         zeka/asm_ogren.json'da saklanan LearningState'i diske yazar ve
@@ -487,6 +513,11 @@ class Uyku:
         veri = {} ile devam edilir ama dosya yazilmaz. Hata durumunda
         -1 dondurulur (uyku logunda ayrintilendirilebilsin).
         """
+        if asm_ogren is not None:
+            try:
+                asm_ogren.state.save()
+            except Exception:
+                pass
         # AssemblyLearner state saved at uzuv/asm_ogren.json (see ust_beyn.py)
         yol = ROOT / "uzuv" / "asm_ogren.json"
         try:

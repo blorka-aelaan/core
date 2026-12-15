@@ -1,0 +1,181 @@
+--- asm_ogren.py
++++ asm_ogren.py
+@@ -267,6 +267,8 @@
+         for rb in REGISTERS:
+             add("mov:ra-[rb]", f"mov {ra}, [{rb}]", _mem_read_reg(ra, rb))
+             add("mov:[ra]-rb", f"mov [{ra}], {rb}", _mem_write_reg(ra, rb))
++            add("add:ra-[rb]", f"add {ra}, [{rb}]",
++                lambda state, ra=ra, rb=rb: state.__setitem__(ra, (state[ra] + state["bellek"].read_u64(state[rb])) & MASK) if ra != "rsp" else None)
+ 
+     # --- Bayrak işlemleri (yazmacı değiştirmez, sadece ZF/CF/OF) ---
+     def _cmp(state: Dict[str, Any], ra: str, rb: str) -> None:
+@@ -292,7 +294,7 @@
+                 lambda state, ra=ra, rb=rb: _test(state, ra, rb))
+ 
+     # --- Etiket ve atlama (pc tabanlı akış kontrolü) ---
+-    LABELS = ("dongu", "son", "baslangic", "kontrol", "cikis")
++    LABELS = ("dongu", "son", "baslangic", "kontrol", "cikis", "l1", "l2")
+     for etiket in LABELS:
+         add(f"label:{etiket}", f"{etiket}:",
+             lambda state, etiket=etiket: None)
+@@ -309,6 +311,14 @@
+             lambda state, etiket=etiket: state.__setitem__(
+                 "pc", state["_label_pos"].get(etiket, state["pc"] + 1))
+             if state["ZF"] == 0 else None)
++        add("jc", f"jc {etiket}",
++            lambda state, etiket=etiket: state.__setitem__(
++                "pc", state["_label_pos"].get(etiket, state["pc"] + 1))
++            if state["CF"] == 1 else None)
++        add("jnc", f"jnc {etiket}",
++            lambda state, etiket=etiket: state.__setitem__(
++                "pc", state["_label_pos"].get(etiket, state["pc"] + 1))
++            if state["CF"] == 0 else None)
+ 
+     # --- Yığın işlemleri (push, pop, call, ret) ---
+     for ra in REGISTERS:
+@@ -429,7 +439,7 @@
+              "cmp:rr", "test:rr",
+              "push:", "pop:", "call:", "ret",
+-             "jmp", "jz", "jnz", "label:",
++             "jmp", "jz", "jnz", "jc", "jnc", "label:",
+              "syscall"),
+             memory=True, flags=True, jumps=True, stack=True, syscall=True,
+             max_instructions=10,
+@@ -887,13 +897,70 @@
+                 return True
+         return False
+ 
++    @staticmethod
++    def _normalize_flow_line(line: str) -> str:
++        """03_x64_flows_symbolic.jsonl satırlarını emülatör sözdizimine çevirir."""
++        s = line.strip().lower()
++        if s.endswith(":"):
++            return "dongu:" if s == "l0:" else s
++        s = re.sub(r"\bl0\b", "dongu", s)
++        if " " in s:
++            op, args = s.split(None, 1)
++            parts = [a.strip() for a in args.split(",")]
++            if len(parts) == 2 and parts[1] == "cl" and op in ("shl", "shr"):
++                parts[1] = "1"
++            return f"{op} {', '.join(parts)}"
++        return s
++
++    @staticmethod
++    def _resolve_dynamic_op(norm_line: str, registers: Sequence[str]) -> Optional[OP]:
++        """IMMEDIATES dışındaki sabit sayılar (örn. 'and rbx, 150') için anlık OP üretir."""
++        m = re.match(
++            r"^(mov|add|sub|imul|and|or|xor|shl|shr|cmp|test)\s+([a-z0-9]+),\s*(-?\d+)$",
++            norm_line,
++        )
++        if not m:
++            return None
++        mnemonic, dest, val_str = m.group(1), m.group(2), m.group(3)
++        if dest not in registers or dest == "rsp":
++            return None
++        val = int(val_str) & MASK
++        if mnemonic == "mov":
++            return ("mov:ri", norm_line, _mov_imm(dest, val))
++        if mnemonic in BINARY_OPS:
++            return (f"{mnemonic}:ri", norm_line, _binary_imm(dest, val, BINARY_OPS[mnemonic]))
++        if mnemonic in ("shl", "shr"):
++            return (f"{mnemonic}:ri", norm_line, _shift_imm(dest, val & 63, mnemonic == "shl"))
++        if mnemonic == "cmp":
++            def _cmp_imm(state: Dict[str, Any], d: str = dest, v: int = val) -> None:
++                fark = (state[d] - v) & MASK
++                state["ZF"] = 1 if fark == 0 else 0
++                state["CF"] = 1 if state[d] < v else 0
++                state["OF"] = 1 if (((state[d] ^ v) & (1 << 63)) and ((state[d] ^ fark) & (1 << 63))) else 0
++            return ("cmp:ri", norm_line, _cmp_imm)
++        if mnemonic == "test":
++            def _test_imm(state: Dict[str, Any], d: str = dest, v: int = val) -> None:
++                state["ZF"] = 1 if (state[d] & v) == 0 else 0
++                state["CF"] = 0
++                state["OF"] = 0
++            return ("test:ri", norm_line, _test_imm)
++        return None
++
+     def _flow_task_to_task(self, spec: Dict[str, Any],
+                            selected_ops: List[OP],
+                            registers: Sequence[str]) -> Optional[Task]:
+         """03_x64_flows_symbolic.jsonl specification'ından Task nesnesi üretir."""
+         code_list = spec.get("reference_seq", [])
+         if not code_list:
+             return None
+ 
+         op_by_code: Dict[str, OP] = {}
+         for prefix, k, f in selected_ops:
+             op_by_code.setdefault(k, (prefix, k, f))
+ 
+         ordered_program: List[OP] = []
++        norm_codes: List[str] = []
+         for code_line in code_list:
+-            key = code_line.strip()
++            key = self._normalize_flow_line(code_line)
+             if key in op_by_code:
+                 ordered_program.append(op_by_code[key])
++                norm_codes.append(key)
++            else:
++                dyn = self._resolve_dynamic_op(key, registers)
++                if dyn is not None:
++                    ordered_program.append(dyn)
++                    norm_codes.append(key)
++                else:
++                    return None
+ 
+         if not ordered_program:
+             return None
+ 
+-        init_state = spec.get("init", {})
+-        target_state = spec.get("target", {})
++        init_state = {str(k).lower(): v for k, v in spec.get("init", {}).items()}
++        target_state = {str(k).lower(): v for k, v in spec.get("target", {}).items()}
++        raw_mem = init_state.get("mem")
++        init_mem = {int(addr): int(val) & 255 for addr, val in raw_mem.items()} if isinstance(raw_mem, dict) else None
+ 
+         examples: List[Dict[str, Any]] = []
+         for attempt in range(6):
+             given = {r: int(init_state.get(r, 0)) & MASK for r in registers}
+-            for r in registers:
+-                if r not in init_state:
+-                    given[r] = int(init_state.get(r, 0)) & MASK
++            if attempt > 0:
++                for r in registers:
++                    if r not in init_state and r != "rsp":
++                        given[r] = (attempt * 17 + len(r)) & MASK
+ 
+             result = self.emulator.run(
+                 ordered_program,
+                 given,
+                 include_flags=True,
+-                include_memory=False,
++                initial_memory=init_mem,
++                include_memory=bool(init_mem),
+             )
+             if result is None:
+                 return None
+ 
+             cikti = {**given}
+             for k, v in result.items():
+                 cikti[k] = v
+-            for flag in ("ZF", "CF", "OF"):
++            for flag in ("zf", "cf", "of"):
+                 if flag in target_state:
+-                    cikti[flag] = int(target_state[flag])
++                    cikti[flag.upper()] = int(target_state[flag])
+ 
+             example = {**given, "cikti": cikti}
++            if init_mem is not None:
++                example["bellek_girdi"] = dict(init_mem)
+             examples.append(example)
+ 
+         if len(examples) < 2:
+             return None
+ 
+-        code = "\n".join(code_list)
++        code = "\n".join(norm_codes)
+         return Task(
+-            level=2,
++            level=4,
+             length=len(ordered_program),
+             program=ordered_program,
+             code=code,

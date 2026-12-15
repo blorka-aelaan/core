@@ -9,7 +9,7 @@
             "/dev/shm", "/var/lib/docker"],
   "azami_klasor": 100000,
   "klasor_siniri": 40,
-  "derinlik_tavan": 8,
+  "derinlik_tavan": 32,
   "arama_deneme": 3,
   "tazeleme_oran": 6,
   "odul_enerji": 8,
@@ -25,12 +25,13 @@
     "aktif:false ile gorevi tamamen kapatabilirsin.",
     "",
     "TUM MAKINE modu icin (guvenli):",
-    "  kaynaklar: [\"/\"] , tarama: \"duvar\" , derinlik: 3",
+    "  kaynaklar: [\"/\"], tarama: \"duvar\", derinlik: 3,",
+    "  derinlik_tavan: 32, azami_klasor: 100000",
     "  haric: [\"/proc\",\"/sys\",\"/dev\",\"/run\",\"/tmp\",\"/var/tmp\",\"/snap\"]",
-    "  azami_klasor: 3000",
     "'tarama':'tepe' (varsayilan) yalnizca kaynak kokunun BIR ALT DUZEYINI",
     "listeler; 'duvar' ise 'find -maxdepth derinlik -type d' ile dal dal",
     "iner. 'haric' sanal dosya sistemlerini (/proc, /sys) ve gecici yollari",
-    "tamamen disarida tutar; 'azami_klasor' toplam butceyi sinirlar."
+    "tamamen disarida tutar; derinlik tavani 32, azami_klasor 100000 ile",
+    "kalici dosya agaci kaynak ve islem butcesi icinde taranir."
   ]
 }

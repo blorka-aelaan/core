@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import {
   al, post, Vital, Evren, Atolye, Kullan, Ag, Beyin, Uyku, Uzuv, Ders, Kapi, Akim, UstBeyn, AsmOgren, KodDurum, sure,
-  YerelSurec, Hatalar, Neden, DisSal,
+  YerelSurec, SurecPolitikasi, Hatalar, Neden, DisSal, Organizma,
 } from "./panels.jsx";
 
 // ---------- canlı pano bağlamı: SSE + ilk yükleme ----------
@@ -115,8 +115,10 @@ export default function App() {
       <div className="izgara">
         <div className="sutun">
           <Vital d={durum} />
+          {durum && <Organizma d={durum} />}
           {durum && <Evren d={durum} />}
           {durum && <YerelSurec d={durum} />}
+          <SurecPolitikasi />
           {durum && <Atolye d={durum} />}
           {durum && <Kullan d={durum} />}
         </div>

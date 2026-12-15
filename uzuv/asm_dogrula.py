@@ -65,6 +65,9 @@ _start:
 {kod}
 # ---- kullanıcı kodu bitiş ----
 {kaydet}
+    # yazmaçlar kaydedildi; kullanıcı kodu rsp'yi bozmuş olabilir. pushfq için
+    # sağlam yığına dön (kaydedilen rsp değeri değişmez, çıktıdan zaten hariç).
+    lea rsp, [rip + yigin + 4096]
     pushfq
     pop rax
     mov qword ptr [rip + kayit + 128], rax

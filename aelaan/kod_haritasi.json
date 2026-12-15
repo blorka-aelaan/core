@@ -1,0 +1,12 @@
+{
+ "kod_haritasi": {
+  "aelaan/izleyici.py": [
+   {
+    "dosya_yolu": "aelaan/izleyici.py",
+    "kod_parcasi": "AelaanBeyini._envanter_kur",
+    "aciklama": "Dosyanın class/def imzalarını ve etki bilgisini envantere kurar",
+    "eklenme_zamani": "2026-11-27T20:49:30.983800+00:00"
+   }
+  ]
+ }
+}

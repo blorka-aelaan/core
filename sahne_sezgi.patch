@@ -1,0 +1,1049 @@
+--- a/noral_beyn.py
++++ b/noral_beyn.py
+@@ -510,6 +510,239 @@
+     return kavram_birlestir(vektor_normalize(list(s_t)), delta)
+ 
+ 
++# ---------------------------------------------------------------- Sahne anahtarı
++# Sinyaller [0,1]'de ve çoğu pozitif: ham kosinüs her çifti ~1.0 gösterir (ortak taban).
++# Benzerlik, her boyutu KENDİ geçmişine göre standartlaştırılmış (z-skor) sahne üzerinde
++# hesaplanır: sahne = [ z (48) | Δ (48) ]. MLP girişi (ham S_t) bundan etkilenmez.
++SAHNE_BOYUT = 2 * SINYAL_BOYUT
++KAVRAM_ESIK_BIRLESTIR = 0.80   # aynı sahne sayılma eşiği (yazarken)
++KAVRAM_ESIK_SEZGI = 0.60       # sezgi için komşu sayılma eşiği (okurken)
++KAVRAM_K = 5                   # sezgide kaç en yakın sahne oy verir
++KAVRAM_SAYI_TAVAN = 64         # prototip ortalaması bu sayıdan sonra yavaşça kayar
++KAVRAM_ODUL_OLU = 0.05         # |ödül| bunun altındaysa "nötr" işaret sınıfı
++SEZGI_KAZANC = 0.15            # p_maskeli'ye eklenen sezgi önyargısı ölçeği
++SEZGI_LAMBDA = 0.25            # az kanıtta sezgiyi 0'a çeken büzülme
++SURPRIZ_OLCEK = 4.0            # tahmin hatası (σ cinsinden L2) -> [0,1] doygunluk ölçeği
++
++
++def _kirp(v: float, sinir: float) -> float:
++    return -sinir if v < -sinir else (sinir if v > sinir else v)
++
++
++class WelfordNormalizer:
++    """Koşan Welford ortalaması/σ'sı ile boyut başına z-skor (saf Python).
++
++    * `isinma` örnekten önce 0 vektörü döner (σ henüz anlamsız).
++    * σ, `std_taban` ile tabanlanır. Gerçek journal'da (202 ust_ogren, boşta dönem) canlı
++      boyutların σ'sı 1e-4..9e-3: 0.05 gibi bir taban gerçek varyasyonu boğuyor (sahne
++      benzerliği >0.6 oranı %14 -> %30). 1e-3 (sensör çözünürlüğü mertebesi) ölü boyuttaki
++      1e-5'lik titremenin ±3'e şişmesini engeller, gerçek sapmayı korur. Ölçüm: ızgara
++      taban∈{1e-4,1e-3,3e-3,1e-2}; 1e-3 en ayrıştırıcı ve gürültüde en az şişen seçimdi.
++    * `pencere` sonrası unutmalı (üstel) Welford: dağılım kayarsa istatistik izler.
++    * ±`kirp` σ kırpması (aykırı değer koruması).
++    """
++
++    def __init__(self, boyut: int, pencere: int = 5000, isinma: int = 20,
++                 std_taban: float = 1e-3, kirp: float = 3.0) -> None:
++        self.boyut = int(boyut)
++        self.pencere = max(2, int(pencere))
++        self.isinma = max(2, int(isinma))
++        self.std_taban = float(std_taban)
++        self.kirp = float(kirp)
++        self.n = 0
++        self.mean = [0.0] * self.boyut
++        self.m2 = [0.0] * self.boyut
++
++    def _n_etkin(self) -> int:
++        return min(self.n, self.pencere)
++
++    def donustur(self, x: List[float]) -> List[float]:
++        """İstatistiği DEĞİŞTİRMEDEN z-skor (geçmiş bir vektörü yeniden anahtarlamak için)."""
++        if len(x) != self.boyut or self.n < self.isinma:
++            return [0.0] * self.boyut
++        payda = max(1, self._n_etkin() - 1)
++        z: List[float] = []
++        for i, val in enumerate(x):
++            val = float(val)
++            if not math.isfinite(val):
++                z.append(0.0)
++                continue
++            std = max((self.m2[i] / payda) ** 0.5, self.std_taban)
++            z.append(_kirp((val - self.mean[i]) / std, self.kirp))
++        return z
++
++    def guncelle_ve_donustur(self, x: List[float]) -> List[float]:
++        if len(x) != self.boyut:
++            return [0.0] * self.boyut
++        self.n += 1
++        n_e = self._n_etkin()
++        unut = 1.0 - 1.0 / self.pencere if self.n > self.pencere else 1.0
++        for i, val in enumerate(x):
++            val = float(val)
++            if not math.isfinite(val):
++                val = self.mean[i]
++            delta = val - self.mean[i]
++            self.mean[i] += delta / n_e
++            delta2 = val - self.mean[i]
++            self.m2[i] = self.m2[i] * unut + delta * delta2
++        return self.donustur(x)
++
++    def to_dict(self) -> Dict[str, Any]:
++        return {"n": self.n, "mean": [round(v, 6) for v in self.mean],
++                "m2": [round(v, 6) for v in self.m2]}
++
++    def from_dict(self, d: Dict[str, Any]) -> bool:
++        try:
++            mean = [float(v) for v in d["mean"]]
++            m2 = [float(v) for v in d["m2"]]
++            if len(mean) != self.boyut or len(m2) != self.boyut:
++                return False
++            if not all(math.isfinite(v) for v in mean + m2):
++                return False
++            self.n, self.mean, self.m2 = max(0, int(d["n"])), mean, m2
++            return True
++        except (KeyError, TypeError, ValueError):
++            return False
++
++
++class CokOlcekliDelta:
++    """Δ = EMA_hızlı(z) − EMA_yavaş(z). Tek kare farkı yerine 'ivme ve yön'.
++
++    z zaten σ biriminde olduğundan çıktı da σ cinsindendir; ±`kirp`'e kırpılır.
++    İlk örnekte iki EMA da o örnekle başlatılır (sıfırdan başlatma sahte ivme üretirdi).
++    hızlı≈son 3 tik, yavaş≈son 20 tik.
++    """
++
++    def __init__(self, boyut: int, hizli: float = 0.3, yavas: float = 0.05,
++                 kirp: float = 3.0) -> None:
++        self.boyut, self.hizli, self.yavas, self.kirp = int(boyut), hizli, yavas, kirp
++        self.ema_h: Optional[List[float]] = None
++        self.ema_y: Optional[List[float]] = None
++
++    def guncelle(self, z: List[float]) -> List[float]:
++        if self.ema_h is None or self.ema_y is None or len(z) != self.boyut:
++            self.ema_h, self.ema_y = list(z), list(z)
++            return [0.0] * self.boyut
++        a, b = self.hizli, self.yavas
++        for i, v in enumerate(z):
++            self.ema_h[i] = a * v + (1.0 - a) * self.ema_h[i]
++            self.ema_y[i] = b * v + (1.0 - b) * self.ema_y[i]
++        return [_kirp(h - y, self.kirp) for h, y in zip(self.ema_h, self.ema_y)]
++
++    def to_dict(self) -> Dict[str, Any]:
++        return {"h": [round(v, 6) for v in self.ema_h or []],
++                "y": [round(v, 6) for v in self.ema_y or []]}
++
++    def from_dict(self, d: Dict[str, Any]) -> bool:
++        try:
++            h = [float(v) for v in d["h"]]
++            y = [float(v) for v in d["y"]]
++            if not h and not y:
++                return True
++            if len(h) != self.boyut or len(y) != self.boyut:
++                return False
++            self.ema_h, self.ema_y = h, y
++            return True
++        except (KeyError, TypeError, ValueError):
++            return False
++
++
++class SahneTakipcisi:
++    """Ham S_t -> (z, Δ, sahne). Tik başına BİR kez `guncelle`; geri kalan her şey `sahne_bak`."""
++
++    def __init__(self, boyut: int = SINYAL_BOYUT, delta_agirlik: float = 1.0) -> None:
++        self.boyut = int(boyut)
++        self.delta_agirlik = float(delta_agirlik)
++        self.norm = WelfordNormalizer(self.boyut)
++        self.delta = CokOlcekliDelta(self.boyut)
++
++    def guncelle(self, s: List[float]) -> Tuple[List[float], List[float], List[float]]:
++        z = self.norm.guncelle_ve_donustur(s)
++        d = self.delta.guncelle(z)
++        return z, d, list(z) + [self.delta_agirlik * v for v in d]
++
++    def sahne_bak(self, s: List[float]) -> List[float]:
++        """Mutasyonsuz: eski bir ham vektörü bugünkü istatistikle anahtarlar (Δ bilinmez -> 0)."""
++        return self.norm.donustur(s) + [0.0] * self.boyut
++
++    def to_dict(self) -> Dict[str, Any]:
++        return {"norm": self.norm.to_dict(), "delta": self.delta.to_dict()}
++
++    def from_dict(self, d: Dict[str, Any]) -> bool:
++        try:
++            return bool(self.norm.from_dict(d["norm"]) and self.delta.from_dict(d["delta"]))
++        except (KeyError, TypeError):
++            return False
++
++
++class DunyaDeltaModeli:
++    """(bağlam, UYGULANAN komut) -> beklenen sonraki-tik Δz. Tablolu, üstel ortalama.
++
++    Mevcut `dunya_modeli` beklenen ÖDÜLÜ tutar; bu model beklenen DEĞİŞİMİ tutar. Hamle
++    sonrası gerçek Δz ile beklenen Δz arasındaki fark "hamlem işe yaramadı / dünya beklediğim
++    gibi tepki vermedi" sinyalidir. Kendine gönderme döngüsünü kırmak için sürpriz boyutu
++    (IDX_SURPRIZ) hataya katılmaz.
++    """
++
++    def __init__(self, boyut: int = SINYAL_BOYUT, alfa: float = 0.1,
++                 dislanan: Tuple[int, ...] = (IDX_SURPRIZ,), azami_anahtar: int = 512) -> None:
++        self.boyut, self.alfa = int(boyut), float(alfa)
++        self.dislanan = set(dislanan)
++        self.azami_anahtar = int(azami_anahtar)
++        self.ort: Dict[str, List[float]] = {}
++        self.sayi: Dict[str, int] = {}
++
++    @staticmethod
++    def _anahtarlar(bag: str, komut: int) -> Tuple[str, str]:
++        return "%s|%d" % (bag, komut), "*|%d" % komut
++
++    def tahmin(self, bag: str, komut: int) -> List[float]:
++        a, b = self._anahtarlar(bag, komut)
++        if self.sayi.get(a, 0) >= 3:
++            return self.ort[a]
++        if b in self.ort:
++            return self.ort[b]
++        return [0.0] * self.boyut
++
++    def guncelle_ve_hata(self, bag: str, komut: int, gercek_dz: List[float]) -> float:
++        """Hatayı (σ cinsinden L2) ÖNCE hesaplar, sonra modeli günceller."""
++        if len(gercek_dz) != self.boyut:
++            return 0.0
++        bek = self.tahmin(bag, komut)
++        hata = math.sqrt(sum((g - b) ** 2 for i, (g, b) in enumerate(zip(gercek_dz, bek))
++                             if i not in self.dislanan))
++        for anahtar in self._anahtarlar(bag, komut):
++            n = self.sayi.get(anahtar, 0) + 1
++            if anahtar not in self.ort and len(self.ort) >= self.azami_anahtar:
++                continue
++            self.sayi[anahtar] = n
++            a = max(self.alfa, 1.0 / n)
++            ort = self.ort.setdefault(anahtar, [0.0] * self.boyut)
++            for i, g in enumerate(gercek_dz):
++                ort[i] += a * (g - ort[i])
++        return hata
++
++    @staticmethod
++    def hata_surprize(hata: float) -> float:
++        return 1.0 - math.exp(-max(0.0, hata) / SURPRIZ_OLCEK)
++
++    def to_dict(self) -> Dict[str, Any]:
++        return {"ort": {k: [round(v, 5) for v in vec] for k, vec in self.ort.items()},
++                "sayi": dict(self.sayi)}
++
++    def from_dict(self, d: Dict[str, Any]) -> bool:
++        try:
++            ort = {str(k): [float(v) for v in vec] for k, vec in d["ort"].items()}
++            if any(len(v) != self.boyut or not all(math.isfinite(x) for x in v)
++                   for v in ort.values()):
++                return False
++            self.ort = ort
++            self.sayi = {str(k): int(v) for k, v in (d.get("sayi") or {}).items() if k in ort}
++            return True
++        except (KeyError, TypeError, ValueError, AttributeError):
++            return False
++
++
+ def _softmax_python(logits: List[float]) -> List[float]:
+     if not logits:
+         return []
+@@ -793,6 +1026,22 @@
+         # {"sinyal": [48 float], "komut": int, "odul": float, "etiket": str}
+         self.kavram_prototipi: List[Dict[str, Any]] = []
+         self.kavram_max = 256
++        # ---------- Sahne anahtarı (z-skor + çok ölçekli Δ), sezgi ve ΔS dünya modeli ----------
++        # zamansal_v2: MLP'nin ΔS/E slotlarına çok ölçekli Δ (÷3) ve UYGULANAN eylemin
++        # one-hot'unu verir. Yalnızca zamansal_kanal açıkken anlamlıdır; kapalıysa eski sözleşme.
++        self.zamansal_v2 = bool(self.cfg.get("zamansal_v2", False))
++        self.surpriz_dunya_delta = bool(self.cfg.get("surpriz_dunya_delta", True))
++        self.sahne_takip = SahneTakipcisi()
++        self.dunya_delta = DunyaDeltaModeli()
++        self.son_z: List[float] = [0.0] * SINYAL_BOYUT
++        self.son_delta_z: List[float] = [0.0] * SINYAL_BOYUT   # EMA_hızlı − EMA_yavaş (σ)
++        self.son_sahne: List[float] = [0.0] * SAHNE_BOYUT
++        self.son_eylem_onehot: List[float] = [0.0] * CIKIS_BOYUT   # t-1'de UYGULANAN komut
++        self.son_tahmin_hatasi = 0.0     # σ cinsinden L2: gerçek Δz − beklenen Δz
++        self.son_surpriz = 0.0           # [0,1]; sonraki tikin IDX_SURPRIZ girdisini besler
++        self.last_sezgi: Optional[Dict[int, float]] = None
++        self._sahne_onbellek: deque = deque(maxlen=8)   # (ham S tuple, sahne): ogren() için
++        self._bekleyen_gecis: Optional[Dict[str, Any]] = None
+ 
+         self.eylem_katalogu = {
+             "bilgi_topla": {"risk": 0.15, "cost": 0.20, "gain": 0.75, "requires_verification": False},
+@@ -900,8 +1149,66 @@
+         if niyet is None or len(niyet) != CIKIS_BOYUT:
+             niyet = [0.0] * CIKIS_BOYUT
+         self.son_niyet = [float(v) for v in niyet]
+-        self.son_paralel = paralel_vektor(s, onceki)
++        self.son_paralel = paralel_vektor(s, onceki)   # eski anahtar; hafıza artık son_sahne kullanır
+         self.onceki_sinyal = s
++        self._sahne_guncelle(s)
++
++    # --------------------------------------------------------------- Sahne / sürpriz
++    def _takip(self) -> SahneTakipcisi:
++        tr = getattr(self, "sahne_takip", None)       # test/yan sınıflar __init__'i atlayabilir
++        if tr is None:
++            tr = self.sahne_takip = SahneTakipcisi()
++        return tr
++
++    def _dunya_delta_al(self) -> DunyaDeltaModeli:
++        dm = getattr(self, "dunya_delta", None)
++        if dm is None:
++            dm = self.dunya_delta = DunyaDeltaModeli()
++        return dm
++
++    def _sahne_guncelle(self, s: List[float]) -> None:
++        """z-skor, çok ölçekli Δ ve sahne anahtarı; önceki tikin hamlesinin tahmin hatası."""
++        z, d, sahne = self._takip().guncelle(s)
++        self.son_z, self.son_delta_z, self.son_sahne = z, d, sahne
++        if getattr(self, "_sahne_onbellek", None) is None:
++            self._sahne_onbellek = deque(maxlen=8)
++        self._sahne_onbellek.append((tuple(s), sahne))
++
++        bek = getattr(self, "_bekleyen_gecis", None)
++        if bek is not None and bek.get("eylem") is not None and len(bek["z"]) == len(z):
++            gercek = [_kirp(a - b, 3.0) for a, b in zip(z, bek["z"])]
++            hata = self._dunya_delta_al().guncelle_ve_hata(bek["bag"], bek["eylem"], gercek)
++            self.son_tahmin_hatasi = float(hata)
++            self.son_surpriz = DunyaDeltaModeli.hata_surprize(hata)
++            oh = [0.0] * CIKIS_BOYUT
++            if 0 <= bek["eylem"] < CIKIS_BOYUT:
++                oh[bek["eylem"]] = 1.0
++            self.son_eylem_onehot = oh
++        else:
++            self.son_tahmin_hatasi, self.son_surpriz = 0.0, 0.0
++            self.son_eylem_onehot = [0.0] * CIKIS_BOYUT
++        self._bekleyen_gecis = {"z": list(z), "bag": self.baglam_anahtari(s), "eylem": None}
++
++    def eylem_uygulandi(self, komut_idx: int) -> None:
++        """Bu tikte GERÇEKTEN uygulanan komut (reddedilme/ε-keşif sonrası). decision.idx_ust'u verin.
++
++        sec()'in softmax dağılımı yerine bu kullanılır: model 'şunu istedim' dese de
++        reddedilen/keşfedilen hamle farklı olabilir ve dünya onun sonucuna tepki verir.
++        """
++        bek = getattr(self, "_bekleyen_gecis", None)
++        if bek is not None:
++            bek["eylem"] = int(komut_idx)
++
++    def _sahne_icin(self, x: List[float]) -> List[float]:
++        """Ham S_t (48) -> sahne (96). Bu tikin vektörüyse önbellekteki (Δ'lı) sahne, değilse
++        bugünkü istatistikle mutasyonsuz anahtar (Δ=0)."""
++        if len(x) == SAHNE_BOYUT:
++            return [float(v) for v in x]
++        anahtar = tuple(float(v) for v in x)
++        for ham, sahne in reversed(getattr(self, "_sahne_onbellek", None) or ()):
++            if ham == anahtar:
++                return sahne
++        return self._takip().sahne_bak([float(v) for v in x])
+ 
+     def _mlp_girisini_uydur(self) -> None:
+         """MLP'nin giriş katmanını `giris_boyutu` ile eşitler (yüklemeden sonra çağrılır).
+@@ -927,80 +1234,125 @@
+         """MLP girişi. Kanal kapalıysa x aynen döner (eski davranış)."""
+         if not getattr(self, "zamansal_kanal", False):
+             return x
+-        if zamansal:
++        if zamansal and getattr(self, "zamansal_v2", False):
++            # v2: ΔS = çok ölçekli Δ (σ, ÷3 -> [-1,1]); E = UYGULANAN eylemin one-hot'u.
++            d = [v / 3.0 for v in (getattr(self, "son_delta_z", None) or [0.0] * SINYAL_BOYUT)]
++            e = getattr(self, "son_eylem_onehot", None) or [0.0] * CIKIS_BOYUT
++        elif zamansal:
+             d = getattr(self, "son_delta", None) or [0.0] * SINYAL_BOYUT
+             e = getattr(self, "son_niyet", None) or [0.0] * CIKIS_BOYUT
+         else:
+             d, e = [0.0] * SINYAL_BOYUT, [0.0] * CIKIS_BOYUT
+         return list(x) + list(d) + list(e)
+ 
+-    # --------------------------------------------------------------- VSA / Kavram Hafızası
++    # --------------------------------------------------------------- Kavram Hafızası (sahne)
++    # Prototip = {"sahne": [96], "komut": int, "odul": float, "sayi": int, "son_tik": int}.
++    # Anahtar ham S_t DEĞİL, z-skorlu sahne [z | Δ]; ödül hafızaya HAM (süssüz) yazılır.
++    @staticmethod
++    def _odul_sinifi(odul: float) -> int:
++        return 1 if odul > KAVRAM_ODUL_OLU else (-1 if odul < -KAVRAM_ODUL_OLU else 0)
++
+     def kavram_hafizasi_sorgula(self, sinyal_vektor: List[float],
+                                 komut_idx: int) -> Tuple[float, Optional[Dict[str, Any]]]:
+-        """
+-        Vektör Sembolik Mimari (VSA) ile o anki paralel vektörü geçmişteki
+-        kavram prototipleriyle karşılaştırır.
++        """Aynı komutun en benzer sahne prototipi. (benzerlik, prototip); eşik uygulanmaz.
+ 
+-        Döner: (benzerlik_orani, en_benzer_prototip)
+-        benzerlik_orani: 0.0 .. 1.0 (1.0 = tam eşleşme)
++        `sinyal_vektor` ham S_t (48) ya da sahne (96) olabilir. Karar için `kavram_sezgi`.
+         """
+-        if not self.kavram_prototipi:
++        protos = getattr(self, "kavram_prototipi", None)
++        if not protos:
+             return 0.0, None
+-
+-        x = list(sinyal_vektor)
+-        if len(x) != SINYAL_BOYUT:
++        sahne = self._sahne_icin(list(sinyal_vektor))
++        if len(sahne) != SAHNE_BOYUT:
+             return 0.0, None
+-
+-        en_iyi_benzerlik = 0.0
+-        en_iyi_prototip = None
+-
+-        for proto in self.kavram_prototipi:
++        en_s, en_p = 0.0, None
++        for proto in protos:
+             if proto.get("komut") != komut_idx:
+                 continue
+-            benzerlik = kosinus_benzerligi(x, proto["sinyal"])
+-            if benzerlik > en_iyi_benzerlik:
+-                en_iyi_benzerlik = benzerlik
+-                en_iyi_prototip = proto
+-
+-        return en_iyi_benzerlik, en_iyi_prototip
++            b = kosinus_benzerligi(sahne, proto["sahne"])
++            if b > en_s:
++                en_s, en_p = b, proto
++        return en_s, en_p
+ 
+     def kavram_kaydet(self, sinyal_vektor: List[float],
+                       komut_idx: int, odul: float,
+                       etiket: Optional[str] = None) -> None:
+-        """
+-        O anki paralel vektörü ve sonucu Kavram Hafızasına yazar.
++        """Sahneyi ödülüyle hafızaya yazar.
+ 
+-        Aynı komut için daha önce kayıtlı bir prototip varsa, eskiyle
+-        birleştirir (bundling) ve ödülü günceller. Yoksa yeni prototip
+-        oluşturur. Prototip sayısı `kavram_max`'ı aşarsa en eski silinir.
++        Aynı komut + benzerlik > 0.80 + AYNI ödül işareti (olumlu / nötr / olumsuz) ise sayıyla
++        ağırlıklı ortalamayla birleştirir; aksi halde yeni prototip açar. Olumlu ve olumsuz
++        durumlar artık tek centroidde erimez. Kapasite dolunca en düşük |ödül|·sayı'lı
++        (eşitlikte en eski) prototip atılır. Isınma tiklerinde (sahne ≈ 0) kayıt yapılmaz.
+         """
+-        x = list(sinyal_vektor)
+-        if len(x) != SINYAL_BOYUT:
++        sahne = self._sahne_icin(list(sinyal_vektor))
++        if len(sahne) != SAHNE_BOYUT or sum(v * v for v in sahne) < 1e-9:
+             return
++        odul = float(odul)
++        sinif = self._odul_sinifi(odul)
++        tik = int(getattr(self, "tik", 0))
++        protos = getattr(self, "kavram_prototipi", None)
++        if protos is None:
++            protos = self.kavram_prototipi = []
+ 
+-        mevcut_idx = None
+-        for i, proto in enumerate(self.kavram_prototipi):
+-            if proto.get("komut") == komut_idx:
+-                mevcut_idx = i
+-                break
+-
+-        if mevcut_idx is not None:
+-            eski = self.kavram_prototipi[mevcut_idx]
+-            eski["sinyal"] = kavram_birlestir(eski["sinyal"], x)
+-            eski["odul"] = (eski["odul"] + float(odul)) / 2.0
+-            eski["sayi"] = eski.get("sayi", 1) + 1
++        en_s, en_p = 0.0, None
++        for proto in protos:
++            if proto.get("komut") != komut_idx:
++                continue
++            if self._odul_sinifi(float(proto.get("odul", 0.0))) != sinif:
++                continue
++            b = kosinus_benzerligi(sahne, proto["sahne"])
++            if b > en_s:
++                en_s, en_p = b, proto
++
++        if en_p is not None and en_s > KAVRAM_ESIK_BIRLESTIR:
++            n = min(int(en_p.get("sayi", 1)), KAVRAM_SAYI_TAVAN)
++            en_p["sahne"] = [(e * n + y) / (n + 1) for e, y in zip(en_p["sahne"], sahne)]
++            en_p["odul"] = (float(en_p["odul"]) * n + odul) / (n + 1)
++            en_p["sayi"] = int(en_p.get("sayi", 1)) + 1
++            en_p["son_tik"] = tik
+             if etiket:
+-                eski["etiket"] = etiket
+-        else:
+-            self.kavram_prototipi.append({
+-                "sinyal": x,
+-                "komut": komut_idx,
+-                "odul": float(odul),
+-                "etiket": etiket or "",
+-                "sayi": 1,
+-            })
+-            if len(self.kavram_prototipi) > self.kavram_max:
+-                self.kavram_prototipi.pop(0)
++                en_p["etiket"] = etiket
++            return
++
++        protos.append({"sahne": list(sahne), "komut": int(komut_idx), "odul": odul,
++                       "etiket": etiket or "", "sayi": 1, "son_tik": tik})
++        if len(protos) > self.kavram_max:
++            # Yeni eklenen hariç; en düşük |ödül|·sayı, eşitlikte en eski.
++            kurban = min(range(len(protos) - 1),
++                         key=lambda i: (abs(float(protos[i]["odul"])) * int(protos[i].get("sayi", 1)),
++                                        int(protos[i].get("son_tik", 0))))
++            protos.pop(kurban)
++
++    def kavram_sezgi(self, sinyal_vektor: List[float], maske: Optional[List[bool]] = None,
++                     k: int = KAVRAM_K, esik: float = KAVRAM_ESIK_SEZGI) -> Dict[int, float]:
++        """Sezgi: bu sahneye en çok benzeyen k sahneden, HER komut için beklenen ödül.
++
++        Tüm komutların prototipleri komşu olabilir ("bu sahnede hangi komut ne getirdi").
++        Komşu oyu = (benzerlik−eşik)/(1−eşik) · min(sayı, 8); kanıt azsa λ ile 0'a büzülür.
++        Döner: {komut_idx: [-1,1] beklenen ödül}; yalnızca maskeli-uygun, `yok` hariç komutlar.
++        """
++        protos = getattr(self, "kavram_prototipi", None)
++        if not protos:
++            return {}
++        sahne = self._sahne_icin(list(sinyal_vektor))
++        if len(sahne) != SAHNE_BOYUT:
++            return {}
++        komsular = []
++        for proto in protos:
++            b = kosinus_benzerligi(sahne, proto["sahne"])
++            if b > esik:
++                komsular.append((b, proto))
++        komsular.sort(key=lambda t: -t[0])
++        yok = KOMUT_INDEKSI[KOMUT_YOK]
++        toplam: Dict[int, float] = {}
++        agirlik: Dict[int, float] = {}
++        for b, proto in komsular[:max(1, int(k))]:
++            c = int(proto["komut"])
++            if c == yok or (maske is not None and not maske[c]):
++                continue
++            w = (b - esik) / (1.0 - esik) * min(int(proto.get("sayi", 1)), 8)
++            toplam[c] = toplam.get(c, 0.0) + w * float(proto["odul"])
++            agirlik[c] = agirlik.get(c, 0.0) + w
++        return {c: toplam[c] / (agirlik[c] + SEZGI_LAMBDA) for c in toplam}
+ 
+     def uygun_maske(self, sinyal_vektor: List[float],
+                     yok_da_maskeli: bool = True) -> List[bool]:
+@@ -1371,6 +1723,22 @@
+                         p_maskeli = [p / toplam_k for p in p_maskeli]
+                         self.last_hedef_kopru = kb
+ 
++            # Sahne sezgisi: k-en-yakın sahneden komut başına beklenen ödül, olasılığa önyargı.
++            # Ödülü sonradan süslemek yerine KARARDA kullanılır; hafızaya yazılan ödül ham kalır
++            # (eski +0.2·proto_ödül geri besleme döngüsü yok).
++            self.last_sezgi = None
++            try:
++                sz = self.kavram_sezgi(x, maske)
++            except Exception:
++                sz = {}
++            if sz:
++                for i, b in sz.items():
++                    p_maskeli[i] = max(0.0, p_maskeli[i] + SEZGI_KAZANC * b)
++                toplam_s = float(sum(p_maskeli))
++                if toplam_s > 0.0:
++                    p_maskeli = [p / toplam_s for p in p_maskeli]
++                    self.last_sezgi = sz
++
+             idx = int(max(range(CIKIS_BOYUT), key=lambda i: p_maskeli[i]))
+ 
+         p_guven = p_maskeli
+@@ -1394,6 +1762,8 @@
+             "source": "model",
+             "hedef_bonus": hedef_bonus,
+             "dunya_bonus": dunya_bonus,
++            "sezgi": ({str(i): round(v, 3) for i, v in self.last_sezgi.items()}
++                      if getattr(self, "last_sezgi", None) else None),
+             "self_state": self.ozben_modeli,
+         })
+         return (KOMUTLAR[idx], idx, confidence, "model")
+@@ -1521,7 +1891,7 @@
+ 
+         self._dunya_model_guncelle(x, komut_indeksi, odul)
+         self.mlp.öğren(self._mlp_girisi(x, zamansal), hedef)
+-        # ---------- Yeni: VSA Kavram Hafızası ----------
++        # ---------- Kavram hafızası: z-skorlu SAHNE + HAM ödül (süssüz) ----------
+         self.kavram_kaydet(x, komut_indeksi, odul, etiket="ogren")
+         self.secim_sayilari[komut_indeksi] += 1
+         self.samples += 1
+@@ -1777,6 +2147,14 @@
+             "last_confidence": self.last_confidence,
+             "last_komut_idx": self.last_komut_idx,
+             "dunya_modeli": self.dunya_modeli,
++            # Sahne hafızası eskiden diske HİÇ yazılmıyordu: her yeniden başlatmada sıfırlanıyordu.
++            "sahne_takip": self._takip().to_dict(),
++            "dunya_delta": self._dunya_delta_al().to_dict(),
++            "kavram_prototipi": [
++                {"sahne": [round(float(v), 4) for v in p["sahne"]], "komut": int(p["komut"]),
++                 "odul": round(float(p["odul"]), 5), "sayi": int(p.get("sayi", 1)),
++                 "son_tik": int(p.get("son_tik", 0)), "etiket": str(p.get("etiket", ""))}
++                for p in (getattr(self, "kavram_prototipi", None) or [])],
+             "ozben_modeli": self.ozben_modeli,
+             "kimlik": self.kimlik,
+             "deger_profili": self.deger_profili,
+@@ -1954,6 +2332,27 @@
+                     self.dunya_modeli[bag] = parsed
+                 except Exception:
+                     continue
++            # Sahne durumu: yalnızca tamamı geçerliyse yüklenir (yarım yüklenmiş z-skor
++            # istatistiği ile eski prototipler birbirini bozar); aksi halde taze başlar.
++            _tr = SahneTakipcisi()
++            if _tr.from_dict(data.get("sahne_takip") or {}):
++                _protos = []
++                for _p in data.get("kavram_prototipi") or []:
++                    try:
++                        _sh = [float(v) for v in _p["sahne"]]
++                        if len(_sh) == SAHNE_BOYUT and all(math.isfinite(v) for v in _sh):
++                            _protos.append({"sahne": _sh, "komut": int(_p["komut"]),
++                                            "odul": float(_p["odul"]),
++                                            "sayi": max(1, int(_p.get("sayi", 1))),
++                                            "son_tik": int(_p.get("son_tik", 0)),
++                                            "etiket": str(_p.get("etiket", ""))})
++                    except (KeyError, TypeError, ValueError):
++                        continue
++                self.sahne_takip = _tr
++                self.kavram_prototipi = _protos[-self.kavram_max:]
++                _dm = DunyaDeltaModeli()
++                if _dm.from_dict(data.get("dunya_delta") or {}):
++                    self.dunya_delta = _dm
+             self.ozben_modeli = data.get("ozben_modeli", {
+                 "durum": "hazir", "istikrar": 0.0, "hata_orani": 0.0,
+                 "ortalama_odul": 0.0, "guven_duyarliligi": 0.0,
+--- a/organism.py
++++ b/organism.py
+@@ -297,6 +297,10 @@
+         # ---------- 3. Üst beyin override ----------
+         self.decision.asm_son = None
+         self.decision.sec_override(stim_ust, epsilon=self._epsilon_tik())
++        # GERÇEKTEN uygulanan komut (reddedilme / ε-keşif sonrası): E_{t-1} ve ΔS tahmin hatası için.
++        _eu = getattr(self.ust, "eylem_uygulandi", None)
++        if _eu is not None:
++            _eu(self.decision.idx_ust)
+         asm_requested = (
+             self.decision.override_aktif
+             and self.decision.komut_ust == ust_beyn_mod.KOMUT_ASM_OGREN
+@@ -912,15 +916,9 @@
+         # Üst beyin öğrenmesi (yalnızca gerçek karar olduğunda)
+         self._odul_ust = upper_reward
+         if not self.decision.reddedildi_ust:
+-            # ---------- Yeni: VSA Kavramsal Geribildirim ----------
+-            # Önceki deneyimi kontrol et ve ödül skoruna etkile
+-            kavramsal_benzerlik, proto = self.ust.kavram_hafizasi_sorgula(
+-                self._sinyal_ust, self.decision.idx_ust
+-            )
+-            if proto is not None and kavramsal_benzerlik > 0.6:
+-                proto_odul = proto.get("odul", 0.0)
+-                # Geçmişteki ödülü mevcut ödülü zayıfça etkile (maks %20)
+-                self._odul_ust = max(-1.0, min(1.0, self._odul_ust + 0.2 * proto_odul * kavramsal_benzerlik))
++            # Sezgi artık ödülü sonradan süslemiyor: NöralUstBeyn.sec() içinde k-en-yakın
++            # sahneden karar önyargısı olarak kullanılır. Hafızaya yazılan ödül HAM kalır
++            # (eski +0.2·proto_ödül, organizmanın kendi tahminini ödül sanmasına yol açıyordu).
+             self.ust.ogren(
+                 self._sinyal_ust,
+                 self.decision.idx_ust,
+@@ -1579,6 +1577,18 @@
+ 
+     # ------------------------------------------------------------------ yardimcilar
+ 
++    def _surpriz_ust(self) -> float:
++        """IDX_SURPRIZ girdisi (topla_sinyalleri ÷5 ile [0,1]'e çevirir).
++
++        Atölyenin merakı alt sınır olarak kalır; üstüne dünya-ΔS modelinin tahmin hatası
++        (önceki tikte UYGULANAN hamlenin beklenen vs gerçek Δz farkı, 1 tik gecikmeli) biner.
++        cfg["surpriz_dunya_delta"]=False ile yalnızca atölye değeri kullanılır.
++        """
++        atolye = float(getattr(self.atolye, "model", {}).get("surpriz", 0.0))
++        if not getattr(self.ust, "surpriz_dunya_delta", False):
++            return atolye
++        return max(atolye, 5.0 * float(getattr(self.ust, "son_surpriz", 0.0)))
++
+     def _topla_sinyal_ust(self) -> List[float]:
+         """Üst beyin (MLP) için SINYAL_BOYUT'luk numeric vektör döndürür."""
+         import noral_beyn as ust_beyn_mod
+@@ -1623,7 +1633,7 @@
+             sarsinti=0.0,
+             yemek_var=self._yemek_var_ust,
+             gorev_aktif=bool(self.hedef_tip),
+-            surpriz=getattr(self.atolye, "model", {}).get("surpriz", 0.0),
++            surpriz=self._surpriz_ust(),
+             dunya_bozuk=False,
+             olum_feats=None,
+             cpu_yuk=_cpu.get("cpu_yuk", 0.0),
+--- /dev/null
++++ b/test_sahne_sezgi.py
+@@ -0,0 +1,392 @@
++#!/usr/bin/env python3
++"""Sahne anahtarı (z-skor + çok ölçekli Δ), sahne hafızası, sezgi ve ΔS sürprizi.
++
++Yakaladığı hatalar (gerçek journal ölçümünden):
++  * ham kosinüs her çifti ~1.0 gösteriyordu (ortak pozitif taban)
++  * komut başına tek centroid: en fazla 12 prototip, olumlu/olumsuz durum birbirine eriyordu
++  * sezgi ödülü sonradan süslüyor ve hafızaya geri yazılıyordu (geri besleme döngüsü)
++  * tek kare ΔS ~5e-5: ağa görünmezdi
++  * E_{t-1} uygulanan eylem değil softmax dağılımıydı; tahmin hatası yoktu
++  * kavram hafızası diske yazılmıyordu
++"""
++
++import math
++import random
++import sys
++import tempfile
++from pathlib import Path
++
++sys.path.insert(0, str(Path(__file__).resolve().parent))
++import zeka  # noqa: E402
++
++_T = tempfile.mkdtemp(prefix="sahne_sezgi_")
++
++
++def taze_kok():
++    kok = Path(tempfile.mkdtemp(dir=_T))
++    (kok / "zeka").mkdir()
++    zeka.KOK = zeka.KLASOR = kok / "zeka"
++    return kok
++
++
++import noral_beyn as nb  # noqa: E402
++
++S, C, SB = nb.SINYAL_BOYUT, nb.CIKIS_BOYUT, nb.SAHNE_BOYUT
++YOK = nb.KOMUT_INDEKSI[nb.KOMUT_YOK]
++
++
++def beyin(**cfg):
++    return nb.NöralUstBeyn(cfg, root=taze_kok(), seed=3)
++
++
++def sinyal(rng, taban=0.7, oynak=(0, 1, 2, 3, 4, 5), genlik=0.2):
++    """Pozitif ortak tabanlı sinyal: sadece birkaç boyut oynar (gerçek journal'a benzer)."""
++    v = [taban] * S
++    for i in oynak:
++        v[i] = taban + rng.uniform(-genlik, genlik)
++    return v
++
++
++# ------------------------------------------------------------------ Welford
++def test_welford_isinma_sifir_sonra_ortalama_etrafinda():
++    w = nb.WelfordNormalizer(S)
++    rng = random.Random(1)
++    for _ in range(w.isinma - 1):
++        assert w.guncelle_ve_donustur(sinyal(rng)) == [0.0] * S
++    for _ in range(200):
++        z = w.guncelle_ve_donustur(sinyal(rng))
++    assert all(abs(v) <= 3.0 for v in z)
++    # ölü boyut (sabit 0.7) z=0
++    assert z[10] == 0.0
++
++
++def test_welford_kosinus_ortak_tabani_yok_eder():
++    rng = random.Random(2)
++    ham = [sinyal(rng) for _ in range(300)]
++    w = nb.WelfordNormalizer(S)
++    zs = [w.guncelle_ve_donustur(v) for v in ham]
++    ham_c = sorted(nb.kosinus_benzerligi(ham[i], ham[i + 50]) for i in range(100, 250))
++    z_c = sorted(nb.kosinus_benzerligi(zs[i], zs[i + 50]) for i in range(100, 250))
++    assert ham_c[len(ham_c) // 2] > 0.99, "ham kosinüs ortak tabana yapışıyor"
++    assert abs(z_c[len(z_c) // 2]) < 0.35, "z-skor ayrıştırmalı"
++
++
++def test_welford_donustur_mutasyonsuz_ve_nan_guvenli():
++    w = nb.WelfordNormalizer(S)
++    rng = random.Random(3)
++    for _ in range(50):
++        w.guncelle_ve_donustur(sinyal(rng))
++    n, mean = w.n, list(w.mean)
++    w.donustur(sinyal(rng))
++    assert w.n == n and w.mean == mean
++    kotu = sinyal(rng)
++    kotu[0] = float("nan")
++    z = w.guncelle_ve_donustur(kotu)
++    assert all(math.isfinite(v) for v in z)
++    assert w.donustur([0.0] * (S - 1)) == [0.0] * S          # boyut uyuşmazlığı
++
++
++def test_welford_unutmali_pencere_kaymayi_izler():
++    w = nb.WelfordNormalizer(1, pencere=50, isinma=5)
++    rng = random.Random(4)
++    for _ in range(300):
++        w.guncelle_ve_donustur([0.2 + rng.uniform(-0.01, 0.01)])
++    for _ in range(300):
++        z = w.guncelle_ve_donustur([0.8 + rng.uniform(-0.01, 0.01)])
++    assert abs(w.mean[0] - 0.8) < 0.05 and abs(z[0]) < 1.5
++
++
++# ------------------------------------------------------------------ çok ölçekli Δ
++def test_delta_ema_yavas_surusu_tek_kareden_cok_daha_gorunur():
++    # Yavaş, sabit eğim: tek kare farkı mikroskobik, EMA_hızlı−EMA_yavaş eğimin BAŞLANGICINDA
++    # belirgin. Δ "değişim"dir: rejim yeni normal olunca söner, seviyeyi z taşır (iş bölümü).
++    tr = nb.SahneTakipcisi()
++    rng = random.Random(5)
++    tek, ema, z_son = [], [], 0.0
++    onceki = None
++    for t in range(200):
++        v = [0.5] * S
++        v[0] = 0.5 + (0.0002 * max(0, t - 100)) + rng.uniform(-1e-5, 1e-5)   # t>100: yavaş artış
++        z, d, _ = tr.guncelle(v)
++        if 102 <= t <= 125 and onceki is not None:
++            tek.append(abs(v[0] - onceki))
++            ema.append(abs(d[0]))
++        onceki, z_son = v[0], z[0]
++    assert max(tek) < 1e-3
++    assert max(ema) > 1.0 and sum(ema) / len(ema) > 0.5, "çok ölçekli Δ ağa görünür olmalı"
++    assert z_son > 2.0, "seviye bilgisi z'de kalır"
++
++
++def test_delta_ilk_ornek_sifir_ve_kirpilir():
++    d = nb.CokOlcekliDelta(2)
++    assert d.guncelle([1.0, 2.0]) == [0.0, 0.0]            # sıfırdan başlatma sahte ivme üretmez
++    out = d.guncelle([3.0, -3.0])
++    assert all(abs(v) <= 3.0 for v in out) and out[0] > 0 > out[1]
++
++
++# ------------------------------------------------------------------ kavram hafızası
++def sahne(i, deger=1.0):
++    v = [0.0] * SB
++    v[i] = deger
++    return v
++
++
++def test_kavram_ayni_isaretli_birlestirir_zit_isaretli_ayirir():
++    u = beyin()
++    u.kavram_kaydet(sahne(0), 3, +0.8)
++    u.kavram_kaydet(sahne(0), 3, +0.6)            # aynı sahne, aynı işaret -> birleşir
++    assert len(u.kavram_prototipi) == 1 and u.kavram_prototipi[0]["sayi"] == 2
++    assert abs(u.kavram_prototipi[0]["odul"] - 0.7) < 1e-9     # (0.8*1+0.6)/2 ağırlıklı ort.
++    u.kavram_kaydet(sahne(0), 3, -0.9)            # aynı sahne, ZIT işaret -> yeni prototip
++    assert len(u.kavram_prototipi) == 2
++    u.kavram_kaydet(sahne(1), 3, +0.7)            # farklı sahne -> yeni prototip
++    assert len(u.kavram_prototipi) == 3
++
++
++def test_kavram_notr_odul_notrle_birlesir_dolmayi_onler():
++    u = beyin()
++    for _ in range(20):
++        u.kavram_kaydet(sahne(5), 4, 0.0)         # idle benzeri tekrar: tek prototip
++    assert len(u.kavram_prototipi) == 1 and u.kavram_prototipi[0]["sayi"] == 20
++
++
++def test_kavram_kapasite_dusuk_odul_sayi_atilir_en_eskisi_degil():
++    u = beyin()
++    u.kavram_max = 4
++    u.kavram_kaydet(sahne(0), 1, 0.9)             # eski AMA değerli
++    for i in range(1, 4):
++        u.kavram_kaydet(sahne(i), 1, 0.0)         # sıradan
++    u.kavram_kaydet(sahne(10), 1, 0.5)            # kapasiteyi aşar
++    assert len(u.kavram_prototipi) == 4
++    kalan = [p["sahne"].index(1.0) for p in u.kavram_prototipi]
++    assert 0 in kalan, "en eski ama |ödül|·sayı yüksek anı silinmemeli"
++    assert 10 in kalan, "yeni eklenen silinmemeli"
++
++
++def test_kavram_isinma_sifir_sahneyi_yazmaz():
++    u = beyin()
++    u.kavram_kaydet([0.0] * SB, 2, 0.5)
++    assert u.kavram_prototipi == []
++
++
++def test_kavram_256_prototip_gercekten_dolabilir():
++    u = beyin()
++    rng = random.Random(7)
++    for k in range(400):
++        v = [rng.gauss(0, 1) for _ in range(SB)]
++        u.kavram_kaydet(v, k % 12, 0.5)
++    assert len(u.kavram_prototipi) == u.kavram_max == 256   # eski tasarımda ≤12'de takılırdı
++
++
++# ------------------------------------------------------------------ sezgi
++def test_sezgi_tum_komutlardan_beklenen_odulu_cikarir():
++    u = beyin()
++    s = sahne(0)
++    u.kavram_kaydet(s, 3, +0.9)
++    u.kavram_kaydet(s, 5, -0.8)
++    sz = u.kavram_sezgi(s)
++    assert sz[3] > 0.2 and sz[5] < -0.2
++    assert YOK not in sz
++    maske = [True] * C
++    maske[5] = False
++    assert 5 not in u.kavram_sezgi(s, maske)             # uygunsuz komuta dokunmaz
++    assert u.kavram_sezgi(sahne(40)) == {}               # benzer sahne yok -> sezgi yok
++
++
++def test_sezgi_az_kanitta_buzulur():
++    u = beyin()
++    u.kavram_kaydet(sahne(0), 3, 1.0)
++    tek = u.kavram_sezgi(sahne(0))[3]
++    for _ in range(8):
++        u.kavram_kaydet(sahne(0), 3, 1.0)
++    cok = u.kavram_sezgi(sahne(0))[3]
++    assert 0 < tek < cok <= 1.0
++
++
++def test_sec_sezgi_karari_etkiler_ve_hafizaya_susleme_yazmaz():
++    u = beyin()
++    rng = random.Random(11)
++    for _ in range(60):
++        u.zamansal_guncelle(sinyal(rng))
++    x = sinyal(rng)
++    u.zamansal_guncelle(x)
++    sh = u._sahne_icin(x)
++    maske = u.uygun_maske(x)
++    adaylar = [i for i in range(C) if maske[i] and i != YOK]
++    iyi, kotu = adaylar[0], adaylar[1]
++    for _ in range(8):
++        u.kavram_kaydet(sh, iyi, +1.0)
++        u.kavram_kaydet(sh, kotu, -1.0)
++    sz = u.kavram_sezgi(x, maske)
++    assert sz[iyi] > 0 > sz[kotu]
++    # ödül hafızaya HAM yazılır: sezgi ödül eklemez (geri besleme yok)
++    odul_once = [p["odul"] for p in u.kavram_prototipi]
++    u.sec(x, epsilon=0.0)
++    assert [p["odul"] for p in u.kavram_prototipi] == odul_once
++    assert u.last_sezgi is not None and u.last_sezgi[iyi] > 0
++
++
++def test_organism_kaynagi_odulu_susleme_yapmiyor():
++    kaynak = (Path(__file__).resolve().parent / "organism.py").read_text(encoding="utf-8")
++    assert "0.2 * proto_odul" not in kaynak
++    assert "kavram_hafizasi_sorgula" not in kaynak
++
++
++# ------------------------------------------------------------------ ΔS sürpriz / uygulanan eylem
++def _ogret(u, rng, tur=40, eylem=3):
++    for _ in range(tur):
++        x = sinyal(rng, genlik=0.02)
++        x[7] = 0.30 + (0.1 if eylem == 3 else 0.0)      # eylem 3'ün tutarlı etkisi
++        u.zamansal_guncelle(x)
++        u.eylem_uygulandi(eylem)
++    return u
++
++
++def test_surpriz_ogrenilmis_hamlede_dusuk_beklenmedikte_yuksek():
++    u = beyin()
++    rng = random.Random(21)
++    # Eylem 3: dünya her tik 7. boyutu alternatif iki değer arasında oynatsın (öğrenilebilir)
++    for t in range(120):
++        x = sinyal(rng, genlik=0.01)
++        x[7] = 0.30 if t % 2 == 0 else 0.60
++        u.zamansal_guncelle(x)
++        u.eylem_uygulandi(3)
++    sakin = u.son_surpriz
++    # beklenmedik: dünya ani sıçrama yapar
++    x = sinyal(rng, genlik=0.01)
++    x[7] = 0.30
++    x[8] = 0.05
++    u.zamansal_guncelle(x)
++    u.eylem_uygulandi(3)
++    x = sinyal(rng, genlik=0.01)
++    x[7] = 0.60
++    x[8] = 0.95                                            # hiç görülmemiş büyük değişim
++    u.zamansal_guncelle(x)
++    assert u.son_surpriz > sakin + 0.1, (sakin, u.son_surpriz)
++    assert 0.0 <= u.son_surpriz <= 1.0
++
++
++def test_eylem_bildirilmezse_surpriz_sifir_ve_onehot_uygulanan():
++    u = beyin()
++    rng = random.Random(22)
++    for _ in range(30):
++        u.zamansal_guncelle(sinyal(rng))
++    assert u.son_surpriz == 0.0 and u.son_eylem_onehot == [0.0] * C
++    u.eylem_uygulandi(5)
++    u.zamansal_guncelle(sinyal(rng))
++    assert u.son_eylem_onehot[5] == 1.0 and sum(u.son_eylem_onehot) == 1.0
++
++
++def test_surpriz_boyutu_hataya_katilmaz_kendine_gonderme_yok():
++    m = nb.DunyaDeltaModeli()
++    hata = m.guncelle_ve_hata("b0", 3, [0.0] * nb.IDX_SURPRIZ + [3.0] + [0.0] * (S - nb.IDX_SURPRIZ - 1))
++    assert hata == 0.0
++
++
++def test_organism_surpriz_beslemesi_ve_uygulanan_eylem_baglantisi():
++    from types import SimpleNamespace
++    from organism import Organism
++
++    o = Organism.__new__(Organism)
++    o.atolye = SimpleNamespace(model={"surpriz": 0.4})
++    o.ust = beyin()
++    o.ust.son_surpriz = 0.5
++    assert abs(o._surpriz_ust() - 2.5) < 1e-12            # max(0.4, 5*0.5); ÷5 -> IDX_SURPRIZ=0.5
++    o.ust.son_surpriz = 0.01
++    assert abs(o._surpriz_ust() - 0.4) < 1e-12            # atölye alt sınır kalır
++    o.ust.surpriz_dunya_delta = False
++    o.ust.son_surpriz = 0.9
++    assert abs(o._surpriz_ust() - 0.4) < 1e-12            # kapatılabilir
++
++    kaynak = (Path(__file__).resolve().parent / "organism.py").read_text(encoding="utf-8")
++    i = kaynak.index("self.decision.sec_override(stim_ust")
++    pencere = kaynak[i:i + 600]
++    assert '"eylem_uygulandi"' in pencere and "_eu(self.decision.idx_ust)" in pencere, \
++        "uygulanan komut sec_override'dan hemen sonra bildirilmeli (reddedilme sonrası idx)"
++
++
++# ------------------------------------------------------------------ MLP sözleşmesi
++def test_v2_kapaliyken_eski_slotlar_v2_aciksa_ema_ve_onehot():
++    kapali = nb.NöralUstBeyn({"zamansal_kanal": True}, root=taze_kok(), seed=3)
++    kapali.son_delta, kapali.son_niyet = [0.1] * S, [0.2] * C
++    kapali.son_delta_z, kapali.son_eylem_onehot = [3.0] * S, [1.0] * C
++    g = kapali._mlp_girisi([0.5] * S)
++    assert g[S:2 * S] == [0.1] * S and g[2 * S:] == [0.2] * C
++
++    acik = nb.NöralUstBeyn({"zamansal_kanal": True, "zamansal_v2": True}, root=taze_kok(), seed=3)
++    acik.son_delta_z = [3.0] * S
++    acik.son_eylem_onehot = [0.0] * C
++    acik.son_eylem_onehot[4] = 1.0
++    g = acik._mlp_girisi([0.5] * S)
++    assert g[S:2 * S] == [1.0] * S and g[2 * S + 4] == 1.0 and sum(g[2 * S:]) == 1.0
++
++
++def test_ham_s_t_sozlesmesi_korunur_mlp_ham_girer():
++    u = beyin()
++    x = [0.3] * S
++    assert u._mlp_girisi(x) == x                          # kanal kapalı: aynen ham
++
++
++# ------------------------------------------------------------------ kalıcılık
++def test_kalicilik_sahne_hafizasi_yeniden_baslatmada_korunur():
++    kok = taze_kok()
++    u = nb.NöralUstBeyn({}, root=kok, seed=3)
++    rng = random.Random(31)
++    for t in range(80):
++        x = sinyal(rng)
++        u.zamansal_guncelle(x)
++        u.eylem_uygulandi(t % 5 + 1)
++        u.ogren(x, t % 5 + 1, 0.5 if t % 3 else -0.4)
++    n_proto, n_norm, dm = len(u.kavram_prototipi), u.sahne_takip.norm.n, len(u.dunya_delta.ort)
++    assert n_proto > 5
++    u.save()
++    v = nb.NöralUstBeyn({}, root=kok, seed=3)
++    assert len(v.kavram_prototipi) == n_proto
++    assert v.sahne_takip.norm.n == n_norm and len(v.dunya_delta.ort) == dm
++    x = sinyal(rng)
++    u.zamansal_guncelle(x)
++    v.zamansal_guncelle(x)
++    assert all(abs(a - b) < 1e-3 for a, b in zip(u.son_z, v.son_z))
++
++
++def test_kalicilik_bozuk_sahne_verisi_taze_baslar():
++    kok = taze_kok()
++    u = nb.NöralUstBeyn({}, root=kok, seed=3)
++    rng = random.Random(32)
++    for t in range(30):
++        x = sinyal(rng)
++        u.zamansal_guncelle(x)
++        u.ogren(x, 2, 0.5)
++    u.save()
++    yol = kok / "zeka" / "ust_beyn.json"
++    import json
++    d = json.loads(yol.read_text(encoding="utf-8"))
++    d["sahne_takip"]["norm"]["mean"] = [0.0] * (S - 1)        # boyutu bozuk
++    yol.write_text(json.dumps(d), encoding="utf-8")
++    v = nb.NöralUstBeyn({}, root=kok, seed=3)
++    assert v.kavram_prototipi == [] and v.sahne_takip.norm.n == 0
++
++
++def test_yan_sinif_init_atlasa_da_calisir():
++    """test_ust_beyn'deki gibi __init__'i atlayan sınıflar yeni alanlar olmadan da çalışmalı."""
++    class Yan(nb.NöralUstBeyn):
++        def __init__(self):
++            self.kavram_prototipi = []
++            self.kavram_max = 256
++            self.tik = 0
++    y = Yan()
++    y.kavram_kaydet([0.5] * S, 2, 0.5)                         # 48'lik ham -> mutasyonsuz anahtar
++    y.kavram_kaydet(sahne(0), 2, 0.5)
++    assert len(y.kavram_prototipi) >= 1
++    assert isinstance(y.kavram_sezgi(sahne(0)), dict)
++    y.eylem_uygulandi(3)                                       # _bekleyen_gecis yok: sessiz
++
++
++if __name__ == "__main__":
++    ok = 0
++    for ad, fn in sorted(globals().items()):
++        if ad.startswith("test_") and callable(fn):
++            fn()
++            ok += 1
++            print("  ok:", ad)
++    print("SAHNE/SEZGI: TUMU GECTI (%d)" % ok)

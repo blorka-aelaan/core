@@ -22,6 +22,12 @@ import time
 from pathlib import Path
 from collections import defaultdict
 
+# X64DatasetAdapter entegrasyonu — merkezi veri paketi adaptörü
+try:
+    from .x64_dataset_adapter import X64DatasetAdapter  # type: ignore
+except ImportError:  # doğrudan betik olarak çalıştırıldığında
+    from x64_dataset_adapter import X64DatasetAdapter  # type: ignore
+
 CORE_ROOT = Path(__file__).resolve().parent.parent
 UZUV_DIR = CORE_ROOT / "uzuv"
 
@@ -284,6 +290,10 @@ class AsmUzuv:
 
         self._yukle_beyn()
         self._yukle_dersler()
+
+        # Merkezi veri paketi adaptörü (validate_form, rank_ops, get_flows, stats, reload)
+        self.dataset_adapter = X64DatasetAdapter()
+
         self.log("baslat", versiyon=1, not_="x86-64 asm uzuv başlatıldı")
 
     def _yukle_dersler(self):
@@ -500,7 +510,19 @@ class AsmUzuv:
         self.log("deneme", kod=kod, tamam=sonuc["tamam"], asama=sonuc["asama"], hata=sonuc["hata"])
 
     def dene_kod(self, kod, basarili=True, hata=None):
-        """Elle sonuç bildirme: kodu çalıştırmadan, başarılı/başarısız olarak kaydeder."""
+        """Elle sonuç bildirme: kodu çalıştırmadan, başarılı/başarısız olarak kaydeder.
+
+        Komut formu öncelikle dataset_adapter.validate_form ile doğrulanır;
+        geçersiz form varsa fix bilgisi günlüğe yazılır.
+        """
+        # Geçersiz form erken ele alma
+        ilk = self._komutlar(kod)
+        if ilk:
+            op_adi = ilk[0]
+            form_bilgi = kod[len(op_adi):].strip()
+            gecerli, fix = self.dataset_adapter.validate_form(op_adi, form_bilgi if form_bilgi else None)
+            if not gecerli:
+                self.log("validate_form_gecersiz", kod=kod, op=op_adi, form=form_bilgi, fix=fix)
         if basarili:
             self._deneme_say(True)
             self._basari_kaydet(kod)
@@ -530,7 +552,20 @@ class AsmUzuv:
         """Kodu gerçekten derler ve çalıştırır; sonucu öğrenmeye işler.
 
         Dönen: {'tamam', 'asama', 'hata', 'yazmac', 'bayrak'}
+
+        Komut formu yürütmeden önce validate_form ile doğrulanır;
+        geçersiz form varsa fix bilgisi döndürülür.
         """
+        # Geçersiz form erken ele alma
+        ilk = self._komutlar(kod)
+        if ilk:
+            op_adi = ilk[0]
+            form_bilgi = kod[len(op_adi):].strip()
+            gecerli, fix = self.dataset_adapter.validate_form(op_adi, form_bilgi if form_bilgi else None)
+            if not gecerli:
+                return {"tamam": False, "asama": "validate_form",
+                        "hata": f"gecersiz form: {op_adi} {form_bilgi}. fix: {fix}",
+                        "yazmac": {}, "bayrak": {}}
         sonuc = self._calistir(kod, baslangic)
         self._sonuc_isle(kod, sonuc)
         return sonuc
@@ -799,5 +834,7 @@ class AsmUzuv:
         import time
         entry = {"t": time.time(), "kind": kind}
         entry.update(data)
-        with open(self.log_path, "a", encoding="utf-8") as f:
+        fd = os.open(str(self.log_path), os.O_WRONLY | os.O_CREAT | os.O_APPEND, 0o644)
+        with os.fdopen(fd, "a", encoding="utf-8") as f:
             f.write(json.dumps(entry, ensure_ascii=False) + "\n")
+            f.flush()

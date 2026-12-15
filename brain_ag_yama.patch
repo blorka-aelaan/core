@@ -1,0 +1,161 @@
+--- a/brain.py
++++ b/brain.py
+@@ -43,6 +43,9 @@
+ # yüzden otomatik KANIT toplarlar ve kanıt tablosunu gürültüyle doldurur.
+ CAPRAZ_AYRAC = "×"
+ 
++# Ham sağlık örnekleri yalnızca son N tanesi tutulur; sinyal tüm geçmişin özetinden gelir.
++SAGLIK_HAM_TAVAN = 2000
++
+ 
+ SINIFLAR = ("Ölüm Tehlikesi", "Normal", "Mükemmel")
+ 
+@@ -166,6 +169,7 @@
+         # ortalama puan ve en sık sınıf hesaplanarak sağlık üret.
+         self.saglik_egitim = []
+ 
++        self.saglik_ozet = {}   # (komut, dogru) -> [n, toplam_puan, {sinif: sayi}]
+     # ---------- Yeni: Dinamik hiperparametre ayarı ----------
+     def update_dynamic_params(self, drives):
+         """Enerji, acı ve sıkılmaya göre lr ve epsilon'ı dinamik ayarla.
+@@ -493,6 +497,16 @@
+             sinif_str: SINIFLAR'dan biri ("Mükemmel", "Ölüm Tehlikesi", ...).
+         """
+         self.saglik_egitim.append((dict(durum), float(puan), sinif_str))
++        self._saglik_ozete_ekle(self._saglik_key(durum), float(puan), sinif_str)
++        if len(self.saglik_egitim) > SAGLIK_HAM_TAVAN:
++            del self.saglik_egitim[:len(self.saglik_egitim) - SAGLIK_HAM_TAVAN]
++
++    def _saglik_ozete_ekle(self, key, puan, sinif_str):
++        k = "%s|%s" % key
++        kayit = self.saglik_ozet.setdefault(k, [0, 0.0, {}])
++        kayit[0] += 1
++        kayit[1] += puan
++        kayit[2][sinif_str] = kayit[2].get(sinif_str, 0) + 1
+ 
+     def uretsaglik_sinyeli(self, durum):
+         """Sağlık sinyalini üret: eğitimli durumdan puan + sınıf,
+@@ -506,17 +520,12 @@
+             (puan, sinif_idx): (float, int) — sağlık puanı ve sınıf indeksi.
+         """
+         if isinstance(durum, dict):
+-            key = self._saglik_key(durum)
+-            eslesen = [e for e in self.saglik_egitim
+-                        if self._saglik_key(e[0]) == key]
+-            if eslesen:
+-                puan = sum(e[1] for e in eslesen) / len(eslesen)
+-                sinif_str = max(
+-                    set(e[2] for e in eslesen),
+-                    key=lambda s: sum(1 for e in eslesen if e[2] == s),
+-                )
+-                idx = SINIFLAR.index(sinif_str)
+-                return (round(puan, 2), idx)
++            kayit = self.saglik_ozet.get("%s|%s" % self._saglik_key(durum))
++            if kayit and kayit[0]:
++                puan = kayit[1] / kayit[0]
++                # beraberlikte SINIFLAR sırası (deterministik; eskiden set sırasına bağlıydı)
++                sinif_str = max(kayit[2], key=lambda c: (kayit[2][c], -SINIFLAR.index(c)))
++                return (round(puan, 2), SINIFLAR.index(sinif_str))
+             # eğitim yok → nötr
+             return (75.0, SINIFLAR.index("Normal"))
+         # drives nesnesi: enerji/hunger'dan nötr puan
+@@ -1209,6 +1218,7 @@
+                 "usage_tasma": [[f, a, n] for (f, a), n
+                                 in self.usage_tasma.items()],
+                 "saglik_egitim": [[d, p, s] for (d, p, s) in self.saglik_egitim],
++                "saglik_ozet": self.saglik_ozet,
+                 "kural": "delta1"}
+         tmp.write_text(json.dumps(data, ensure_ascii=False),
+                        encoding="utf-8")
+@@ -1279,6 +1289,21 @@
+                 self.saglik_egitim.append((dict(d), float(p), str(s)))
+             except (TypeError, ValueError):
+                 continue          # bozuk kayıt atlanır
++        self.saglik_ozet = {}
++        ham_ozet = data.get("saglik_ozet")
++        if isinstance(ham_ozet, dict) and ham_ozet:
++            for k, v in ham_ozet.items():
++                try:
++                    n, t, sc = v
++                    self.saglik_ozet[str(k)] = [int(n), float(t),
++                                                {str(a): int(b) for a, b in sc.items()}]
++                except (TypeError, ValueError, AttributeError):
++                    continue
++        else:
++            for d, p, sf in self.saglik_egitim:        # eski dosya: tüm geçmişten kur
++                self._saglik_ozete_ekle(self._saglik_key(d), p, sf)
++        if len(self.saglik_egitim) > SAGLIK_HAM_TAVAN:
++            del self.saglik_egitim[:len(self.saglik_egitim) - SAGLIK_HAM_TAVAN]
+         # DOĞUŞTAN REFLEKS GARANTİSI: kaydedilen beyin dosyasında
+         # instincts bağlantıları eksikse (ör. agresif budama, dosya bozukluğu)
+         # doğuşta kaybolur ve organizma ye/rest gibi hayatta kalma
+--- a/ag_beyin.py
++++ b/ag_beyin.py
+@@ -473,8 +473,16 @@
+         protocol = str(conn_info.get("protocol", "tcp"))
+         state = str(conn_info.get("state", "?"))
+ 
+-        # Anahtar: protokol:yerel_port:uzak_ip:uzak_port
+-        key = "%s:%s:%s:%s" % (protocol, local_port, remote_ip, remote_port)
++        # Anahtar: protokol:yerel_port:uzak_ip:uzak_port. Geçici (ephemeral, >=32768)
++        # portlar "*" olarak normalleştirilir; yoksa her yeni bağlantı "yeni cihaz"
++        # sayılıp tablo sınırsız şişiyor ve sahte merak ödülü üretiyordu.
++        def _norm(port: str, diger: str) -> str:
++            try:
++                return "*" if int(port) >= 32768 and int(diger) < 32768 else port
++            except ValueError:
++                return port
++        key = "%s:%s:%s:%s" % (protocol, _norm(local_port, remote_port),
++                               remote_ip, _norm(remote_port, local_port))
+ 
+         devices = self.data.setdefault("devices", {})
+         yeni_mi = key not in devices
+@@ -507,9 +515,26 @@
+                 d["durum"] = "bilinik"
+             cikarilan = "bilinik_ag_trafigi"
+ 
+-        self.save()
++        # Her gözlemde 3 MB'lık dosyayı yeniden yazmak yerine: yeni kayıtta hemen,
++        # bilinen trafikte en fazla 30 sn'de bir.
++        if yeni_mi or simdi - getattr(self, "_trafik_son_kayit", 0.0) >= 30.0:
++            self._trafik_budama()
++            self.save()
++            self._trafik_son_kayit = simdi
+         return {"yeni_mi": yeni_mi, "cikarilan": cikarilan, "key": key}
+ 
++    TRAFIK_TAVAN = 2000
++
++    def _trafik_budama(self) -> None:
++        """Pasif trafik kayıtları (IP olmayan anahtarlar) TRAFIK_TAVAN'ı aşarsa en eskiler silinir."""
++        devices = self.data.get("devices", {})
++        trafik = [(v.get("son_gorunme", 0.0), k) for k, v in devices.items()
++                  if v.get("kaynak") == "pasif_gozlem"]
++        fazla = len(trafik) - self.TRAFIK_TAVAN
++        if fazla > 0:
++            for _, k in sorted(trafik)[:fazla]:
++                del devices[k]
++
+     def traffic_raporu(self) -> dict:
+         devices = self.data.get("devices", {})
+         yeni = [k for k, v in devices.items() if v.get("durum") == "yeni"]
+--- a/body.py
++++ b/body.py
+@@ -1414,9 +1414,18 @@
+                 # Sadece dinamik portları veya önemli portları kaydet
+                 # (0.0.0.0 dinleyenler ve uzak bağlantıları)
+                 baglanti_sayisi += 1
++                # /proc/net/{tcp,udp}: IPv4 adresi 8 haneli little-endian hex.
++                # Daha önce atılıyordu; ag_cevre.baglanti_gozlemi remote_ip'siz
++                # çalışmadığı için çevre modu tespiti hiç tetiklenmiyordu.
++                try:
++                    remote_ip = ".".join(
++                        str(b) for b in bytes.fromhex(remote_ip_hex)[::-1])
++                except ValueError:
++                    remote_ip = "?"
+                 baglantilar.append({
+                     "protocol": proto,
+                     "local_port": local_port,
++                    "remote_ip": remote_ip,
+                     "remote_port": remote_port,
+                     "state": state_hex,
+                 })

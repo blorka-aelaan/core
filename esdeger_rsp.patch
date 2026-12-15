@@ -1,0 +1,28 @@
+--- a/uzuv/esdeger_genel.py	2026-11-29 10:14:37.000000000 +0000
++++ b/uzuv/esdeger_genel.py	2026-12-02 12:17:00.953557842 +0000
+@@ -16,6 +16,9 @@
+ 
+ MASK = ao.MASK
+ BAYRAK = ("ZF", "CF", "OF")
++# Emülatörün fresh_state() değeriyle aynı: cmp/test gibi işlemler state[ra] ile doğrudan
++# indeksler; rsp seviye 3'te geçerli bir yazmaç olduğundan state'te bulunmalı (yoksa KeyError).
++RSP0 = 0x7FFF
+ BELLEK_AILE = ("mov:ra-[rb]", "mov:[ra]-rb")
+ FLAG_AILE = ("cmp:rr", "test:rr")
+ 
+@@ -62,6 +65,7 @@
+         R, F, base = self.R, self.F, j * self.stride
+         ad = self.kayit
+         s = {ad[i]: sig[base + i] for i in range(R)}
++        s["rsp"] = RSP0
+         if F:
+             s["ZF"], s["CF"], s["OF"] = sig[base + R], sig[base + R + 1], sig[base + R + 2]
+         m = None
+@@ -106,6 +110,7 @@
+         for j in range(N):
+             base = j * st
+             s = {ad[i]: sig[base + i] for i in range(R)}
++            s["rsp"] = RSP0
+             if F:
+                 s["ZF"], s["CF"], s["OF"] = sig[base + R], sig[base + R + 1], sig[base + R + 2]
+             m = None

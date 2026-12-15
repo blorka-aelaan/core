@@ -1,0 +1,27 @@
+{
+  "ad": "termal_paket",
+  "duyu_adi": "Paket Sıcaklığı",
+  "yol": "/sys/class/thermal/thermal_zone1/temp",
+  "okuma_turu": "dosya",
+  "syscall_gereksinimi": ["openat", "read", "write", "exit_group"],
+  "aciklama": "HP ProLiant DL320e Gen8 Xeon E3-1200 v3 paket sıcaklığı sensörü. Milisantigrat olarak okunur (örn. 48000 = 48°C).",
+  "baslangic_degeri": null,
+  "esikler": {
+    "serin": 55000,
+    "normal": 70000,
+    "sikak": 80000
+  },
+  "kefedilince": {
+    "budget_artisi": 2000,
+    "beam_width_artisi": 64,
+    "efuse_kapasite_artisi": 0.10,
+    "aciklama": "Termal duyu keşfedildi: Aelaan ısı yönetimini özelleştirebilir, daha derin arama yapabilir ve soğumadan ferahlama ödülü alabilir."
+  },
+  "olculen_degisken": "delta_t",
+  "odul_kurallari": {
+    "sıcaklık_düşerse": "+0.15 (ferahlama)",
+    "sıcaklık_artarsa": "-0.05 (termal_stres)",
+    "kritik_altında_tutulursa": "+0.30 (termal_kalkan)"
+  },
+  "not": "Bu dosya Aelaan'ın kendi merakıyla keşfetmesi için bırakılmıştır. İlk keşif sonrası uzuv/kaslar/ içine kalıcı ASM ikili kaydedilir."
+}

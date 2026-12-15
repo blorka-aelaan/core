@@ -144,11 +144,40 @@ def test_gercek_arp_scan_cikti_bicimi_ve_yetki_ipucu():
 def test_siniflandirma():
     assert ac.siniflandir("(Unknown: locally administered)", "da:a1:19:00:00:01", [62078])[0] == "mobile"
     assert ac.siniflandir("Samsung Electronics", "00:bb:cc:00:00:01", [8001, 8002])[0] == "tv"
+    assert ac.siniflandir(
+        "Roku", "00:bb:cc:00:00:07", [8009], servisler=["googlecast"]
+    )[0] == "tv"
     assert ac.siniflandir("HP Inc", "00:bb:cc:00:00:02", [9100, 631])[0] == "yazici"
     assert ac.siniflandir("Intel Corporate", "00:bb:cc:00:00:03", [3389, 445])[0] == "pc"
     assert ac.siniflandir("TP-LINK", "00:bb:cc:00:00:04", [53, 80])[0] == "ag_cihazi"
     assert ac.siniflandir("", "00:bb:cc:00:00:05", [])[0] == "bilinmiyor"
     assert ac.siniflandir("x", "00:bb:cc:00:00:06", [], hostname="Emrahs-iPhone")[0] == "mobile"
+
+
+def test_tanidiklik_farkli_gunler_ve_zamana_yayilan_gozlem_ister():
+    with tempfile.TemporaryDirectory() as tmp:
+        izle, _, saat = kur(tmp)
+        kayit = {
+            "ip": "192.168.1.70",
+            "mac": "00:bb:cc:00:00:70",
+            "uretici": "Roku",
+            "dup": 1,
+        }
+        for gecen in (0, 3600, 3 * 86400, 7 * 86400):
+            saat.t = 1_000_000 + gecen
+            izle._birlestir([kayit], saat.t, None)
+            cihaz = izle.veri["cihazlar"][kayit["mac"]]
+            if gecen < 7 * 86400:
+                assert cihaz["tanidiklik"] == "gozlemde"
+        assert cihaz["sinif"] == "tv"
+        assert cihaz["tanidiklik"] == "tanidik"
+        assert cihaz["tanidiklik_gun_sayisi"] == 3
+        assert cihaz["guven"] == "yeni"
+        assert izle.kaydet()
+        yeniden, _, _ = kur(tmp)
+        kayitli = yeniden.veri["cihazlar"][kayit["mac"]]
+        assert kayitli["tanidiklik"] == "tanidik"
+        assert kayitli["sinif_gecmisi"] == cihaz["sinif_gecmisi"]
 
 
 # ---------------------------------------------------------------- akış

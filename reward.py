@@ -12,18 +12,16 @@ Bileşenler:
 from __future__ import annotations
 
 from typing import Any, Dict, List, Optional
+import math
 
 
 def _as_float(value: Any, default: float = 0.0) -> float:
-    """Güvenli float dönüşümü: Any türünden gelen değeri float'a çevirir.
-
-    body.json / res sözlüklerindeki değerler Any olarak gelir; bu yardımcı
-    Pylance'ın float(Any) tür hatasını önler ve bozuk değerleri default'a düşürür.
-    """
+    """Güvenli float dönüşümü: bozuk veya sonlu olmayan değerleri reddeder."""
     try:
-        return float(value)
+        sonuc = float(value)
     except (TypeError, ValueError):
         return default
+    return sonuc if math.isfinite(sonuc) else default
 
 
 class OdulHesaplayici:
@@ -52,6 +50,8 @@ class OdulHesaplayici:
     W_BEDEN_BASKI: float = 1.5   # disk/bellek baskısı cezası
     W_YENI_KEŞIF: float = 2.0    # yeni dizin/cihaz/ağ keşfi bonusu
     W_BEDEN_SAGLIK: float = 1.0  # enerji/aclık denge ödülü
+    # ---------- Yeni: Donanim sensör keşif ödülü (Aşama 3) -----------
+    W_SENSOR_KEŞIF: float = 2.0  # fiziksel sensör keşfi başarı başına ödül
 
     def __init__(self, cfg: Optional[Dict[str, Any]] = None) -> None:
         """Ağırlıkları cfg'den yükler veya varsayılanları kullanır."""
@@ -90,6 +90,10 @@ class OdulHesaplayici:
         )
         self.W_BEDEN_SAGLIK = _as_float(
             reward_cfg.get("w_beden_saglik", self.W_BEDEN_SAGLIK)
+        )
+        # ---------- Yeni: Donanim sensör keşif ödülü -----------
+        self.W_SENSOR_KEŞIF = _as_float(
+            reward_cfg.get("w_sensor_keşif", self.W_SENSOR_KEŞIF)
         )
 
     # ------------------------------------------------------------------ sistem ödül
@@ -211,7 +215,9 @@ class OdulHesaplayici:
         Yalnızca komutun amacıyla ilgili sinyaller öğrenilir; genel sistem
         ödülü parametresi eski çağrılarla uyum için korunur.
         """
-        if komut is None:
+        if komut is None or komut == "yok":
+            if drives_state and drives_state.get("in_danger", False):
+                return -0.2
             return 0.0
 
         odul = 0.0
@@ -269,6 +275,48 @@ class OdulHesaplayici:
 
         return float(max(-1.0, min(1.0, odul)))
 
+    # ------------------------------------------------------------------ donanim sensör keşif ödülü
+    def sensor_keşif_odulu(
+        self,
+        adım_no: int,
+        başarı: bool,
+        kapasite_artış: Optional[Dict[str, int]] = None,
+    ) -> float:
+        """Fiziksel donanim sensör keşfi başarı başına ödül verir.
+
+        Parametreler
+        ----------
+        adım_no : int
+            1 (sensor türünü bul), 2 (degeri oku), 3 (yorumla ve kullan).
+        başarı : bool
+            Keşif başarılı mı.
+        kapasite_artış : dict | None
+            beam_width / budget artışı varsa bonus üretilir.
+
+        Döner
+        -----
+        float : [-1, +1] aralığında ödül.
+        """
+        if not başarı:
+            return -0.1  # başarısız keşif için hafif ceza
+
+        # Adıma göre taban ödül
+        taban = {
+            1: 0.10,
+            2: 0.20,
+            3: 0.30,
+        }.get(adım_no, 0.10)
+
+        # Kapasite artışına göre ekstra bonus (daha derin arama yeteneği)
+        kapasite_bonus = 0.0
+        if kapasite_artış:
+            bw = kapasite_artış.get("beam_width", 0)
+            bd = kapasite_artış.get("budget", 0)
+            kapasite_bonus = min(0.5, 0.001 * bw + 0.0001 * bd)
+
+        odul = taban + kapasite_bonus
+        return float(max(-1.0, min(1.0, odul * self.W_SENSOR_KEŞIF)))
+
     # ------------------------------------------------------------------ birleşik hesaplama
 
     def hesapla(
@@ -292,13 +340,15 @@ class OdulHesaplayici:
         bag_once: int = 0,
         reddedildi: bool = False,
         dis_sal_geribildirim: Optional[str] = None,
+        sensor_keşif_bilgisi: Optional[Dict[str, Any]] = None,
     ) -> Dict[str, float]:
         """Tüm ödül bileşenlerini birleşik hesaplar ve ayrıntıları döndürür.
 
         Döner:
           {"sistem": x, "aci_kurtulus": y (delta),
            "alt_beyin": z, "ust_beyn": q, "yenilik": n,
-           "dogrulanmis_komut": c, "dis_sal_geribildirim": d, "toplam": w}
+           "dogrulanmis_komut": c, "dis_sal_geribildirim": d,
+           "sensor_keşif": s, "toplam": w}
         """
         sistem = self.sistem_odulu(gain, cost, veto, relief_done, res, act)
         aci_kurtulus = self.aci_ve_kurtulus(
@@ -310,17 +360,29 @@ class OdulHesaplayici:
         )
         dis = self.dis_geribildirim_odulu(dis_sal_geribildirim) \
             if dis_sal_geribildirim else 0.0
-        toplam = aci_kurtulus + ust + dis
+
+        # Yeni: donanim sensör keşif ödülü
+        sensor_keşif = 0.0
+        if sensor_keşif_bilgisi is not None:
+            sensor_keşif = self.sensor_keşif_odulu(
+                adım_no=sensor_keşif_bilgisi.get("adım_no", 1),
+                başarı=sensor_keşif_bilgisi.get("başarılı", False),
+                kapasite_artış=sensor_keşif_bilgisi.get("kapasite_artış"),
+            )
+
+        alt_beyin = max(-10.0, min(10.0, aci_kurtulus + dis + sensor_keşif))
+        toplam = alt_beyin + ust
         return {
             "sistem": round(sistem, 4),
             "aci_kurtulus": round(aci_kurtulus - sistem, 4),
-            "alt_beyin": round(aci_kurtulus, 4),
+            "alt_beyin": round(alt_beyin, 4),
             "ust_beyn": round(ust, 4),
             "yenilik": round(self._yenilik_odulu(res, act), 4),
             "dogrulanmis_komut": round(
                 self._dogrulanmis_komut_odulu(res, act), 4
             ),
             "dis_sal_geribildirim": round(dis, 4),
+            "sensor_keşif": round(sensor_keşif, 4),
             "toplam": round(toplam, 4),
         }
 

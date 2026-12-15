@@ -18,12 +18,16 @@ from uzuv.asm_ogren import (
     MAX_MEMORY_BYTES,
     OPS,
     SolveResult,
+    SymbolicFlowPruner,
     Task,
     TaskGenerator,
+    WeightTable,
+    _normalize_memory_mapping,
     context_key,
     main,
 )
 from uzuv.asm_uzuv import AsmUzuv
+from uzuv.esdeger_genel import Problem
 
 
 with tempfile.TemporaryDirectory() as temp_dir:
@@ -159,6 +163,241 @@ with tempfile.TemporaryDirectory() as temp_dir:
     restored_state.load()
     assert restored_state.programs == state.programs
 
+    wide_root = root / "wide"
+    wide_root.mkdir()
+    wide_state = LearningState(wide_root / "asm_ogren.json")
+    for index in range(600):
+        context = f"context-{index}"
+        wide_state.failures[context] = {(f"failure-{index}",)}
+        wide_state.primitives[context] = [f"primitive-{index}"]
+        wide_state.programs[context] = [[f"program-{index}"]]
+    wide_state.save()
+    restored_wide_state = LearningState(wide_state.path)
+    restored_wide_state.load()
+    assert len(restored_wide_state.failures) == 600
+    assert len(restored_wide_state.primitives) == 600
+    assert len(restored_wide_state.programs) == 600
+
+    flow_id = "flow-add"
+    flow_spec = {
+        "flow_id": flow_id,
+        "reference_seq": ["add rax, 1"],
+        "init": {"rax": 0},
+        "target": {"rax": 1},
+    }
+    flow_generator = TaskGenerator(emulator, OPS, CURRICULUM)
+    flow_task = flow_generator._flow_task_to_task(
+        flow_spec,
+        [op for op in OPS if op[1] == "add rax, 1"],
+        CURRICULUM[2].registers,
+        level=2,
+    )
+    assert flow_task is not None
+    assert flow_task.flow_id == flow_id and flow_task.level == 2
+
+    flow_pruner = SymbolicFlowPruner([
+        {"id": flow_id, "seq": ["add rax, 1", "add rbx, 2"]},
+    ])
+    assert flow_pruner.flow_ops(flow_id) == {"ADD"}
+    assert flow_pruner.should_prune(
+        ["xor rax, rax", "sub rbx, 1"],
+        level=2,
+        target_flow_id=flow_id,
+    ) == (False, None)
+    flag_mismatch = {
+        "level": 2,
+        "current_flags": {"ZF": 0},
+        "expected_flags": {"ZF": 1},
+    }
+    assert flow_pruner.should_prune(
+        ["cmp rax, 1", "xor rbx, rbx", "or rcx, rcx"],
+        **flag_mismatch,
+    ) == (False, None)
+    assert flow_pruner.should_prune(
+        ["cmp rax, 1", "xor rbx, rbx", "or rcx, rcx"],
+        is_complete=True,
+        **flag_mismatch,
+    ) == (True, "flag_conflict:ZF")
+
+    memory_task = Task(
+        level=4,
+        length=1,
+        program=[],
+        code="memory-ops",
+        training=[{"rax": 0, "cikti": {"rax": 0}}],
+        secret=[],
+    )
+    register_phase = Problem(memory_task, bellek_ops_dahil=False)
+    memory_phase = Problem(memory_task, bellek_ops_dahil=True)
+    memory_codes = {
+        "mov [rax], 5",
+        "mov rax, [rbx]",
+        "mov [rax], rbx",
+        "add rax, [rbx]",
+    }
+    register_codes = {code for _prefix, code, _fn in register_phase.ops}
+    memory_ops_by_code = {
+        code: (fn, is_memory)
+        for (_prefix, code, fn), is_memory in zip(
+            memory_phase.ops, memory_phase.mem_op
+        )
+    }
+    assert memory_codes.isdisjoint(register_codes)
+    assert all(memory_ops_by_code[code][1] for code in memory_codes)
+    for code in memory_codes:
+        fn, is_memory = memory_ops_by_code[code]
+        assert memory_phase.uygula_hizli(fn, is_memory, memory_phase.sig0) is not None
+    assert any(code.startswith("lea ") for _prefix, code, _fn in register_phase.ops)
+
+    bfs_error_root = root / "bfs-error"
+    bfs_error_root.mkdir()
+    bfs_error_learner = AssemblyLearner(
+        asm,
+        LearningState(bfs_error_root / "state.json"),
+        CURRICULUM,
+        OPS,
+        emulator,
+        random.Random(8),
+    )
+
+    class _OneBfsErrorTask:
+        def generate(self, *_args, **_kwargs):
+            return Task(
+                level=1,
+                length=1,
+                program=[],
+                code="bfs-error",
+                training=[
+                    {"rax": 1, "cikti": {"rax": 2}},
+                    {"rax": 3, "cikti": {"rax": 4}},
+                ],
+                secret=[{"rax": 5, "cikti": {"rax": 6}}],
+            )
+
+    class _BfsTypeErrorSolver:
+        def solve_bfs(self, *_args, **_kwargs):
+            raise TypeError("internal BFS failure")
+
+        def solve(self, *_args, **_kwargs):
+            raise AssertionError("BFS TypeError must not fall through to beam")
+
+    setattr(bfs_error_learner, "generator", _OneBfsErrorTask())
+    setattr(bfs_error_learner, "solver", _BfsTypeErrorSolver())
+    try:
+        bfs_error_learner.run(
+            0.001, solution_path=bfs_error_root / "solutions.jsonl"
+        )
+    except TypeError as error:
+        assert str(error) == "internal BFS failure"
+    else:
+        raise AssertionError("an internal BFS TypeError was swallowed")
+
+    bfs_state = LearningState(root / "bfs-state.json")
+    bfs_learner = AssemblyLearner(
+        asm, bfs_state, CURRICULUM, OPS, emulator, random.Random(5)
+    )
+    bfs_task = Task(
+        level=1,
+        length=1,
+        program=[],
+        code="bfs-cache",
+        training=[
+            {"rax": 1, "cikti": {"rax": 2}},
+            {"rax": 3, "cikti": {"rax": 4}},
+        ],
+        secret=[{"rax": 9, "cikti": {"rax": 10}}],
+    )
+    bfs_learner._bfs_cozumunu_kaydet(
+        bfs_task,
+        1,
+        1,
+        SolveResult(
+            solved=True,
+            program=["add rax, 1"],
+            attempts=1,
+            emulator_mismatch=0,
+            attempts_detail={},
+            successful_detail={},
+            kaynak="bfs",
+        ),
+    )
+    bfs_fine, bfs_coarse = context_key(bfs_task.training, 1)
+    for context in (bfs_fine, bfs_coarse):
+        assert ["add rax, 1"] in bfs_state.programs[context]
+        assert "add rax, 1" in bfs_state.primitives[context]
+
+    model_state = LearningState(root / "asm-model-state.json")
+    model_learner = AssemblyLearner(
+        asm, model_state, CURRICULUM, OPS, emulator, random.Random(6)
+    )
+    for index in range(5):
+        features = [0.0] * 48
+        features[index] = 1.0
+        model_learner.bfs_cozum_kayitlari.append(
+            (features, ["add rax, 1"], 1, 1)
+        )
+    model_learner._ogretim_modelini_egit()
+    assert model_learner.ogretim_modeli is not None
+    assert model_learner.ogretim_modeli.tahmin_et(
+        [1.0] + [0.0] * 47, top_k=1
+    )[0][0] == "add:ri"
+    restored_model_learner = AssemblyLearner(
+        asm, model_state, CURRICULUM, OPS, emulator, random.Random(7)
+    )
+    assert restored_model_learner.ogretim_modeli is not None
+    assert restored_model_learner.ogretim_modeli.tahmin_et(
+        [1.0] + [0.0] * 47, top_k=1
+    )[0][0] == "add:ri"
+
+    coarse_training = [
+        {"rax": 1, "cikti": {"rax": 2}},
+        {"rax": 3, "cikti": {"rax": 4}},
+    ]
+    fine_different_training = [
+        {"rax": 1, "rbx": 0, "cikti": {"rax": 2, "rbx": 0}},
+        {"rax": 3, "rbx": 0, "cikti": {"rax": 4, "rbx": 0}},
+    ]
+    fine_old, coarse_old = context_key(coarse_training, 1)
+    fine_new, coarse_new = context_key(fine_different_training, 1)
+    assert fine_old != fine_new
+    assert coarse_old == coarse_new
+    coarse_task = Task(
+        level=1, length=1, program=[], code="coarse-reuse",
+        training=fine_different_training,
+        secret=[
+            {"rax": 9, "rbx": 0, "cikti": {"rax": 10, "rbx": 0}},
+        ],
+    )
+    coarse_solver = BeamSearchSolver(emulator, OPS, CURRICULUM)
+    coarse_program_state = LearningState(root / "coarse-program.json")
+    coarse_program_state.programs[coarse_old] = [["add rax, 1"]]
+    coarse_program_result = coarse_solver.solve(
+        asm, coarse_task, coarse_program_state.weights, random.Random(1), 1,
+        coarse_program_state, record_to_brain=False, max_length=1,
+    )
+    assert coarse_program_result.solved
+    assert coarse_program_result.attempts == 1
+    assert ["add rax, 1"] in coarse_program_state.programs[fine_new]
+
+    mismatched_coarse_state = LearningState(root / "coarse-mismatch.json")
+    mismatched_coarse_state.programs[coarse_old] = [["add rax, 2"]]
+    mismatched_coarse_result = coarse_solver.solve(
+        asm, coarse_task, mismatched_coarse_state.weights, random.Random(1), 1,
+        mismatched_coarse_state, record_to_brain=False, max_length=1,
+    )
+    assert mismatched_coarse_result.solved
+    assert mismatched_coarse_result.program == ["add rax, 1"]
+
+    coarse_primitive_state = LearningState(root / "coarse-primitive.json")
+    coarse_primitive_state.primitives[coarse_old] = ["add rax, 1"]
+    coarse_primitive_result = coarse_solver.solve(
+        asm, coarse_task, coarse_primitive_state.weights, random.Random(1), 1,
+        coarse_primitive_state, record_to_brain=False, max_length=1,
+    )
+    assert coarse_primitive_result.solved
+    assert coarse_primitive_result.attempts == 1
+    assert "add rax, 1" in coarse_primitive_state.primitives[fine_new]
+
     memory_ops = [op for op in OPS if op[1] == "mov [rax], 5"]
     memory_generator = TaskGenerator(emulator, memory_ops, CURRICULUM)
     memory_task = memory_generator.generate(
@@ -185,6 +424,41 @@ with tempfile.TemporaryDirectory() as temp_dir:
         program=[next(op for op in OPS if op[1] == "sub rax, 1")],
         code="sub rax, 1", training=feedback_training, secret=[],
     )
+
+    weight_table = WeightTable()
+    weight_table.record_attempts(
+        "ctx", {"add:ri": (1, 1), "sub:ri": (0, 4)}
+    )
+    weight_scores = weight_table.weights(
+        "ctx", ["add:ri", "sub:ri", "mov:ri"]
+    )
+    assert weight_table.records["ctx"]["add:ri"] == [1, 1]
+    assert weight_table.records["ctx"]["sub:ri"] == [0, 4]
+    assert weight_scores["add:ri"] > weight_scores["mov:ri"]
+    assert weight_scores["mov:ri"] > weight_scores["sub:ri"]
+    legacy_weights = WeightTable(records={"ctx": {"add:ri": [5, 0]}})
+    assert legacy_weights.weights("ctx", ["add:ri"])["add:ri"] == WeightTable.NOTR
+    legacy_weights.record_attempts("ctx", {"add:ri": (1, 1)})
+    assert legacy_weights.records["ctx"]["add:ri"] == [1, 1]
+
+    legacy_fine = "v2:r[rax]:f[]:000"
+    level_fine = "v2:l2:r[rax]:f[]:000"
+    legacy_context_weights = WeightTable(records={
+        level_fine: {"add:ri": [1, 2], "sub:ri": [1, 2]},
+        legacy_fine: {"add:ri": [8, 10], "sub:ri": [0, 10]},
+    })
+    recovered_weights = legacy_context_weights.weights(
+        level_fine, ["add:ri", "sub:ri"], "v4:L2:+"
+    )
+    assert recovered_weights["add:ri"] > recovered_weights["sub:ri"]
+
+    legacy_context_weights.records[level_fine] = {
+        "add:ri": [0, 10], "sub:ri": [8, 10],
+    }
+    current_weights = legacy_context_weights.weights(
+        level_fine, ["add:ri", "sub:ri"], "v4:L2:+"
+    )
+    assert current_weights["sub:ri"] > current_weights["add:ri"]
 
     class _OneTaskGenerator:
         def generate(self, *_args, **_kwargs):
@@ -214,7 +488,10 @@ with tempfile.TemporaryDirectory() as temp_dir:
     feedback_learner.run(
         0.001, solution_path=feedback_root / "solutions.jsonl"
     )
-    assert len(feedback_state.weights.records) >= 0
+    feedback_fine, feedback_coarse = context_key(feedback_training, 1)
+    for ctx in (feedback_fine, feedback_coarse):
+        assert feedback_state.weights.records[ctx]["add:ri"] == [1, 1]
+        assert feedback_state.weights.records[ctx]["sub:ri"] == [0, 1]
     print("ASM solver feedback test: OK")
     assert len(feedback_solver.deadlines) == 1
     assert feedback_solver.deadlines[0] is not None
@@ -256,8 +533,54 @@ with tempfile.TemporaryDirectory() as temp_dir:
     else:
         raise AssertionError("boolean register value was accepted")
 
+    assert _normalize_memory_mapping(
+        {"8": 5, 9: 0}, "memory"
+    ) == {8: 5, 9: 0}
+    for bad_memory in (
+        {True: 1},
+        {-1: 1},
+        {8.0: 1},
+        {"8": True},
+        {"8": 1.5},
+        {"8": 256},
+        {MAX_MEMORY_BYTES: 0},
+        {8: 0, "8": 1},
+    ):
+        try:
+            _normalize_memory_mapping(bad_memory, "memory")
+        except ValueError:
+            pass
+        else:
+            raise AssertionError(f"invalid memory example was accepted: {bad_memory!r}")
+
+    for field, bad_memory in (
+        ("bellek_girdi", []),
+        ("bellek_girdi", {"8": True}),
+        ("bellek_girdi", {MAX_MEMORY_BYTES: 0}),
+        ("bellek", []),
+        ("bellek", {"8": 256}),
+        ("bellek", {"8": 1.5}),
+    ):
+        row = {
+            "input": {"rax": 1},
+            "output": {"rax": 1},
+            field: bad_memory,
+        }
+        try:
+            learner.solve_examples(
+                training=[row],
+                validation=[
+                    {"input": {"rax": 2}, "output": {"rax": 2}},
+                ],
+                max_length=1,
+            )
+        except ValueError as error:
+            assert field in str(error)
+        else:
+            raise AssertionError(f"invalid {field} was accepted: {bad_memory!r}")
+
     cli_root = root / "cli"
-    cli_root.mkdir()
+    cli_root.mkdir(exist_ok=True)
     task_path = root / "task.json"
     task_path.write_text(json.dumps({
         "training": [
@@ -285,5 +608,22 @@ with tempfile.TemporaryDirectory() as temp_dir:
             "--kok", str(cli_root),
         ])
     assert invalid_exit_code == 2
+
+    # --rapor testi: raporlama modu çökmemeli ve çıkış kodu 0 döndürmeli
+    cli_root = root / "cli"
+    cli_root.mkdir(exist_ok=True)
+    output = io.StringIO()
+    with contextlib.redirect_stdout(output):
+        rapor_exit = main(["--rapor", "--kok", str(cli_root)])
+    assert rapor_exit == 0
+    rapor_cikti = output.getvalue()
+    assert "öğrenilen kalıp sayısı:" in rapor_cikti
+    assert "ASM Uzuv Raporu" in rapor_cikti or "öğrenilen kalıp sayısı:" in rapor_cikti
+
+    # --kiyas testi: küçük bir karşılaştırma; çıkış kodu 0 döndürmeli
+    output = io.StringIO()
+    with contextlib.redirect_stdout(output):
+        kiyas_exit = main(["--kiyas", "3", "--kok", str(cli_root)])
+    assert kiyas_exit == 0
 
 print("ASM example solver tests: ALL PASSED")

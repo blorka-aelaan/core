@@ -15,6 +15,7 @@ onarım YEDEKTEN yükler. Yedek yoksa ve içerik "?" ise onarım YAPILMAZ
 import shutil
 import sys
 import tempfile
+from pathlib import Path
 
 sys.path.insert(0, "/home/emrah/Genel/core")
 from atolye import Atolye
@@ -225,6 +226,31 @@ kontrol(b.nesneler[ad].get("bozuk") is False,
 kontrol(b.saglik() == 1.0, "saglik 1.0 olmalı: %s" % b.saglik())
 print("13 uydurma bozuk bayrağı düzeltilir OK")
 
+# 15) Kod düzenleme yalnız plan/onay sözleşmesiyle çalışır
+td, a = yeni()
+yol = Path("test_atolye_onarim.py")
+once = yol.read_bytes()
+plan = a.kod_duzenle_planla("test_atolye_onarim.py", "x = 1\n")
+kontrol(plan.get("uygun") is True, "kod planı güvenli dosyaya uygun olmalı")
+kontrol(yol.read_bytes() == once, "plan dosyayı değiştirmemeli")
+ok, mesaj = a.kod_duzenle("test_atolye_onarim.py", "x = 1\n", onay=False)
+kontrol(ok is False, "onaysız kod düzenleme reddedilmeli")
+kontrol("açık onay" in mesaj, "onaysız hata açık onay istemeli")
+kontrol(yol.read_bytes() == once, "onaysız uygulama dosyayı değiştirmemeli")
+print("15 kod düzenleme plan ve onay kapısı OK")
+
+# 16) Kod düzenleme candidate'a yazar, canlı dosyayı onay olmadan değiştirmez
+td, a = yeni()
+yol = Path("test_atolye_onarim.py")
+once = yol.read_bytes()
+res = a.eylem("kod_duzenle", "test_atolye_onarim.py|x = 7\n")
+kontrol(res.get("obs") in ("candidate hazır", "sürüm yöneticisi yok"), "candidate sonucu dönmeli: %s" % res)
+kontrol(yol.read_bytes() == once, "candidate canlı dosyayı değiştirmemeli")
+print("16 candidate kodu canlıya yazmaz OK")
+
+
+
+
 # 14) Ölü nesne onarılabilir listede değil → guc boşa enerji yakmaz
 td, a = yeni()
 a.eylem("yarat", "A" * 200)
@@ -245,4 +271,4 @@ shutil.rmtree(td, ignore_errors=True)
 if hata:
     print("\nONARIM TESTLERİ: %d HATA" % len(hata))
     sys.exit(1)
-print("\nATOLYE ONARIM (decay→yedek→onarım): 14/14 OK")
+print("\nATOLYE ONARIM (decay→yedek→onarım): 16/16 OK")

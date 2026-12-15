@@ -9,6 +9,8 @@ Hedef türleri (bkz. oz_hedef.TOHUMLAR):
     Çekim = azami_bias × katsayı × aciliyet × soğuma. Aciliyet = 1 − seviye (ölçüm taze ise).
   * kısıt hedefleri sınırlar : zarar_verme / bütünlük seviyesi eşiğin altına düşerse ilgili
     komutların olasılığı AZALIR (veto); bütünlük bozuksa guvenli_mod/kisitla_dosya desteklenir.
+  * kendi planlarının sıradaki adımı yalnızca guvenli_mod veya asm_ogren için
+    küçük bias üretir; plan komutları yeni yetki ya da uygulanabilirlik sağlamaz.
   * yüksek etkili komutlar (sifirla, kod_duzenle, cocuk_olustur) ASLA olumlu çekim almaz.
 
 Soğuma: aynı komut tekrar çekilmeden önce beklenir (asm_ogren 2 dakikalık bloklayıcı oturum).
@@ -41,6 +43,8 @@ BILINMEYEN_ACILIYET = 0.4        # ölçüm yok/bayat: orta-düşük çekim, vet
 DESTEK_ORANI = 0.5               # destek, azami bias'ın bu oranı kadardır
 VARSAYILAN_AYAR = {"acik": True, "azami_bias": 0.10}
 AZAMI_BIAS_SINIRI = 0.25
+PLAN_KOMUTLARI = frozenset(("asm_ogren", "guvenli_mod"))
+PLAN_BIAS_ORANI = 0.25
 
 
 class HedefKopru:
@@ -120,6 +124,24 @@ class HedefKopru:
                     toplam += katki
                     etkenler.append("%s:+%.2f" % (hid.replace("tohum_", ""), katki))
             bias += min(1.0, toplam) * azami * self._soguma(komut, now)
+            if komut in PLAN_KOMUTLARI:
+                try:
+                    for hedef in self.oz.kalici.hedefler.values():
+                        if (hedef.get("kaynak") != "kendi"
+                                or hedef.get("durum") != "aktif"):
+                            continue
+                        adim = next(
+                            (a for a in hedef.get("plan", [])
+                             if isinstance(a, dict) and not a.get("tamamlandi")),
+                            None,
+                        )
+                        if adim and adim.get("komut") == komut:
+                            bias += azami * PLAN_BIAS_ORANI
+                            etkenler.append(
+                                "plan:%s" % str(hedef.get("id", "kendi"))[:40]
+                            )
+                except (AttributeError, TypeError):
+                    pass
         # kısıt hedeflerinin vetosu / desteği
         veto = 0.0
         for hid, kural in KISIT_KURALLARI.items():
@@ -136,6 +158,8 @@ class HedefKopru:
         if veto > 0.0:
             # Gerçek veto: kısıt ihlal edilmişken itici hedeflerin olumlu çekimi tamamen düşer.
             bias = -veto
+        else:
+            bias = min(azami, max(-azami, bias))
         return {"bias": round(bias, 5), "etkenler": etkenler}
 
     def bias(self, maske: Sequence[bool], now: Optional[float] = None) -> Dict[int, float]:

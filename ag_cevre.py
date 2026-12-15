@@ -20,6 +20,7 @@ Güvenlik:
   * Komutlar sabit listeden ve argv olarak kurulur (shell yok).
   * Ağdan gelen metinler (banner, hostname, vendor) veridir; kısaltılır, kontrol
     karakterleri temizlenir ve hiçbir yerde komut/talimat olarak yorumlanmaz.
+  * Tür sınıfı ve zamanla oluşan "tanıdık" etiketi güvenlik veya erişim onayı değildir.
 """
 
 from __future__ import annotations
@@ -602,7 +603,10 @@ class CevreIzleyici:
                     "ipler": {}, "son_ip": None, "cevrimici": True,
                     "rastgele_mac": rastgele_mac_mi(mac),
                     "guven": "yeni", "sinif": "bilinmiyor", "sinif_guven": 0.0,
-                    "sinif_ipuclari": [], "acik_portlar": [], "os": None,
+                    "sinif_ipuclari": [], "sinif_gecmisi": [],
+                    "gorulen_gunler": [], "tanidiklik": "gozlemde",
+                    "tanidiklik_gun_sayisi": 0, "sinif_kararliligi": 0.0,
+                    "acik_portlar": [], "os": None,
                     "hostname": "", "betikler": {}, "derin_tamamlandi": 0.0,
                     "derin_asamalar": {}, "gorulen_yerel": [], "olaylar": [],
                 }
@@ -625,6 +629,15 @@ class CevreIzleyici:
             cihaz["son_gorulme"] = now
             cihaz["gorulme_sayisi"] = int(cihaz.get("gorulme_sayisi", 0)) + 1
             cihaz["cevrimici"] = True
+            gun = time.strftime("%Y-%m-%d", time.gmtime(now))
+            gorulen_gunler = cihaz.get("gorulen_gunler", [])
+            if not isinstance(gorulen_gunler, list):
+                gorulen_gunler = []
+            gorulen_gunler = sorted({
+                *[d for d in gorulen_gunler if isinstance(d, str)],
+                gun,
+            })
+            cihaz["gorulen_gunler"] = gorulen_gunler[-30:]
             if kayit["uretici"]:
                 cihaz["uretici"] = kayit["uretici"]
             for ip in ipler:
@@ -709,13 +722,54 @@ class CevreIzleyici:
 
     def _sinifla(self, cihaz: Dict[str, Any]) -> None:
         if cihaz.get("gecit"):   # varsayılan ağ geçidi: sezgiye gerek yok
-            cihaz["sinif"], cihaz["sinif_guven"] = "ag_cihazi", 1.0
-            cihaz["sinif_ipuclari"] = ["varsayilan_gecit"]
-            return
-        portlar = [p["port"] for p in cihaz.get("acik_portlar", [])]
-        sinif, guven, ipuclari = siniflandir(
-            cihaz.get("uretici", ""), cihaz["mac"], portlar, cihaz.get("hostname", ""))
+            sinif, guven, ipuclari = "ag_cihazi", 1.0, ["varsayilan_gecit"]
+        else:
+            port_kayitlari = cihaz.get("acik_portlar", [])
+            portlar = [p["port"] for p in port_kayitlari]
+            servisler = [p["servis"] for p in port_kayitlari if p.get("servis")]
+            sinif, guven, ipuclari = siniflandir(
+                cihaz.get("uretici", ""), cihaz["mac"], portlar,
+                cihaz.get("hostname", ""), servisler)
         cihaz["sinif"], cihaz["sinif_guven"], cihaz["sinif_ipuclari"] = sinif, guven, ipuclari
+        now = float(cihaz.get("son_gorulme", self.clock()))
+        gun = time.strftime("%Y-%m-%d", time.gmtime(now))
+        gecmis = cihaz.get("sinif_gecmisi", [])
+        if not isinstance(gecmis, list):
+            gecmis = []
+        gecmis = [kayit for kayit in gecmis if isinstance(kayit, dict)]
+        gozlem = {"gun": gun, "sinif": sinif, "guven": guven}
+        if gecmis and gecmis[-1].get("gun") == gun:
+            gecmis[-1] = gozlem
+        else:
+            gecmis.append(gozlem)
+        gecmis = gecmis[-30:]
+        cihaz["sinif_gecmisi"] = gecmis
+        bilinen_siniflar = [
+            kayit.get("sinif") for kayit in gecmis
+            if kayit.get("sinif") != "bilinmiyor"
+        ]
+        cihaz["sinif_kararliligi"] = (
+            round(bilinen_siniflar.count(sinif) / len(bilinen_siniflar), 2)
+            if sinif != "bilinmiyor" and bilinen_siniflar else 0.0
+        )
+        gorulen_gunler = cihaz.get("gorulen_gunler", [])
+        if not isinstance(gorulen_gunler, list):
+            gorulen_gunler = []
+        cihaz["tanidiklik_gun_sayisi"] = len(gorulen_gunler)
+        if cihaz.get("guven") == "supheli":
+            cihaz["tanidiklik"] = "supheli"
+        else:
+            yayilim_gun = max(
+                0, int((now - float(cihaz.get("ilk_gorulme", now))) // (24 * 60 * 60))
+            )
+            cihaz["tanidiklik_yayilim_gun"] = yayilim_gun
+        if cihaz.get("guven") != "supheli" and (
+            len(gorulen_gunler) >= 3
+            and int(cihaz.get("tanidiklik_yayilim_gun", 0)) >= 7
+        ):
+            cihaz["tanidiklik"] = "tanidik"
+        elif cihaz.get("guven") != "supheli":
+            cihaz["tanidiklik"] = "gozlemde"
 
     # ------------------------------------------------------------ iş kuyruğu
     def _kuyruga_ekle(self, tur: str, mac: Optional[str], ip: str, neden: str,
@@ -882,6 +936,7 @@ class CevreIzleyici:
         if cihaz is not None:
             ilk = float(cihaz.get("derin_tamamlandi", 0.0)) == 0.0
             cihaz["derin_tamamlandi"] = now
+            # "bilinen" burada yalnızca ilk taramanın tamamlandığını belirtir.
             cihaz["guven"] = "bilinen" if cihaz.get("guven") in ("yeni", None) else cihaz["guven"]
             self._sinifla(cihaz)
         v["is_kuyrugu"] = [j for j in v["is_kuyrugu"] if j["id"] != is_["id"]]

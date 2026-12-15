@@ -25,6 +25,8 @@ from pathlib import Path
 from types import SimpleNamespace
 from typing import Any, Dict, List, Optional, Tuple
 
+from beyin_kanali import UzuvSonucu
+
 import zeka
 
 
@@ -769,6 +771,7 @@ def topla_sinyalleri(drives, mind, dam, guv, surec,
                      sistem_saati_norm=0.0,
                      disk_baski=0.0, bellek_baski=0.0,
                      beden_baski=0.0, asm_ogren=False,
+                     debian_paket_norm=0.0, debian_servis_norm=0.0, debian_port_norm=0.0,
                      shock_pending=0.0, mesaj_var=0.0, shock_miktar=0.0,
                      onceki_sinyal: Optional[List[float]] = None,
                      onceki_niyet: Optional[List[float]] = None) -> List[float]:
@@ -872,6 +875,12 @@ def topla_sinyalleri(drives, mind, dam, guv, surec,
     disk_yuzde_norm = _clamp01(disk_yuzde_norm)
     bellek_yuzde_norm = _clamp01(bellek_yuzde_norm)
     usb_cihaz_norm = _clamp01(usb_cihaz_norm)
+    debian_paket_norm = _clamp01(debian_paket_norm)
+    debian_servis_norm = _clamp01(debian_servis_norm)
+    debian_port_norm = _clamp01(debian_port_norm)
+    usb_cihaz_norm = max(usb_cihaz_norm, debian_paket_norm)
+    ag_baglanti_norm = max(ag_baglanti_norm, debian_servis_norm)
+    sistem_saati_norm = max(sistem_saati_norm, debian_port_norm)
     usb_keşif_bonusu = _clamp01(usb_keşif_bonusu)
     ag_baglanti_norm = _clamp01(ag_baglanti_norm)
     sistem_saati_norm = _clamp01(sistem_saati_norm)
@@ -1053,6 +1062,8 @@ class NöralUstBeyn:
             "dogrula": {"risk": 0.10, "cost": 0.30, "gain": 0.85, "requires_verification": False},
         }
         self.eylem_bilgi: Dict[str, Dict[str, Any]] = {}
+        self.uzuv_sonuclari: Dict[str, UzuvSonucu] = {}
+        self.beyin_sinyalleri: Dict[str, Dict[str, Any]] = {}
 
         self._load()
         self._mlp_girisini_uydur()
@@ -1958,7 +1969,52 @@ class NöralUstBeyn:
             return self.son_komut
         return KOMUT_YOK
 
+    # --------------------------------------------------------------- Beyin sağlık sinyali
+    @staticmethod
+    def _beyin_sinyali_normla(
+        beyin_adi: str, puan: float, sinif_idx: int, tik: int
+    ) -> Dict[str, Any]:
+        if not isinstance(beyin_adi, str) or not beyin_adi or len(beyin_adi) > 64:
+            raise ValueError("beyin adı 1-64 karakter olmalı")
+        if isinstance(puan, bool) or not isinstance(puan, (int, float)):
+            raise TypeError("sağlık puanı sayısal olmalı")
+        puan = float(puan)
+        if not math.isfinite(puan) or not -50.0 <= puan <= 150.0:
+            raise ValueError("sağlık puanı -50 ile 150 arasında olmalı")
+        if (
+            isinstance(sinif_idx, bool)
+            or not isinstance(sinif_idx, int)
+            or not 0 <= sinif_idx < 3
+        ):
+            raise ValueError("sağlık sınıfı 0-2 arasında bir tamsayı olmalı")
+        if isinstance(tik, bool) or not isinstance(tik, int) or tik < 0:
+            raise ValueError("tik negatif olmayan bir tamsayı olmalı")
+        return {"puan": puan, "sinif_idx": sinif_idx, "tik": tik}
+
+    def beyin_sinyali_al(
+        self, beyin_adi: str, puan: float, sinif_idx: int, tik: int
+    ) -> bool:
+        """AraBeyn'den gelen en yeni sağlık sinyalini ana belleğe alır."""
+        sinyal = self._beyin_sinyali_normla(
+            beyin_adi, puan, sinif_idx, tik
+        )
+        mevcut = self.beyin_sinyalleri.get(beyin_adi)
+        if mevcut is not None and tik < mevcut["tik"]:
+            return False
+        self.beyin_sinyalleri[beyin_adi] = sinyal
+        return True
+
     # --------------------------------------------------------------- ASM Öğrenme
+
+    def uzuv_sonucu_al(self, sonuc: UzuvSonucu) -> bool:
+        """Bir uzuvdan gelen en yeni tamamlanmış sonucu ana belleğe alır."""
+        if not isinstance(sonuc, UzuvSonucu):
+            raise TypeError("sonuc UzuvSonucu olmalı")
+        mevcut = self.uzuv_sonuclari.get(sonuc.uzuv)
+        if mevcut is not None and sonuc.istek_id <= mevcut.istek_id:
+            return False
+        self.uzuv_sonuclari[sonuc.uzuv] = sonuc
+        return True
 
     def asm_sistemi(self) -> Any:
         if self._asm_öğrenici is not None:
@@ -1980,6 +2036,11 @@ class NöralUstBeyn:
 
     def asm_öğren(self, dakika: float = 1.0, nn_ana: Any = None,
                   stim_ust: Any = None) -> Dict[str, Any]:
+        """ASM uzvuna öğrenme işi gönderir ve oturum özetini döndürür.
+
+        nn_ana/stim_ust yalnızca kontrollü hibrit karşılaştırmalar içindir;
+        ana çalışma akışı uzuvla bu canlı nesneleri paylaşmamalıdır.
+        """
         learner = self.asm_sistemi()
         history_start = len(learner.state.history)
         primitives_before = sum(len(v) for v in learner.state.primitives.values())
@@ -1995,6 +2056,7 @@ class NöralUstBeyn:
             "oturum_cozulen": sum(bool(item.get("cozuldu")) for item in session),
             "yeni_primtik": sum(len(v) for v in st.primitives.values()) - primitives_before,
             "basarisiz_kumbara": sum(len(s) for s in st.failures.values()),
+            "durum": learner.durum_raporu(),
         }
 
     def asm_rapor(self) -> None:
@@ -2013,13 +2075,14 @@ class NöralUstBeyn:
         if self._asm_öğrenici is None:
             return {"hazır": False}
         learner = self.asm_sistemi()
-        st = learner.state
+        durum = learner.durum_raporu()
         return {
             "hazır": True,
-            "toplam_gorev": st.total_tasks,
-            "maks_seviye": st.max_level,
-            "primtik": sum(len(v) for v in st.primitives.values()),
-            "baglam": len(st.weights.records),
+            "toplam_gorev": durum["toplam_gorev"],
+            "maks_seviye": durum["maks_seviye"],
+            "primtik": durum["primtik"],
+            "baglam": durum["baglam_sayisi"],
+            "durum": durum,
         }
 
     def asm_ornek_coz(self, egitim: Any, dogrulama: Any,
@@ -2160,6 +2223,7 @@ class NöralUstBeyn:
             "kimlik": self.kimlik,
             "deger_profili": self.deger_profili,
             "uzun_hafiza": self.uzun_hafiza,
+            "beyin_sinyalleri": self.beyin_sinyalleri,
             "dogrulama_baglam": {
                 "%d|%s" % (k[0], k[1]): v
                 for k, v in self.dogrulama_bağlam.items()
@@ -2219,6 +2283,13 @@ class NöralUstBeyn:
         W1, b1 = data.get("W1") or [], data.get("b1") or []
         W2, b2 = data.get("W2") or [], data.get("b2") or []
         if data.get("agirlik_yerlesimi") == AGIRLIK_YERLESIMI:
+            try:
+                if int(data.get("surum", 0)) <= 2 and len(W1) == getattr(self, "giris_boyutu", SINYAL_BOYUT):
+                    for satir in W1:
+                        if len(satir) == GIZLI_BOYUT:
+                            satir[IDX_ENERJI] = float(satir[IDX_ENERJI]) * 3.0
+            except (TypeError, ValueError, IndexError):
+                pass
             try:  # çıktı sayısı büyüdüyse (yeni komut) yeni sütunlar sıfırdan başlar
                 if W2 and len(W2[0]) < CIKIS_BOYUT:
                     ek = CIKIS_BOYUT - len(W2[0])
@@ -2250,6 +2321,23 @@ class NöralUstBeyn:
                 return True
             neden = "sekil_gecersiz"
         else:
+            try:
+                surum = int(data.get("surum", 0))
+                _g = getattr(self, "giris_boyutu", SINYAL_BOYUT)
+                if (surum <= 2 and len(W1) == _g and len(W1[0]) == GIZLI_BOYUT
+                        and len(W2) == GIZLI_BOYUT and len(W2[0]) == CIKIS_BOYUT):
+                    W1 = [list(r) for r in W1]
+                    for satir in W1:
+                        satir[IDX_ENERJI] = float(satir[IDX_ENERJI]) * 3.0
+                    if self._agirlik_sekli_gecerli(W1, b1, W2, b2, _g):
+                        self.mlp.ağırlıklar = [[[float(v) for v in r] for r in W1],
+                                               [[float(v) for v in r] for r in W2]]
+                        self.mlp.çeşitler = [[float(v) for v in b1], [float(v) for v in b2]]
+                        self.mlp._hız_sıfırla()
+                        self.mlp._transpoze_güncelle()
+                        return True
+            except (TypeError, ValueError, IndexError):
+                pass
             neden = "eski_duzen" if W1 else "agirlik_yok"
         if W1 or W2:
             self._agirlik_karantina(data, yol, neden)
@@ -2396,6 +2484,23 @@ class NöralUstBeyn:
                 self.dogrulama_esigi = float(data["dogrulama_esigi"])
             self.sure_azami = data.get("sure_azami", 0)
             self.reddedilen = data.get("reddedilen", 0)
+            self.beyin_sinyalleri = {}
+            kayitli_sinyaller = data.get("beyin_sinyalleri")
+            if isinstance(kayitli_sinyaller, dict):
+                for beyin_adi, sinyal in kayitli_sinyaller.items():
+                    if not isinstance(sinyal, dict):
+                        continue
+                    try:
+                        self.beyin_sinyalleri[beyin_adi] = (
+                            self._beyin_sinyali_normla(
+                                beyin_adi,
+                                sinyal["puan"],
+                                sinyal["sinif_idx"],
+                                sinyal["tik"],
+                            )
+                        )
+                    except (KeyError, TypeError, ValueError):
+                        continue
             return self.samples
         except Exception:
             return 0

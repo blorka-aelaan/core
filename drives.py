@@ -48,6 +48,9 @@ class Drives:
         # ---------- Yeni: USB keşif bonusu (merak artırıcı) (Aşama 11) ----------
         self.usb_keşif_bonusu = 0.0   # Yeni USB cihaz bulunduğunda merak artışı
         self.usb_keşif_süresi = 0     # Bonusun kaç tik daha geçerli kalacağı
+        self.mood = {}
+        self.mood_dominant = "mutluluk"
+        self._mood_guncelle()
 
     @property
     def alive(self):
@@ -127,8 +130,18 @@ class Drives:
         stress = 1.3 if self.hunger > 80 else 1.0
         self.energy -= self.decay * self.decay_factor * stress
         self.hunger += self.growth
+        if self.usb_keşif_süresi > 0:
+            self.usb_keşif_süresi -= 1
+            if self.usb_keşif_süresi <= 0:
+                self.usb_keşif_bonusu = 0.0
+        else:
+            self.usb_keşif_bonusu = max(0.0, self.usb_keşif_bonusu - 0.05)
+        self.epsilon = min(
+            0.55, self.epsilon * (1.0 + 0.8 * max(0.0, min(1.0, self.sikilma)))
+        )
         # Homeostaz güncelle
         self.update_hayatta_kalma()
+        self._mood_guncelle()
 
     def spend(self, cost):
         self.energy -= cost
@@ -222,15 +235,6 @@ class Drives:
         bellek_baski = max(0.0, (self.bellek_yuzde - 80.0) / 20.0)  # %80 üzeri baskı
         beden_baski = max(disk_baski, bellek_baski)  # en yüksek baskı etkili
 
-        # ---------- Yeni: USB keşif bonusu etkisi (Aşama 11) ----------
-        # Her tikte bonus azalır; süresi dolduğunda sıfırlanır.
-        if self.usb_keşif_süresi > 0:
-            self.usb_keşif_süresi -= 1
-            if self.usb_keşif_süresi <= 0:
-                self.usb_keşif_bonusu = 0.0
-        else:
-            self.usb_keşif_bonusu = max(0.0, self.usb_keşif_bonusu - 0.05)
-
         mutluluk = 0.5 * e_ratio + 0.3 * (1.0 - h_ratio) + 0.2 * (1.0 - p)
         mutluluk *= (1.0 - 0.3 * beden_baski)  # dolu beden mutluluğu azaltır
         korku = 0.6 * p + 0.4 * (1.0 - e_ratio) + 0.3 * beden_baski  # dolu beden korku artırır
@@ -241,10 +245,6 @@ class Drives:
         # ---------- Yeni: Sıkılma → keşif oranı artışı (Aşama 4) ----------
         # Sıkıldıkça (boredom) keşif (epsilon) artar, istikrarlı öğrenme de
         # maksimum %20 kadar hızlanır (lr=1.0 sabit).
-        _t_eps = 1.0 + 0.8 * sk
-        _t_lr = 1.2 - 0.2 * sk
-        self.epsilon = min(0.55, self.epsilon * _t_eps)
-
         self.mood = {
             "mutluluk": round(max(0.0, min(1.0, mutluluk)), 3),
             "korku": round(max(0.0, min(1.0, korku)), 3),
@@ -258,13 +258,13 @@ class Drives:
             # ---------- Yeni: USB keşif bonusu (Aşama 11) ----------
             "usb_keşif_bonusu": round(self.usb_keşif_bonusu, 3),
         }
-        _sirali = sorted(self.mood.items(), key=lambda kv: -kv[1])
-        self.mood_dominant = _sirali[0][0] if _sirali else "mutluluk"
+        temel_duygular = ("mutluluk", "korku", "guven", "merak")
+        self.mood_dominant = max(temel_duygular, key=self.mood.__getitem__)
         return self.mood
 
     def mood_etki(self):
         """Duyguya dayalı lr ve epsilon çarpanı (0.5 .. 1.5)."""
-        m = getattr(self, "mood", None) or self._mood_guncelle()
+        m = self._mood_guncelle()
         t_lr = 1.0
         t_eps = 1.0
         if m["korku"] > 0.6:

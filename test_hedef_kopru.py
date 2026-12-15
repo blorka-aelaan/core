@@ -73,6 +73,30 @@ def test_itici_cekim_aciliyetle_orantili():
     assert k2.komut_bias("asm_ogren")["bias"] < asm                 # seviye arttıkça çekim düşer
 
 
+def test_kendi_plan_biasi_sadece_izinli_plan_komutlarini_destekler():
+    k, z, _ = kopru_kur({})
+    asm_baslangic = k.komut_bias("asm_ogren")["bias"]
+    guvenli_baslangic = k.komut_bias("guvenli_mod")["bias"]
+    shell_baslangic = k.komut_bias("shell")["bias"]
+
+    hid = z.hedef_ekle(
+        "ASM hedefi", "ölçülebilir öğrenme hedefi için yeterli gerekçe", 10
+    )
+    z.kalici.planla(
+        hid,
+        {"metric": "asm.maks_seviye", "operator": ">=", "target": 1},
+        [{"id": "level_1", "baslik": "İlk seviyeye ulaş",
+          "metric": "asm.maks_seviye", "operator": ">=", "target": 1,
+          "komut": "asm_ogren"}],
+        10,
+    )
+
+    assert abs(k.komut_bias("asm_ogren")["bias"] - asm_baslangic - 0.025) < 1e-5
+    assert k.komut_bias("guvenli_mod")["bias"] == guvenli_baslangic
+    assert k.komut_bias("shell")["bias"] == shell_baslangic == 0.0
+    assert "plan:%s" % hid in k.komut_bias("asm_ogren")["etkenler"]
+
+
 def test_yuksek_etkili_komutlar_asla_olumlu_cekim_almaz():
     k, _, _ = kopru_kur({"tohum_beden": 0.0, "tohum_cevre": 0.0, "tohum_butunluk": 1.0,
                          "tohum_zarar_verme": 1.0})

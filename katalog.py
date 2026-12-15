@@ -146,8 +146,7 @@ class Katalog:
         Çakışmada üstüne yazılır; eski kayıt SİLİNMEZ. "Bu klasör sayıldı
         mı" sorusu her zaman doğru yanıtlanır (sayaç artar).
 
-        `durum`: "ok" | "erisilemez". Erişilemeyen dizin de kaydedilir ama
-        "boş" gibi görünmez — 0 dosya ile "okunamadı" farklı bilgidir.
+        `durum`: ok, erisilemez, kismi, hata veya yeniden_tara.
 
         `goc=True` → GÖÇ modu: var olan satıra DOKUNMAZ (DO NOTHING).
         Göç JSONL'i her doğuşta yeniden okur; o satırlar daha önce
@@ -187,6 +186,28 @@ class Katalog:
     def erisilemezler(self):
         return [r[0] for r in self.db.execute(
             "SELECT yol FROM klasor WHERE durum='erisilemez' ORDER BY yol")]
+
+    def tarama_surumu_yukselt(self, surum=2):
+        """Eski başarı kayıtlarını bir kez yeniden doğrulanmak üzere işaretle."""
+        satir = self.db.execute(
+            "SELECT deger FROM meta WHERE anahtar='tarama_surumu'"
+        ).fetchone()
+        onceki = int(satir[0]) if satir else 0
+        if onceki >= surum:
+            return 0
+        cur = self.db.execute(
+            "UPDATE klasor SET durum='yeniden_tara' WHERE durum='ok'")
+        self.db.execute(
+            """INSERT INTO meta(anahtar,deger) VALUES('tarama_surumu',?)
+               ON CONFLICT(anahtar) DO UPDATE SET deger=excluded.deger""",
+            (str(surum),))
+        self.db.commit()
+        return cur.rowcount or 0
+
+    def tamamlananlar(self):
+        """Yalnızca eksiksiz veya açıkça erişilemez diye doğrulanan yollar."""
+        return {r[0] for r in self.db.execute(
+            "SELECT yol FROM klasor WHERE durum IN ('ok','erisilemez')")}
 
     def supheli_temizle(self):
         """Çöp satırları sil → silinen sayı.
@@ -365,8 +386,16 @@ class Katalog:
             s["erisilemez"] = self.db.execute(
                 "SELECT COUNT(*) FROM klasor WHERE durum='erisilemez'"
             ).fetchone()[0]
+            s["kismi"] = self.db.execute(
+                "SELECT COUNT(*) FROM klasor WHERE durum='kismi'"
+            ).fetchone()[0]
+            s["hata"] = self.db.execute(
+                "SELECT COUNT(*) FROM klasor WHERE durum='hata'"
+            ).fetchone()[0]
         except sqlite3.Error:
             s["erisilemez"] = 0
+            s["kismi"] = 0
+            s["hata"] = 0
         return s
 
     # ---------- göç (eski JSONL ↔ SQLite) ----------

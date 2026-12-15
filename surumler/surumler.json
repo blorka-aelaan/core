@@ -1,0 +1,14 @@
+{
+  "surum": 1,
+  "aktif_stable": null,
+  "candidate": {
+    "gerekce": "atolye kod duzenle",
+    "zaman": 1796929640.3076608,
+    "dosyalar": [
+      "test_atolye_onarim.py"
+    ],
+    "id": "b55cbeadea29",
+    "sha1": "ba06d6ee0a88"
+  },
+  "gecmis": []
+}

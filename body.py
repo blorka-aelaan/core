@@ -163,18 +163,30 @@ class Body:
 
         'kok' -> world kökü
         real_rooms anahtarı -> eşleştirilen gerçek dizin
-        diğerleri -> world / oda
+        diğerleri -> world / oda; dünya dışına çıkan yollar reddedilir
         """
         if room == "kok":
             return self.world
         if room in self.real_rooms:
             return Path(self.real_rooms[room]).resolve()
-        return self.world / room
+        target = (self.world / str(room)).resolve()
+        return target if self._within(self.world, target) else None
+
+    @staticmethod
+    def _within(root, candidate):
+        root = Path(os.path.abspath(root))
+        candidate = Path(candidate).resolve()
+        return candidate == root or root in candidate.parents
+
+    def _child_path(self, root, child, boundary=None):
+        path = (Path(root) / str(child)).resolve()
+        boundary = Path(os.path.abspath(boundary or root))
+        return path if self._within(boundary, path) else None
 
     def go(self, room):
         """Niyetli hareket: seçilen odaya git ve gözle."""
         target = self._resolve_target(room)
-        if not target.is_dir():
+        if target is None or not target.is_dir():
             return {"obs": "yol yok: %s" % room, "kind": "go",
                     "novel": 0}
         self.location = "" if room == "kok" else room
@@ -188,7 +200,7 @@ class Body:
     def explore(self, room):
         """Bir odada/gerçek dizinde dosyaları derinle keşfeder (maks. 2 derinlik)."""
         target = self._resolve_target(room)
-        if not target.is_dir():
+        if target is None or not target.is_dir():
             return {"obs": "keşif yol yok: %s" % room, "kind": "explore",
                     "novel": 0}
         found = []
@@ -213,7 +225,7 @@ class Body:
     def read(self, room, dosya=None):
         """Bir dosyayı okur ve içeriğini gözlem olarak döndürür."""
         target = self._resolve_target(room)
-        if not target.is_dir():
+        if target is None or not target.is_dir():
             return {"obs": "okuma yol yok: %s" % room, "kind": "read",
                     "novel": 0}
         if dosya is None:
@@ -228,8 +240,8 @@ class Body:
                 return {"obs": "okuma: boş dizin %s" % room,
                         "kind": "read", "novel": 0}
             dosya = random.choice(dosyalar)
-        dosya_yolu = target / dosya
-        if not dosya_yolu.is_file():
+        dosya_yolu = self._child_path(target, dosya)
+        if dosya_yolu is None or not dosya_yolu.is_file():
             return {"obs": "okuma: dosya yok %s/%s" % (room, dosya),
                     "kind": "read", "novel": 0}
         try:
@@ -244,10 +256,16 @@ class Body:
     def write(self, room, dosya, icerik=""):
         """Bir dosyaya yazma (yeni oluşturur veya üzerine yazar)."""
         target = self._resolve_target(room)
-        if not target.is_dir():
+        if target is None or not target.is_dir():
             return {"obs": "yazma yol yok: %s" % room, "kind": "write",
                     "novel": 0}
-        dosya_yolu = target / dosya
+        if not self._within(self.world, target):
+            return {"obs": "yazma engellendi: yalnızca iç dünya değiştirilebilir",
+                    "kind": "write", "novel": 0}
+        dosya_yolu = self._child_path(target, dosya, self.world)
+        if dosya_yolu is None:
+            return {"obs": "yazma engellendi: yol iç dünya dışına çıkıyor",
+                    "kind": "write", "novel": 0}
         try:
             dosya_yolu.write_text(icerik, encoding="utf-8")
             return {"obs": "yazdı: %s/%s (%d bayt)" % (room, dosya,
@@ -259,10 +277,16 @@ class Body:
     def delete(self, room, dosya):
         """Bir dosyayı siler."""
         target = self._resolve_target(room)
-        if not target.is_dir():
+        if target is None or not target.is_dir():
             return {"obs": "silme yol yok: %s" % room, "kind": "delete",
                     "novel": 0}
-        dosya_yolu = target / dosya
+        if not self._within(self.world, target):
+            return {"obs": "silme engellendi: yalnızca iç dünya değiştirilebilir",
+                    "kind": "delete", "novel": 0}
+        dosya_yolu = self._child_path(target, dosya, self.world)
+        if dosya_yolu is None:
+            return {"obs": "silme engellendi: yol iç dünya dışına çıkıyor",
+                    "kind": "delete", "novel": 0}
         if not dosya_yolu.is_file():
             return {"obs": "silme: dosya yok %s/%s" % (room, dosya),
                     "kind": "delete", "novel": 0}
@@ -277,10 +301,16 @@ class Body:
     def mkdir(self, room, dizin):
         """Bir dizin oluşturur."""
         target = self._resolve_target(room)
-        if not target.is_dir():
+        if target is None or not target.is_dir():
             return {"obs": "mkdir yol yok: %s" % room, "kind": "mkdir",
                     "novel": 0}
-        hedef = target / dizin
+        if not self._within(self.world, target):
+            return {"obs": "mkdir engellendi: yalnızca iç dünya değiştirilebilir",
+                    "kind": "mkdir", "novel": 0}
+        hedef = self._child_path(target, dizin, self.world)
+        if hedef is None:
+            return {"obs": "mkdir engellendi: yol iç dünya dışına çıkıyor",
+                    "kind": "mkdir", "novel": 0}
         try:
             hedef.mkdir(parents=True, exist_ok=True)
             return {"obs": "dizin oluşturdu: %s/%s" % (room, dizin),
@@ -292,10 +322,16 @@ class Body:
     def rmdir(self, room, dizin):
         """Boş bir dizini siler."""
         target = self._resolve_target(room)
-        if not target.is_dir():
+        if target is None or not target.is_dir():
             return {"obs": "rmdir yol yok: %s" % room, "kind": "rmdir",
                     "novel": 0}
-        hedef = target / dizin
+        if not self._within(self.world, target):
+            return {"obs": "rmdir engellendi: yalnızca iç dünya değiştirilebilir",
+                    "kind": "rmdir", "novel": 0}
+        hedef = self._child_path(target, dizin, self.world)
+        if hedef is None:
+            return {"obs": "rmdir engellendi: yol iç dünya dışına çıkıyor",
+                    "kind": "rmdir", "novel": 0}
         if not hedef.is_dir():
             return {"obs": "rmdir: dizin yok %s/%s" % (room, dizin),
                     "kind": "rmdir", "novel": 0}
@@ -311,11 +347,17 @@ class Body:
         """Bir dosyayı kopyalar."""
         import shutil
         target = self._resolve_target(room)
-        if not target.is_dir():
+        if target is None or not target.is_dir():
             return {"obs": "kopyala yol yok: %s" % room, "kind": "copy",
                     "novel": 0}
-        kaynak_yolu = target / kaynak
-        hedef_yolu = target / hedef
+        if not self._within(self.world, target):
+            return {"obs": "kopyala engellendi: yalnızca iç dünya değiştirilebilir",
+                    "kind": "copy", "novel": 0}
+        kaynak_yolu = self._child_path(target, kaynak, self.world)
+        hedef_yolu = self._child_path(target, hedef, self.world)
+        if kaynak_yolu is None or hedef_yolu is None:
+            return {"obs": "kopyala engellendi: yol iç dünya dışına çıkıyor",
+                    "kind": "copy", "novel": 0}
         if not kaynak_yolu.is_file():
             return {"obs": "kopyala: kaynak yok %s/%s" % (room, kaynak),
                     "kind": "copy", "novel": 0}
@@ -331,11 +373,17 @@ class Body:
         """Bir dosyayı taşır."""
         import shutil
         target = self._resolve_target(room)
-        if not target.is_dir():
+        if target is None or not target.is_dir():
             return {"obs": "taşı yol yok: %s" % room, "kind": "move",
                     "novel": 0}
-        kaynak_yolu = target / kaynak
-        hedef_yolu = target / hedef
+        if not self._within(self.world, target):
+            return {"obs": "taşı engellendi: yalnızca iç dünya değiştirilebilir",
+                    "kind": "move", "novel": 0}
+        kaynak_yolu = self._child_path(target, kaynak, self.world)
+        hedef_yolu = self._child_path(target, hedef, self.world)
+        if kaynak_yolu is None or hedef_yolu is None:
+            return {"obs": "taşı engellendi: yol iç dünya dışına çıkıyor",
+                    "kind": "move", "novel": 0}
         if not kaynak_yolu.exists():
             return {"obs": "taşı: kaynak yok %s/%s" % (room, kaynak),
                     "kind": "move", "novel": 0}
@@ -350,10 +398,16 @@ class Body:
     def chmod(self, room, dosya, mod_str):
         """Dosya izinlerini değiştirir (oktal mod string olarak)."""
         target = self._resolve_target(room)
-        if not target.is_dir():
+        if target is None or not target.is_dir():
             return {"obs": "chmod yol yok: %s" % room, "kind": "chmod",
                     "novel": 0}
-        dosya_yolu = target / dosya
+        if not self._within(self.world, target):
+            return {"obs": "chmod engellendi: yalnızca iç dünya değiştirilebilir",
+                    "kind": "chmod", "novel": 0}
+        dosya_yolu = self._child_path(target, dosya, self.world)
+        if dosya_yolu is None:
+            return {"obs": "chmod engellendi: yol iç dünya dışına çıkıyor",
+                    "kind": "chmod", "novel": 0}
         if not dosya_yolu.exists():
             return {"obs": "chmod: dosya yok %s/%s" % (room, dosya),
                     "kind": "chmod", "novel": 0}
@@ -369,10 +423,16 @@ class Body:
     def chown(self, room, dosya, uid_str, gid_str):
         """Dosya sahibini değiştirir."""
         target = self._resolve_target(room)
-        if not target.is_dir():
+        if target is None or not target.is_dir():
             return {"obs": "chown yol yok: %s" % room, "kind": "chown",
                     "novel": 0}
-        dosya_yolu = target / dosya
+        if not self._within(self.world, target):
+            return {"obs": "chown engellendi: yalnızca iç dünya değiştirilebilir",
+                    "kind": "chown", "novel": 0}
+        dosya_yolu = self._child_path(target, dosya, self.world)
+        if dosya_yolu is None:
+            return {"obs": "chown engellendi: yol iç dünya dışına çıkıyor",
+                    "kind": "chown", "novel": 0}
         if not dosya_yolu.exists():
             return {"obs": "chown: dosya yok %s/%s" % (room, dosya),
                     "kind": "chown", "novel": 0}
@@ -805,7 +865,8 @@ class Body:
         (izleyebilirlik) doğru davranıştır.
         """
         if not argv or argv[0] not in self.allowed:
-            return (False, "", "") if ayrik else (False, "")
+            msg = "komut beyaz listede değil"
+            return (False, "", msg) if ayrik else (False, msg)
         timeout = self.quota["shell_timeout_sec"]
         cap = cap or self.quota["shell_max_output_bytes"]
         env = {"PATH": os.environ.get("PATH", "/usr/bin:/bin"),
@@ -814,34 +875,41 @@ class Body:
             r = subprocess.run(argv, cwd=str(self.world), env=env,
                                shell=False, capture_output=True, text=True,
                                errors="replace", timeout=timeout)
-        except (subprocess.TimeoutExpired, OSError):
-            return (False, "", "") if ayrik else (False, "")
-        # (2) Erişim engeli (Permission denied) → sudo ile yeniden dene.
-        # Sadece salt-okunur komutlar için (cat, ls, wc, find, df, vs.)
-        if r.returncode != 0 and "Permission denied" in (r.stderr or ""):
-            _okunur = {"cat", "ls", "wc", "find", "df", "du", "head", "tail",
-                       "readlink", "realpath", "stat", "file", "which",
-                       "md5sum", "sha256sum", "xxd", "hexdump"}
-            if argv[0] in _okunur:
-                sudo_argv = ["sudo"] + list(argv)
-                try:
-                    r2 = subprocess.run(sudo_argv, cwd=str(self.world), env=env,
-                                        shell=False, capture_output=True,
-                                        text=True, errors="replace",
-                                        timeout=timeout)
-                    if r2.returncode == 0:
-                        r = r2
-                    else:
-                        # sudo da başarısız oldu → eski çıktısını döndür
-                        pass
-                except (subprocess.TimeoutExpired, OSError):
-                    pass
+        except subprocess.TimeoutExpired as e:
+            def _text(value):
+                if isinstance(value, bytes):
+                    return value.decode("utf-8", "replace")
+                return value or ""
+
+            out = _text(getattr(e, "stdout", None)
+                        or getattr(e, "output", None))
+            err = _text(getattr(e, "stderr", None))
+            err = (err + "\nkomut zaman aşımına uğradı").strip()
+            return (False, out[:cap], err[:cap]) if ayrik else \
+                (False, (out + err)[:cap])
+        except OSError as e:
+            err = str(e)
+            return (False, "", err[:cap]) if ayrik else (False, err[:cap])
         # errors="replace": ikili çıktı (cat /bin/ls gibi) organizmayı
         # ÖLDÜRMEZ. Önceden text=True + katı UTF-8 çözümleme bir konsol
         # komutunda UnicodeDecodeError fırlatıp süreci çökertiyordu.
+        stdout = r.stdout or ""
+        stderr = r.stderr or ""
+        truncated = len(stdout) > cap or len(stderr) > cap
+        if not ayrik and len(stdout) + len(stderr) > cap:
+            truncated = True
         if ayrik:
-            return True, (r.stdout or "")[:cap], (r.stderr or "")[:cap]
-        return True, ((r.stdout or "") + (r.stderr or ""))[:cap]
+            if truncated:
+                stderr = ("çıktı tavanı aşıldı; sonuç kısmi\n"
+                          + stderr)[:cap]
+            return r.returncode == 0 and not truncated, stdout[:cap], \
+                stderr[:cap]
+        combined = stdout + stderr
+        if truncated:
+            notice = "çıktı tavanı aşıldı; sonuç kısmi"
+            remaining = max(0, cap - len(notice) - 1)
+            return False, (notice + "\n" + combined[:remaining])[:cap]
+        return r.returncode == 0, combined[:cap]
 
     def console(self, argv):
         """Konsol organı: beyaz liste dışı komut çalışmaz."""
@@ -867,7 +935,8 @@ class Body:
         cap = self.quota["shell_max_output_bytes"]
         ok, out = self._calistir(argv)
         if not ok:
-            return {"obs": "komut koşmadı: %s" % cmd_key,
+            return {"obs": "komut başarısız: %s → %s" %
+                    (cmd_key, out[:180]),
                     "kind": "console", "novel": 0, "novel_cmd": novel_cmd}
         out = out.strip()[:cap]
         # çıktıdaki yemek yollarını hafızaya al → hedefli beslenme
@@ -1414,9 +1483,18 @@ class Body:
                 # Sadece dinamik portları veya önemli portları kaydet
                 # (0.0.0.0 dinleyenler ve uzak bağlantıları)
                 baglanti_sayisi += 1
+                # /proc/net/{tcp,udp}: IPv4 adresi 8 haneli little-endian hex.
+                # Daha önce atılıyordu; ag_cevre.baglanti_gozlemi remote_ip'siz
+                # çalışmadığı için çevre modu tespiti hiç tetiklenmiyordu.
+                try:
+                    remote_ip = ".".join(
+                        str(b) for b in bytes.fromhex(remote_ip_hex)[::-1])
+                except ValueError:
+                    remote_ip = "?"
                 baglantilar.append({
                     "protocol": proto,
                     "local_port": local_port,
+                    "remote_ip": remote_ip,
                     "remote_port": remote_port,
                     "state": state_hex,
                 })

@@ -73,7 +73,64 @@ def test_safe_exploration_schedule():
     assert organism._kesif_araligi() == 100
 
 
+def test_mood_tracks_body_without_state_read_side_effects():
+    drives = make_drives()
+    drives.sikilma = 0.5
+    drives.usb_keşif_bonusu = 0.25
+    drives.usb_keşif_süresi = 2
+    initial = drives.state()["mood"].copy()
+    epsilon = drives.epsilon
+
+    for _ in range(3):
+        drives.state()
+
+    assert drives.epsilon == epsilon
+    assert drives.usb_keşif_süresi == 2
+    assert drives.usb_keşif_bonusu == 0.25
+
+    drives.energy = 90.0
+    drives.hunger = 80.0
+    drives.disk_yuzde = 95.0
+    drives.mood_etki()
+    assert drives.mood["mutluluk"] < initial["mutluluk"]
+    assert drives.mood["korku"] > initial["korku"]
+    assert drives.mood_dominant == "korku"
+
+    drives.tick()
+    assert abs(drives.epsilon - 0.49) < 1e-9
+    assert drives.usb_keşif_süresi == 1
+    drives.tick()
+    assert drives.epsilon == 0.55
+    assert drives.usb_keşif_süresi == 0
+    assert drives.usb_keşif_bonusu == 0.0
+
+
+def test_available_food_overrides_learning_and_removes_unavailable_eat():
+    organism = object.__new__(Organism)
+    organism.drives = make_drives(energy=20.0, hunger=80.0)
+    organism._yemek_var_ust = True
+    organism.jour = SimpleNamespace(log=lambda *_args, **_kwargs: None)
+    organism.mind = SimpleNamespace(
+        decide=lambda _stim, feasible: feasible[0]
+    )
+
+    feasible, action = organism._beslenmeyi_sinirla(
+        "state", ["rest", "asm_ogren"], "rest"
+    )
+    assert action == "eat"
+    assert "eat" in feasible
+
+    organism._yemek_var_ust = False
+    feasible, action = organism._beslenmeyi_sinirla(
+        "state", ["eat", "rest"], "eat"
+    )
+    assert action == "rest"
+    assert "eat" not in feasible
+
+
 if __name__ == "__main__":
     test_eating_tracks_need()
     test_safe_exploration_schedule()
-    print("Adaptif beslenme ve güvenli keşif: 2/2 OK")
+    test_mood_tracks_body_without_state_read_side_effects()
+    test_available_food_overrides_learning_and_removes_unavailable_eat()
+    print("Homeostaz, keşif ve ruh hali: 4/4 OK")

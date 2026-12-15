@@ -15,6 +15,7 @@ from pathlib import Path
 
 import brain
 import uyku
+from ag_beyin import AgBeyin
 
 try:
     import egit
@@ -157,6 +158,47 @@ class UykuTest(unittest.TestCase):
         s = self.u.uyu({"ad": "hatira", "damga": 0, "veri": 5},
                        types.SimpleNamespace(hatira=patla))
         self.assertEqual(s["kod"], -1)
+
+    def test_ag_sleep_runs_procedure_training(self):
+        ag_beyin = types.SimpleNamespace(
+            data={"devices": {}},
+            sleep_train_procedures=lambda: {"examples_seen": 4},
+        )
+        self.assertEqual(self.u._ag_konsolide(ag_beyin), 4)
+
+    def test_ag_sleep_learns_only_verified_executed_network_commands(self):
+        records = [
+            {
+                "kind": "kullan", "t": 1000, "tick": 1,
+                "hedef": "AG_TARA", "komut": "cmd:nmap",
+                "dogru": True, "dogrulanmis": True, "calisti": True, "odul": 6,
+            },
+            {
+                "kind": "kullan", "t": 1001, "tick": 2,
+                "hedef": "BENI_TARA", "komut": "cmd:nmap",
+                "dogru": True, "dogrulanmis": False, "calisti": True, "odul": 6,
+            },
+            {
+                "kind": "kullan", "t": 1002, "tick": 3,
+                "hedef": "DOSYA_BUL", "komut": "cmd:nmap",
+                "dogru": True, "dogrulanmis": True, "calisti": True, "odul": 6,
+            },
+        ]
+        (self.kok / "journal.jsonl").write_text(
+            "\n".join(json.dumps(record) for record in records) + "\n",
+            encoding="utf-8",
+        )
+        ag_beyin = AgBeyin(self.kok, clock=lambda: 1003.0)
+
+        self.u._ag_konsolide(ag_beyin)
+        self.u._ag_konsolide(ag_beyin)
+
+        self.assertEqual(len(ag_beyin.data["procedure_examples"]), 1)
+        action = ag_beyin.data["procedure_training"]["actions"][
+            "nmap_host_discovery"
+        ]
+        self.assertEqual(action["commands_seen"], ["cmd:nmap"])
+        self.assertEqual(action["successes"], 1)
 
     def test_eski_turkce_anahtar_tasinir(self):
         eski = "hat\u0131ra"

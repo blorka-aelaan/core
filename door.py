@@ -13,6 +13,8 @@ import threading
 import time
 from collections import deque, defaultdict
 
+MAX_GOREV_ONERISI_UZUNLUK = 500
+
 
 class ClientInfo:
     """Tek bir bağlı istemcinin durumu."""
@@ -214,9 +216,27 @@ class Door:
             self._send_line(conn, json.dumps({"type": "ok", "ack": "shock"}))
             return
         if mtype == "gorev":
-            self.queue.put("gorev:" + str(payload))
-            self.journal.log("door_gorev", gorev=str(payload))
-            self._send_line(conn, json.dumps({"type": "ok", "ack": "gorev"}))
+            if not isinstance(payload, str) or not payload.strip():
+                self._send_line(conn, json.dumps({
+                    "type": "error",
+                    "error": "invalid_suggestion",
+                    "expected": "non-empty text",
+                }))
+                return
+            oner = payload.strip()
+            if len(oner) > MAX_GOREV_ONERISI_UZUNLUK:
+                self._send_line(conn, json.dumps({
+                    "type": "error",
+                    "error": "suggestion_too_long",
+                    "max_chars": MAX_GOREV_ONERISI_UZUNLUK,
+                }))
+                return
+            self.queue.put({"type": "gorev_onerisi", "text": oner})
+            self.journal.log("door_gorev_onerisi", karakter=len(oner))
+            self._send_line(conn, json.dumps({
+                "type": "ok", "ack": "gorev",
+                "kabul": "oneri",
+            }))
             return
         if mtype == "ac":
             self.queue.put("ac")
@@ -394,7 +414,7 @@ def watch(path):
                     rec = json.loads(line)
                     if rec.get("kind") in ("door", "act", "birth", "death",
                                            "door_connect", "door_disconnect",
-                                           "door_shock", "door_gorev",
+                                           "door_shock", "door_gorev_onerisi",
                                            "door_ac", "door_inbox",
                                            "door_error", "door_reject",
                                            "ag_delta", "ag_uyari",
@@ -477,9 +497,12 @@ if __name__ == "__main__":
         n = sys.argv[2] if len(sys.argv) > 2 else "50"
         print(send("127.0.0.1", 5777, "shock:" + n))
     elif len(sys.argv) > 1 and sys.argv[1] == "gorev":
-        # misyon: "şu klasörü ara"
+        # Dış görevler artık yalnızca öneri olarak inbox'a girer.
         print(send("127.0.0.1", 5777,
-                   "gorev:" + " ".join(sys.argv[2:])))
+                   json.dumps({
+                       "type": "gorev",
+                       "payload": " ".join(sys.argv[2:]),
+                   }, ensure_ascii=False)))
     elif len(sys.argv) > 1 and sys.argv[1] == "ac":
         # sınav: "bir kutu aç"
         print(send("127.0.0.1", 5777, "ac"))

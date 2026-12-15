@@ -18,6 +18,7 @@ from noral_beyn import (CIKIS_BOYUT, GIZLI_BOYUT, IDX_ACLIK, IDX_GOREV, IDX_MESA
                       KOMUT_ACIL_YEM, KOMUT_ASM_OGREN, KOMUT_INDEKSI, KOMUT_KAPAT_AG,
                       KOMUT_KISITLA_DOSYA, KOMUT_YOK,
                       SINYAL_BOYUT, NöralBeyn, NöralUstBeyn)
+from beyin_kanali import UzuvSonucu
 
 hata = []
 
@@ -106,17 +107,40 @@ class _AsmLearner:
     def run(self, minutes, nn_ana=None, stim_features=None):
         self.run_calls.append(minutes)
 
+    def durum_raporu(self):
+        return {"son_ornek_sayisi": 0}
+
 ust_asm = _Ust()
 cast(Any, ust_asm)._asm_öğrenici = _AsmLearner()
-ust_asm.asm_öğren(2.5)
+asm_sonuc = ust_asm.asm_öğren(2.5)
 asm_learner = cast(Any, ust_asm)._asm_öğrenici
 kontrol(asm_learner.run_calls == [2.5],
         "asm_ogren() istenen dakikayi kullanmadi: %s" % asm_learner.run_calls)
+kontrol(asm_sonuc["durum"] == {"son_ornek_sayisi": 0},
+        "ASM öğrenme durumu üst beyne dönmedi")
 
 with tempfile.TemporaryDirectory() as temp_dir:
     ust_no_seed = NöralUstBeyn({}, root=Path(temp_dir), seed=None)
     kontrol(ust_no_seed.asm_sistemi() is not None,
             "seed=None ile ASM öğrenme sistemi başlatılamadı")
+    sonuc = UzuvSonucu(
+        1, "asm", "ogren", "tamam", {"oturum_gorev": 3}
+    )
+    kontrol(ust_no_seed.uzuv_sonucu_al(sonuc),
+            "ana beyin uzuv sonucunu alamadı")
+    kontrol(ust_no_seed.uzuv_sonuclari.get("asm") is sonuc,
+            "uzuv sonucu ana beyinde saklanmadı")
+    kontrol(not ust_no_seed.uzuv_sonucu_al(sonuc),
+            "aynı uzuv sonucu ikinci kez kabul edildi")
+    kontrol(ust_no_seed.beyin_sinyali_al("mind", 75.0, 1, 10),
+            "ana beyin sağlık sinyalini alamadı")
+    kontrol(not ust_no_seed.beyin_sinyali_al("mind", 75.0, 1, 9),
+            "eski sağlık sinyali kabul edildi")
+    ust_no_seed.save()
+    ust_yuklu = NöralUstBeyn({}, root=Path(temp_dir), seed=None)
+    kontrol(ust_yuklu.beyin_sinyalleri.get("mind") == {
+        "puan": 75.0, "sinif_idx": 1, "tik": 10
+    }, "ana beyin sağlık sinyali kalıcı yüklenmedi")
 
 ust = _Ust()
 # --- eylem kataloğu / üst beyin araç bilgisi ---

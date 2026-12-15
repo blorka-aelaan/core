@@ -152,6 +152,102 @@ class AgBeyinTest(unittest.TestCase):
         )
         self.assertEqual(brain.data["consolidation"]["last_at"], 1000)
 
+    def test_sleep_training_learns_procedure_yield_and_port_names(self):
+        brain = AgBeyin(self.root)
+        brain._record_procedure_example(
+            {
+                "t": 1000,
+                "probe": "nmap_hizli",
+                "ok": True,
+                "hosts": 1,
+                "ports": 2,
+                "probe_reward": 2.0,
+                "ip": "192.168.1.5",
+            },
+            {("tcp/65000", "custom")},
+        )
+        brain._record_procedure_example(
+            {
+                "t": 1001,
+                "probe": "nmap_hizli",
+                "ok": False,
+                "hosts": 0,
+                "ports": 0,
+                "probe_reward": 0.0,
+            },
+        )
+
+        trained = brain.sleep_train_procedures(2000)
+
+        self.assertEqual(trained, {"examples_seen": 2, "actions": 1, "ports": 1})
+        action = brain.data["procedure_training"]["actions"]["nmap_hizli"]
+        self.assertEqual(
+            (action["attempts"], action["verified"], action["failures"]),
+            (2, 1, 1),
+        )
+        self.assertEqual(action["mean_reward"], 2.0)
+        self.assertEqual(
+            brain.data["procedure_training"]["ports"]["tcp/65000"]["service_names"],
+            ["custom"],
+        )
+        self.assertEqual(brain.data["ports"]["tcp/65000"]["name"], "Bilinmeyen")
+        self.assertNotIn("ip", brain.data["procedure_examples"][0])
+        self.assertIn("trusted", brain.data["procedure_training"]["policy_note"])
+
+    def test_verified_command_outcomes_keep_goal_specific_meaning(self):
+        brain = AgBeyin(self.root)
+        event_id = "a" * 64
+        self.assertTrue(brain.learn_command_outcome(
+            "AG_TARA", "cmd:nmap", True, True, 6, 1000, event_id,
+        ))
+        self.assertFalse(brain.learn_command_outcome(
+            "AG_TARA", "cmd:nmap", True, True, 6, 1000, event_id,
+        ))
+        self.assertFalse(brain.learn_command_outcome(
+            "AG_TARA", "cmd:curl", True, True, 6, 1001, "b" * 64,
+        ))
+        self.assertTrue(brain.learn_command_outcome(
+            "BENI_TARA", "cmd:nmap", False, True, 0, 1002, "c" * 64,
+        ))
+
+        brain.sleep_train_procedures(2000)
+
+        discovery = brain.data["procedure_training"]["actions"][
+            "nmap_host_discovery"
+        ]
+        service_check = brain.data["procedure_training"]["actions"][
+            "nmap_service_detection"
+        ]
+        self.assertEqual(discovery["commands_seen"], ["cmd:nmap"])
+        self.assertEqual(discovery["tasks_seen"], ["AG_TARA"])
+        self.assertEqual(discovery["successes"], 1)
+        self.assertEqual(service_check["verified"], 1)
+        self.assertEqual(service_check["successes"], 0)
+        self.assertEqual(service_check["failures"], 1)
+        self.assertNotIn("trusted", brain.data["procedure_training"])
+
+    def test_host_discovery_step_is_recorded_as_host_discovery(self):
+        def runner(_argv, **_kwargs):
+            return SimpleNamespace(
+                returncode=0, stdout=DISCOVERY_XML, stderr=""
+            )
+
+        brain = AgBeyin(self.root, runner=runner, clock=lambda: 1000.0)
+        state = {
+            "step": 1,
+            "live_hosts": [],
+            "last_networks": [],
+            "step_started_at": 0,
+        }
+        with patch("ag_beyin.shutil.which", return_value="/usr/bin/nmap"):
+            result = brain._step1_discovery(1000.0, state)
+
+        self.assertEqual(result["probe"], "nmap_host_discovery")
+        self.assertEqual(
+            brain.data["procedure_examples"][0]["action"],
+            "nmap_host_discovery",
+        )
+
     def test_ip_neighbor_reward_only_counts_neighbor_table_observations(self):
         before = {"hosts": set(), "ports": set(), "services": set()}
         baseline_hosts = {"192.168.1.5": []}

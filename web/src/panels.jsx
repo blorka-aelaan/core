@@ -202,6 +202,68 @@ export function Vital({ d }) {
   );
 }
 
+export function Organizma({ d }) {
+  const saglik = d?.organizma?.saglik;
+  const benlik = d?.organizma?.benlik;
+  const karar = benlik?.son_karar;
+
+  if (!saglik) {
+    return (
+      <div className="kart">
+        <h2>Organizma durumu</h2>
+        <div className="not11 soluk">ilk sağlık nabzı bekleniyor</div>
+      </div>
+    );
+  }
+
+  const modul = saglik.moduller || {};
+  const zaman = Number(saglik.zaman);
+  const guncelleme = Number.isFinite(zaman)
+    ? new Date(zaman * 1000).toLocaleTimeString("tr-TR") : "—";
+  const modulEtiketleri = Object.entries(modul);
+  const alternatifler = Array.isArray(karar?.alternatifler)
+    ? karar.alternatifler.slice(0, 4) : [];
+
+  return (
+    <div className="kart">
+      <h2>Organizma durumu
+        <span className="yan">nabız {guncelleme}</span>
+      </h2>
+      <div className="istat">
+        <div><div className="sayi">{saglik.tik ?? "—"}</div>
+          <div className="alt">SON TİK</div></div>
+        <div><div className="sayi">{saglik.son_eylem || "—"}</div>
+          <div className="alt">SON EYLEM</div></div>
+        <div><div className="sayi">{saglik.tekrar_sayaci ?? 0}</div>
+          <div className="alt">EYLEM TEKRARI</div></div>
+        <div><div className="sayi">{saglik.agir_is || "boş"}</div>
+          <div className="alt">AĞIR İŞ</div></div>
+      </div>
+      <div className="chips">
+        {modulEtiketleri.map(([ad, aktif]) => (
+          <span key={ad} className={"rozet " + (aktif ? "ok" : "uyari")}>
+            {ad}: {aktif ? "hazır" : "yok"}
+          </span>
+        ))}
+      </div>
+      {karar && (
+        <div className="not11 soluk">
+          son karar: {karar.eylem || karar.komut || "—"} ·
+          güven {Number.isFinite(karar.guven)
+            ? `${Math.round(karar.guven * 100)}%` : "—"} ·
+          {karar.basarili ? " başarılı" : " sonuçsuz"}
+          {alternatifler.length > 0 && (
+            <div style={{ marginTop: 4 }}>
+              alternatifler: {alternatifler.map((a) =>
+                `${a.eylem} (${a.puan})`).join(" · ")}
+            </div>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
 export function Evren({ d }) {
   const world = d?.evren;
   if (!world) {
@@ -301,6 +363,97 @@ export function YerelSurec({ d }) {
         {sample.yeni?.length ? ` · yeni: ${sample.yeni.slice(0, 4).join(", ")}` : ""}
         {sample.eksik?.length ? ` · kayıp: ${sample.eksik.slice(0, 4).join(", ")}` : ""}
       </div>
+    </div>
+  );
+}
+
+export function SurecPolitikasi() {
+  const [enabled, setEnabled] = useState(false);
+  const [savedEnabled, setSavedEnabled] = useState(false);
+  const [names, setNames] = useState("");
+  const [loaded, setLoaded] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [notice, setNotice] = useState("");
+
+  useEffect(() => {
+    let active = true;
+    al("/process-policy", { headers: tokenBasliklari() })
+      .then((result) => {
+        if (!active) return;
+        if (result?.hata) {
+          setNotice("HATA: " + result.hata);
+          return;
+        }
+        const allowStop = Array.isArray(result?.allow_stop)
+          ? result.allow_stop : [];
+        setNames(allowStop.join(", "));
+        setEnabled(result?.enabled === true);
+        setSavedEnabled(result?.enabled === true);
+        setLoaded(true);
+      })
+      .catch((error) => {
+        if (active) setNotice("HATA: " + (error?.message || error));
+      });
+    return () => { active = false; };
+  }, []);
+
+  async function save() {
+    const allow_stop = names.split(",").map((name) => name.trim()).filter(Boolean);
+    if (enabled && !savedEnabled
+        && !window.confirm("Seçilen süreçler baskı eşiğinde SIGTERM ile durdurulabilir. Etkinleştirilsin mi?")) {
+      return;
+    }
+    setBusy(true);
+    setNotice("");
+    try {
+      const result = await post("/process-policy", { enabled, allow_stop });
+      if (!result?.ok) {
+        setNotice("HATA: " + (result?.hata || "politika kaydedilemedi"));
+        return;
+      }
+      setSavedEnabled(result.enabled === true);
+      setNotice("Süreç politikası kaydedildi.");
+    } catch (error) {
+      setNotice("HATA: " + (error?.message || error));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="kart">
+      <h2>Süreç baskı politikası
+        <span className="yan">{enabled ? "etkin" : "kapalı"}</span>
+      </h2>
+      <div className="not11 soluk">
+        /proc/comm süreç adlarını (1-15 ASCII karakter) virgülle yaz.
+      </div>
+      <div className="satir" style={{ marginTop: 6 }}>
+        <input value={names} onChange={(event) => setNames(event.target.value)}
+          placeholder="örn. firefox, gedit" disabled={!loaded || busy}
+          aria-label="Durdurulmasına izin verilen süreç adları" />
+      </div>
+      <label className="not11" style={{ display: "flex", gap: 7, alignItems: "center" }}>
+        <input type="checkbox" checked={enabled}
+          onChange={(event) => setEnabled(event.target.checked)}
+          disabled={!loaded || busy} style={{ width: "auto" }} />
+        Otomatik nazik durdurmayı etkinleştir
+      </label>
+      <div className="satir" style={{ marginTop: 7 }}>
+        <button className="dgm" onClick={save} disabled={!loaded || busy}>
+          {busy ? "kaydediliyor…" : "politikayı kaydet"}
+        </button>
+      </div>
+      <div className="not11 soluk">
+        RAM ≥%90 olduğunda veya sistem CPU’su 5 dk boyunca %100 olduğunda,
+        en çok kaynak kullanan izinli süreçlerden en fazla biri için SIGTERM
+        gönderilir; aynı kullanıcıyla sınırlıdır. Sudo, SIGKILL ve süreç
+        başlatma yoktur. Başlangıçta kapalıdır; portalı yalnızca güvendiğin
+        VLAN’dan erişilebilir tut.
+      </div>
+      {notice && <div className={"not11 " + (notice.startsWith("HATA") ? "hata" : "ok")}>
+        {notice}
+      </div>}
     </div>
   );
 }
@@ -869,6 +1022,21 @@ export function Ag({ d }) {
   if (!d || !d.ag) return null;
   const a = d.ag, k = a.kapsam;
   const b = d.ag_beyin;
+  const procedureTraining = b?.procedure_training || {};
+  const cihazTurleri = {
+    tv: "TV / medya oynatıcı",
+    mobile: "telefon / tablet",
+    yazici: "yazıcı",
+    pc: "bilgisayar",
+    ag_cihazi: "ağ cihazı",
+    iot: "akıllı ev / IoT",
+    sbc: "tek kart bilgisayar",
+  };
+  const tanidiklikEtiketleri = {
+    tanidik: "tanıdık",
+    gozlemde: "gözlemde",
+    supheli: "şüpheli",
+  };
   const renk = (o) => (o > 0.8 ? "var(--yesil)"
     : o > 0.5 ? "var(--sari)" : "var(--kirmizi)");
   return (
@@ -988,6 +1156,31 @@ export function Ag({ d }) {
               )).join(" | ")}
             </div>
           )}
+          {b.procedure_training && (
+            <div className="soluk">
+              Uyku ağ eğitimi: {procedureTraining.examples_seen || 0} tarama örneği
+              {" · "}{Object.keys(procedureTraining.actions || {}).length} prosedür
+              {" · "}{Object.keys(procedureTraining.ports || {}).length} port eşleşmesi
+              {procedureTraining.trained_at
+                ? ` · son eğitim ${saat(procedureTraining.trained_at)}` : ""}
+              {Object.keys(procedureTraining.actions || {}).length > 0 && (
+                <div>
+                  {Object.entries(procedureTraining.actions).map(([name, stats]) => (
+                    `${name} ${stats.verified || 0}/${stats.attempts || 0} doğrulandı`
+                    + ` · başarılı ${stats.successes || 0}`
+                    + ` · ort. kanıt ${Number(stats.mean_reward || 0).toFixed(2)}`
+                    + (stats.commands_seen?.length
+                      ? ` · komut ${stats.commands_seen.join(", ")}` : "")
+                    + (stats.tasks_seen?.length
+                      ? ` · hedef ${stats.tasks_seen.join(", ")}` : "")
+                  )).join(" | ")}
+                </div>
+              )}
+              {procedureTraining.policy_note && (
+                <div>{procedureTraining.policy_note}</div>
+              )}
+            </div>
+          )}
           {Object.keys(b.skills || {}).length > 0 && (
             <div className="soluk">
               Beceri doğrulaması:
@@ -1014,6 +1207,36 @@ export function Ag({ d }) {
                 {" · "}{device.online ? "yanıt verdi" : "son taramada görülmedi"}
                 {" · "}{device.seen_count} gözlem
               </span>
+              {(device.device_type || device.familiarity) && (
+                <div className="chips">
+                  {device.device_type && (
+                    <span className="chip">
+                      Olası tür: {cihazTurleri[device.device_type] || device.device_type}
+                      {" · "}eşleşme skoru {Math.round(device.device_type_confidence * 100)}%
+                      {device.device_type_observation_days >= 2
+                        ? ` · günler arası tutarlılık ${Math.round(
+                          device.device_type_stability * 100,
+                        )}%` : ""}
+                    </span>
+                  )}
+                  {device.familiarity && (
+                    <span className="chip">
+                      {tanidiklikEtiketleri[device.familiarity] || device.familiarity}
+                      {device.familiarity === "tanidik"
+                        ? ` · ${device.familiarity_days} ayrı gün / `
+                          + `${device.familiarity_span_days}+ günlük dönem`
+                        : ` · ${device.familiarity_days}/3 ayrı gün · `
+                          + `${device.familiarity_span_days}/7 gün`}
+                    </span>
+                  )}
+                </div>
+              )}
+              {device.familiarity && (
+                <div className="soluk">
+                  Tanıdık etiketi aynı ağ kimliğinin en az 3 ayrı günde ve 7+ güne
+                  yayılarak görülmesini belirtir; güvenlik veya erişim onayı değildir.
+                </div>
+              )}
               {device.services.length > 0 && (
                 <div className="chips">
                   {device.services.map((service) => (
@@ -1052,10 +1275,9 @@ export function Ag({ d }) {
           <details style={{ marginTop: 8 }}>
             <summary>Ağ araçları ve port bilgisi belleği</summary>
             <div className="not11 soluk">
-              Otomatik kullanım yerel host keşfi ve öğrenerek seçilen sınırlı
-              TCP port kontrolü, mDNS duyurusu veya pasif komşu tablosu
-              gözlemiyle sınırlıdır. Metasploit veritabanı sorguları yalnızca
-              bilgi belleğinde bulunur; modül çalıştırılmaz.
+              Beyin komut anlamlarını, sonuçlarını ve kanıt sınırlarını öğrenir.
+              Her prosedürün otomatik/isteğe bağlı/yüksek maliyetli durumu aşağıda
+              görünür. Metasploit modülleri otonom ağ beyni kapsamı dışındadır.
             </div>
             {b.tools.map((tool) => (
               <div className="soluk" key={tool.tool + tool.usage}>
@@ -1069,6 +1291,12 @@ export function Ag({ d }) {
                   {tool.learned_help.join(" · ")}
                 </div>
               )}
+              {tool.reveals?.length > 0 && (
+                <div>Gösterir: {tool.reveals.map((x) => x.replaceAll("_", " ")).join(", ")}</div>
+              )}
+              {tool.limitations?.length > 0 && (
+                <div>Sınırları: {tool.limitations.map((x) => x.replaceAll("_", " ")).join(", ")}</div>
+              )}
             </div>
             ))}
             {Object.keys(b.reference_learning || {}).length > 0 && (
@@ -1081,9 +1309,9 @@ export function Ag({ d }) {
             )}
             <h4>Port sözlüğü</h4>
             <div className="not11 soluk">
-              UDP portları bilgi amaçlıdır; otomatik tarama yalnızca belirtilen
-              sınırlı TCP portlarını kontrol eder. Porttan cihaz türü kesin
-              çıkarılamaz.
+              Port ve servis adları kanıttır, kesin kimlik ya da güvenlik hükmü
+              değildir. Bilinmeyen portlar da gözlemlenebilir; gözlem sayısı ve
+              servis adları ayrı tutulur.
             </div>
             {b.port_knowledge.map((port) => (
               <div className="soluk" key={port.port}>
@@ -1091,8 +1319,37 @@ export function Ag({ d }) {
                 {" — "}{port.purpose}
                 {port.reference_names?.length
                   ? ` · yerel dosya adları: ${port.reference_names.join(", ")}` : ""}
+                {port.observed_service_names?.length
+                  ? ` · gözlenen servis adları: ${port.observed_service_names.join(", ")}` : ""}
+                {port.risk_note
+                  && port.risk_note !== "Port/protokol bilgisi tek basina acik, guvenlik acigi veya dusmanlik kaniti degildir."
+                  ? ` · dikkat: ${port.risk_note}` : ""}
               </div>
             ))}
+            {Object.keys(b.protocol_knowledge || {}).length > 0 && (
+              <>
+                <h4>Protokol ve kanıt sınırları</h4>
+                {Object.entries(b.protocol_knowledge).map(([name, info]) => (
+                  <div className="soluk" key={name}>
+                    <strong>{name}</strong> — {info.purpose}
+                    {" · "}{info.procedure}
+                    {" · Sınır: "}{info.limitation}
+                  </div>
+                ))}
+              </>
+            )}
+            {Object.keys(procedureTraining.ports || {}).length > 0 && (
+              <>
+                <h4>Uyku eğitiminde öğrenilen port gözlemleri</h4>
+                {Object.entries(procedureTraining.ports).map(([port, info]) => (
+                  <div className="soluk" key={port}>
+                    <strong>{port}</strong>
+                    {" · "}{info.service_names?.join(", ") || "servis adı belirsiz"}
+                    {" · "}{info.observations} doğrulanmış gözlem
+                  </div>
+                ))}
+              </>
+            )}
           </details>
         </>
       ) : (

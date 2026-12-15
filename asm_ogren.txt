@@ -1,0 +1,10 @@
+# asm_ogren.py — x86-64 Assembly öğrenme organı
+# Dosya konumu: /home/emrah/Genel/core/uzuv/asm_ogren.py
+#
+# Kullanım (uzuv/ dizininde):
+#   python3 asm_ogren.py --dakika 5      # öğren
+#   python3 asm_ogren.py --kiyas 40      # ağırlık karşılaştırması
+#   python3 asm_ogren.py --rapor         # rapor
+#   python3 asm_ogren.py --coz-json gorev.json  # örnekten çöz
+#
+# Eski kök-dizin yolu artık geçerli değildir. Uzuv organı uzuv/ altında taşınmıştır.

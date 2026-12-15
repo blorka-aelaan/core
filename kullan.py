@@ -40,6 +40,7 @@ import random
 import re
 import shlex
 import subprocess
+import threading
 import time
 from pathlib import Path
 
@@ -208,6 +209,8 @@ class Kullan:
         self.yanlislar = 0
         self._dosyalar = None
         self._doclar = None   # /usr/share/doc alt dizinleri (DOSYA_SAY)
+        self._komut_katalogu = None
+        self._komut_katalogu_thread = None
         self._servisler = []
         self._servis_zaman = 0.0
         self._paketler = None     # kurulu paket adları (PAKET_VERSIYON)
@@ -272,6 +275,13 @@ class Kullan:
         """Periyodik bakım: hedefi tazele."""
         if not self.aktif:
             return
+        # Eski hedefin maske kısıtlarını temizle: yeni hedefle birlikte
+        # eski (tip, komut) maskelemesi sıfırlanır.
+        eski_tip = self.hedef.get("tip") if self.hedef else None
+        if eski_tip:
+            for k in list(self._maske.keys()):
+                if k[0] == eski_tip:
+                    del self._maske[k]
         yeni = self._hedef_kur()
         if yeni:
             self.hedef = yeni
@@ -505,21 +515,54 @@ class Kullan:
                ["cmd:" + c for c in ogrenilmemis]
 
     def _sistem_komutlarini_tara(self):
-        """/bin, /usr/bin, /sbin, /usr/sbin'den çalıştırılabilirleri topla.
+        """Komut kataloğu hazır olana dek hızlı, salt-okunur keşif yap."""
+        import komut_tara
 
-        Tüm çalıştırılabilirler döner; zararlı olanları komut_tehlike
-        modeli engeller/cezalandırır (kara liste yok, sadece model).
-        """
-        komutlar = set()
-        for d in ("/bin", "/usr/bin", "/sbin", "/usr/sbin"):
-            try:
-                for ad in os.listdir(d):
-                    yol = os.path.join(d, ad)
-                    if os.path.isfile(yol) and os.access(yol, os.X_OK):
-                        komutlar.add(ad)
-            except OSError:
-                pass
+        if self._komut_katalogu:
+            return sorted(self._komut_katalogu.get("commands", {}))
+        komutlar, hatalar = komut_tara._komutlari_bul()
+        if hatalar:
+            self.jour.log("komut_katalog_uyari", adet=len(hatalar),
+                          ornek=hatalar[:3])
         return sorted(komutlar)
+
+    def katalog_taramasini_baslat(self):
+        thread = self._komut_katalogu_thread
+        if thread is not None and thread.is_alive():
+            return False
+        thread = threading.Thread(
+            target=self._komut_katalogunu_arka_planda_tara,
+            name="core-komut-katalogu", daemon=True)
+        thread.start()
+        self._komut_katalogu_thread = thread
+        return True
+
+    def _komut_katalogunu_arka_planda_tara(self):
+        import komut_tara
+
+        try:
+            katalog = komut_tara.katalog_yukle_veya_tara(root=self.root)
+        except (OSError, ValueError, subprocess.SubprocessError) as exc:
+            self.jour.log("komut_katalog_hatasi", hata=str(exc)[:200])
+            return
+        self._komut_katalogu = katalog
+        hatalar = katalog.get("errors", [])
+        self.jour.log("komut_katalog_hazir",
+                      komut=len(katalog.get("commands", {})),
+                      hata=len(hatalar), ornek=hatalar[:3])
+
+    def _komut_bilgisi(self, komut):
+        if self._komut_katalogu is None:
+            yol = self.root / "zeka" / "komut_katalog.json"
+            try:
+                self._komut_katalogu = json.loads(
+                    yol.read_text(encoding="utf-8"))
+            except FileNotFoundError:
+                self._komut_katalogu = {}
+            except (OSError, ValueError) as exc:
+                self._komut_katalogu = {}
+                self.jour.log("komut_katalog_okuma_hatasi", hata=str(exc))
+        return self._komut_katalogu.get("commands", {}).get(komut, {})
     def _canli_adlar(self):
         """Canlı kullanıcı süreci adları (/proc; cmdline boş çekirdek
         parçaları hariç — surec organıyla aynı dışlama)."""
@@ -1277,6 +1320,7 @@ class Kullan:
                     "cost": MALIYET, "kind": "act", "dogru": False,
                     "dogrulanmis": False}
         hedef_tip = self.hedef["tip"]
+        argv = self._argv_kur(komut)
         # --- Maske kontrolü: bu hedef+komut 3 kez başarısız olduysa
         # MASKE_SURE saniye boyunca çalıştırılmaz. ---
         if self._maskeli_mi(hedef_tip, komut):
@@ -1285,7 +1329,6 @@ class Kullan:
                     "dogru": False, "argv": argv,
                     "dogrulanmis": False, "hedef_tip": hedef_tip,
                     "calisti": False, "maskeli": True}
-        argv = self._argv_kur(komut)
         # Komut mevcut hedef için haritada yoksa → ["true"] fallback;
         # bu komutu çalıştırmak deneme bütçesini boşa harcar ve
         # "3'te takıldı / ölü kapı" uyarısı üretir. Eşleşme yoksa
@@ -1377,6 +1420,10 @@ class Kullan:
         obs = "%s (%s): $ %s → %s" % (
             bas, hedef_tip, " ".join(argv),
             ozet(cikti or hata))
+        komut_bilgisi = self._komut_bilgisi(komut)
+        aciklama = komut_bilgisi.get("description")
+        if aciklama:
+            obs += " [katalog: %s]" % str(aciklama)[:160]
         # hedef başına deneme sınırı: eski küresel %3 sayacı hedefi
         # yanlış anda tazeliyordu; sayaç artık hedefe bağlı → deneme
         # tokenı iyi tanımlanır. don() sıfırlamadan ÖNCE okunur ki
@@ -1422,7 +1469,8 @@ class Kullan:
                 "komut_tehlike": _skor,
                 "komut_ceza": _komut_tehlike_ceza,
                 "komut_tip": komut_tehlike_mod._komut_tipi(komut),
-                "hedef_tip": hedef_tip, "calisti": True}
+                "hedef_tip": hedef_tip, "calisti": True,
+                "komut_katalogu": komut_bilgisi or None}
 
     # ---------- komut tehlike profili yardımcıları ----------
 
@@ -1692,14 +1740,16 @@ class Kullan:
 
         if tip == "DOSYA_BUL":
             ad, kok = h["ad"], h["kok"]
+            yol = os.path.join(kok, ad)
+            if not os.path.isfile(yol):
+                return False
+            yol_deseni = re.compile(
+                r"(?<!\S)%s(?=$|[\s,:;])" % re.escape(yol)
+            )
             for satir in cikti.splitlines():
-                for tok in satir.replace(":", " ").split():
-                    t = tok.rstrip(",;")
-                    if os.path.basename(t) == ad and (
-                            (t.startswith(kok + "/") and os.path.isfile(t))
-                            or (t == ad and os.path.isfile(
-                                os.path.join(kok, ad)))):
-                        return True
+                satir = satir.strip()
+                if satir == ad or yol_deseni.search(satir):
+                    return True
             return False
 
         if tip == "PAKET_SOR":
@@ -1869,8 +1919,13 @@ class Kullan:
                     # lscpu --parse=CPU: N satır (her biri 0..N-1 id'si)
                     if all(s.isdigit() for s in satirlar):
                         return len(satirlar) == n
-                # lscpu tam çıktısı: "CPU(s):\s*N"
-                return bool(re.search(r"CPU\(s\):\s*%d\b" % n, cikti))
+                # lscpu alan adı locale göre değişir (örn. tr_TR: İşlemciler).
+                sayi = re.search(
+                    r"^\s*(?:CPU\(s\)|İşlemciler):\s*(\d+)\b",
+                    cikti,
+                    re.MULTILINE,
+                )
+                return bool(sayi) and int(sayi.group(1)) == n
             if konu == "bellek":
                 # free: "Mem:  <toplam> ..." (kB) — /proc/meminfo MemTotal
                 m = re.search(r"^Mem:\s+(\d+)", cikti, re.MULTILINE)

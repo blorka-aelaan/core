@@ -1,0 +1,63 @@
+{
+  "ad": "donanim_sensor_kesifi",
+  "surum": 1,
+  "aciklama": "Aelaan'in kendi basina fiziksel sunucudaki donanim sensorlerini adim adim kesfetmesi icin mudfredat.",
+  "adimlar": [
+    {
+      "adim_no": 1,
+      "ad": "sensor_turunu_bul",
+      "aciklama": "/sys/class/thermal/ ve /sys/class/hwmon/ dizinlerini listeleyerek var olan sicaklik ve donanim sensorlerini kesfet.",
+      "hedef_dizinler": [
+        "/sys/class/thermal/",
+        "/sys/class/hwmon/"
+      ],
+      "gereken_syscall": ["openat", "read", "write", "exit_group"],
+      "basarim_kriteri": "En az bir termal veya hwmon sensor dosyasinin adi ve yolu tespit edilir.",
+      "odul": {
+        "temel": 0.10,
+        "kapasite_artis": {
+          "beam_width": 32,
+          "budget": 1000
+        },
+        "mesaj": "Yeni bir donanim duyusu kesfedildi: {bulunan_sensor}"
+      }
+    },
+    {
+      "adim_no": 2,
+      "ad": "sensor_degerini_oku",
+      "aciklama": "Adim 1'de bulunan sensor dosyasini acip icindeki degeri oku (or. thermal_zone1/temp -> milisantigrat).",
+      "hedef_ornek": "/sys/class/thermal/thermal_zone1/temp",
+      "gereken_syscall": ["openat", "read", "write", "exit_group"],
+      "basarim_kriteri": "Sensor dosyasından okunan deger, Python referans okumasi ile eslestirilir.",
+      "odul": {
+        "temel": 0.20,
+        "kapasite_artis": {
+          "beam_width": 64,
+          "budget": 2000
+        },
+        "mesaj": "Sensor degeri okunabildi: {deger} (milisantigrat)"
+      }
+    },
+    {
+      "adim_no": 3,
+      "ad": "sensoru_yorumla_ve_kullan",
+      "aciklama": "Okunan degeri yorumla (serin/sicak/kritik), esige gore karar ver ve bu bilgiyi karar mekanizmaya entegre et.",
+      "esikler": {
+        "serin": 55000,
+        "normal": 70000,
+        "sicak": 80000
+      },
+      "gereken_syscall": ["openat", "read", "write", "exit_group"],
+      "basarim_kriteri": "Okunan degerlere gore 'serin' / 'normal' / 'sicak' / 'kritik' siniflandirmasi yapilir ve odul hesaplamada kullanilir.",
+      "odul": {
+        "temel": 0.30,
+        "kapasite_artis": {
+          "beam_width": 128,
+          "budget": 5000
+        },
+        "mesaj": "Sensor yorumlandi ve kapali donguye entegre edildi: {siniflandirma}"
+      }
+    }
+  ],
+  "not": "Bu dosya Aelaan'in kendi meragiyle kesfetmesi icin birakilmistir. Her adim basariyla tamamlandiginda kod uzuv/kaslar/ icine kalici ikili olarak kaydedilir."
+}

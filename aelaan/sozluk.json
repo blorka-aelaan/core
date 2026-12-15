@@ -1,0 +1,10204 @@
+{
+ "cekirdek": [
+  "energy",
+  "hunger",
+  "pain",
+  "odul",
+  "oda",
+  "komut",
+  "tick",
+  "food",
+  "global_n",
+  "global_sum",
+  "memory",
+  "toplam",
+  "bilgi",
+  "ornek",
+  "paket_bilgi",
+  "sayac",
+  "kok",
+  "now",
+  "cfg",
+  "nesneler",
+  "tik",
+  "usage",
+  "usage_tasma",
+  "lr",
+  "working_memory",
+  "working_rewards",
+  "episodic",
+  "saglik_egitim",
+  "root",
+  "journal",
+  "valve",
+  "world",
+  "wcfg",
+  "seeds",
+  "kutu",
+  "location",
+  "food_cache",
+  "seen",
+  "allowed",
+  "ticks",
+  "ema_trend",
+  "epsilon_base",
+  "lr_base",
+  "volatilite",
+  "mind",
+  "ust",
+  "profiller",
+  "samples",
+  "kayit",
+  "hedef",
+  "ara",
+  "oncelik",
+  "tamamlandi",
+  "jour",
+  "depo",
+  "body",
+  "yapilan",
+  "kuyruk",
+  "derinlik",
+  "teslim",
+  "son",
+  "dusun",
+  "cihazlar",
+  "son_etkinlik",
+  "toplam_cihaz",
+  "yeni_cihaz_sayisi",
+  "help_aciklamalar",
+  "baglam",
+  "path",
+  "gecis",
+  "gecis_toplam",
+  "eylem",
+  "agirlik",
+  "siniflar",
+  "yol",
+  "ağırlıklar",
+  "çeşitler",
+  "adım",
+  "gizli",
+  "hız_geçmişi",
+  "katmanlar",
+  "momentum",
+  "çıkış_akt",
+  "aktivasyonlar",
+  "m2",
+  "mean",
+  "boyut",
+  "norm",
+  "ort",
+  "sayi",
+  "epsilon",
+  "odul_gecmisi",
+  "rng",
+  "son_surpriz",
+  "eylem_katalogu",
+  "mlp",
+  "dogrulama",
+  "dogrulama_bağlam",
+  "redd_cooldown",
+  "redd_serisi",
+  "son_komut",
+  "sure",
+  "ag_beyin",
+  "dogrulama_esigi",
+  "reddedilen",
+  "dunya_modeli",
+  "guven_esigi",
+  "kanit_çarpanı",
+  "marj_olcek",
+  "ozben_modeli",
+  "secim_sayilari",
+  "sure_azami",
+  "port",
+  "clock",
+  "db",
+  "host",
+  "RED_SERI_MAKS",
+  "hata_kategorisi",
+  "kavram_max",
+  "kavram_prototipi",
+  "kisa_hafiza",
+  "uzun_hafiza",
+  "veri",
+  "oz",
+  "drives",
+  "door",
+  "kul",
+  "sur",
+  "dam",
+  "guv",
+  "paket_beyin",
+  "brain_path",
+  "state",
+  "bod",
+  "hedef_tip",
+  "energy_cap",
+  "sikilma",
+  "usb_keşif_bonusu",
+  "usb_keşif_süresi",
+  "hedefler",
+  "brain",
+  "pencere",
+  "son_baglam",
+  "kalici",
+  "hedef_deposu",
+  "dosyalar",
+  "sozluk",
+  "degisiklikler",
+  "istatistik",
+  "beyin_envanter",
+  "kod_haritasi",
+  "son_tarama",
+  "hata_dersleri",
+  "syntax_basari",
+  "curriculum",
+  "ops",
+  "emulator",
+  "bilinen_programlar",
+  "istatistikler",
+  "syntax_hata",
+  "ogretim_modeli",
+  "kod_parcalari",
+  "embedding_dim",
+  "embeddings",
+  "saglik_ozet",
+  "flows",
+  "nn_ana",
+  "atolye",
+  "tarama_hatalari",
+  "tarama_kismi",
+  "raw_name",
+  "release",
+  "prereleases",
+  "value",
+  "name",
+  "specifier",
+  "extras",
+  "marker",
+  "url",
+  "source",
+  "position",
+  "message",
+  "version",
+  "inclusive",
+  "index_url",
+  "vs_ver",
+  "ri",
+  "pi",
+  "si",
+  "vc_ver",
+  "features",
+  "description",
+  "distribution",
+  "args",
+  "install_dir",
+  "editable",
+  "build_directory",
+  "dry_run",
+  "verbose",
+  "multi_version",
+  "filename",
+  "paths",
+  "bdist_dir",
+  "egg_output",
+  "install_layout",
+  "outputs",
+  "package_index",
+  "egg_path",
+  "filelist",
+  "manifest",
+  "remove",
+  "multiarch",
+  "egg_base",
+  "egg_info",
+  "packages",
+  "parseAction",
+  "callDuringTry",
+  "ignoreExprs",
+  "keepTabs",
+  "debug",
+  "errmsg",
+  "mayIndexError",
+  "match",
+  "mayReturnEmpty",
+  "matchLen",
+  "re",
+  "strRepr",
+  "skipWhitespace",
+  "maxLen",
+  "minLen",
+  "exprs",
+  "callPreparse",
+  "expr",
+  "saveAsList",
+  "streamlined",
+  "items",
+  "map",
+  "mod",
+  "known_modules",
+  "by_key",
+  "entries",
+  "entry_keys",
+  "callbacks",
+  "platform",
+  "module_path",
+  "loader",
+  "egg_name",
+  "dist",
+  "project_name",
+  "hashcmp",
+  "appauthor",
+  "appname",
+  "flags",
+  "pos",
+  "options",
+  "prefix",
+  "encoding",
+  "fonts",
+  "image_pad",
+  "linenos",
+  "styles",
+  "style",
+  "linenostart",
+  "linenostep",
+  "noclasses",
+  "lineanchors",
+  "hl_lines",
+  "linespans",
+  "hl_color",
+  "fontsize",
+  "color_mapping",
+  "nowrap",
+  "cur",
+  "content_type",
+  "builtins",
+  "keywords",
+  "handlecodeblocks",
+  "spec",
+  "hook",
+  "load_only",
+  "errors",
+  "key",
+  "hash",
+  "py_version",
+  "config",
+  "vc_class",
+  "req",
+  "index_urls",
+  "format_control",
+  "files",
+  "find_links",
+  "base",
+  "candidate",
+  "preparer",
+  "upgrade_strategy",
+  "link",
+  "comes_from",
+  "metadata",
+  "source_dir",
+  "isolated",
+  "unpacked_source_directory",
+  "requirements",
+  "parser",
+  "configuration",
+  "cmd_opts",
+  "kind",
+  "use_user_site",
+  "finder",
+  "download_dir",
+  "require_hashes",
+  "stack",
+  "msg",
+  "session",
+  "scope",
+  "argname",
+  "attrs",
+  "stats",
+  "currentfspath",
+  "startpath",
+  "verbosity",
+  "obj",
+  "nodeid",
+  "argnames",
+  "function",
+  "parent",
+  "calls",
+  "duration",
+  "lines",
+  "runner",
+  "node",
+  "sections",
+  "start",
+  "outcome",
+  "longrepr",
+  "ihook",
+  "level",
+  "records",
+  "stream",
+  "handler",
+  "log_file_handler",
+  "log_cli_handler",
+  "log_cli_level",
+  "log_file_level",
+  "lastfailed",
+  "active",
+  "tmpfile",
+  "targetfd",
+  "syscapture",
+  "targetfd_save",
+  "err",
+  "out",
+  "in_",
+  "request",
+  "expected",
+  "excinfo",
+  "expected_exceptions",
+  "is_baseexception",
+  "results",
+  "variables",
+  "mark",
+  "dest",
+  "trace",
+  "option",
+  "pluginmanager",
+  "inipath",
+  "invocation_params",
+  "rootpath",
+  "pattern",
+  "uid",
+  "strpath",
+  "sep",
+  "raw_lines",
+  "raw",
+  "code",
+  "lineno",
+  "frame",
+  "queue"
+ ],
+ "aday": {
+  "timeout": {
+   "sayi": 4,
+   "defler": [
+    "_PinnedHTTPSConnection.connect",
+    "NetworkClient.__init__",
+    "NetworkClient._connect",
+    "PipSession.request"
+   ]
+  },
+  "sock": {
+   "sayi": 2,
+   "defler": [
+    "_PinnedHTTPSConnection.connect",
+    "VerifyingHTTPSConn.connect"
+   ]
+  },
+  "allowlist": {
+   "sayi": 2,
+   "defler": [
+    "HomeWorld.__init__",
+    "HomeWorld._fetch_sites"
+   ]
+  },
+  "internet_enabled": {
+   "sayi": 3,
+   "defler": [
+    "HomeWorld.__init__",
+    "HomeWorld._schedule_internet_refresh",
+    "HomeWorld.observe"
+   ]
+  },
+  "internet_refresh_seconds": {
+   "sayi": 2,
+   "defler": [
+    "HomeWorld.__init__",
+    "HomeWorld._schedule_internet_refresh"
+   ]
+  },
+  "local_refresh_seconds": {
+   "sayi": 2,
+   "defler": [
+    "HomeWorld.__init__",
+    "HomeWorld.observe"
+   ]
+  },
+  "timeout_seconds": {
+   "sayi": 2,
+   "defler": [
+    "HomeWorld.__init__",
+    "HomeWorld._fetch_site"
+   ]
+  },
+  "arp": {
+   "sayi": 2,
+   "defler": [
+    "Sahte.__init__",
+    "Sahte.__call__"
+   ]
+  },
+  "cagrilar": {
+   "sayi": 4,
+   "defler": [
+    "Sahte.__init__",
+    "Sahte.__call__",
+    "Sahte.arp_cagrilari",
+    "Sahte.nmap_cagrilari"
+   ]
+  },
+  "nmap_portlari": {
+   "sayi": 2,
+   "defler": [
+    "Sahte.__init__",
+    "Sahte.__call__"
+   ]
+  },
+  "config_path": {
+   "sayi": 2,
+   "defler": [
+    "SocialLearning.__init__",
+    "SocialLearning._load_config"
+   ]
+  },
+  "memory_path": {
+   "sayi": 3,
+   "defler": [
+    "SocialLearning.__init__",
+    "SocialLearning._load_memory",
+    "SocialLearning._save"
+   ]
+  },
+  "BOZULMA_SN": {
+   "sayi": 1,
+   "defler": [
+    "Atolye.__init__"
+   ]
+  },
+  "yedek_kok": {
+   "sayi": 2,
+   "defler": [
+    "Atolye.__init__",
+    "Atolye._yedek_yolu"
+   ]
+  },
+  "BOZULMA": {
+   "sayi": 2,
+   "defler": [
+    "Atolye.__init__",
+    "Atolye.tikla"
+   ]
+  },
+  "beklenen": {
+   "sayi": 3,
+   "defler": [
+    "Atolye.__init__",
+    "Atolye._beklenen_kaydet",
+    "Atolye.eylem"
+   ]
+  },
+  "beklenen_yolu": {
+   "sayi": 3,
+   "defler": [
+    "Atolye.__init__",
+    "Atolye._beklenen_yukle",
+    "Atolye._beklenen_kaydet"
+   ]
+  },
+  "durum_yolu": {
+   "sayi": 3,
+   "defler": [
+    "Atolye.__init__",
+    "Atolye._durum_yukle",
+    "Atolye._durum_kaydet"
+   ]
+  },
+  "is_say": {
+   "sayi": 4,
+   "defler": [
+    "Atolye.__init__",
+    "Atolye._kesif_kaydet",
+    "Atolye._serbest_sec",
+    "Atolye.eylem"
+   ]
+  },
+  "kesif_yolu": {
+   "sayi": 3,
+   "defler": [
+    "Atolye.__init__",
+    "Atolye._kesif_yukle",
+    "Atolye._kesif_kaydet"
+   ]
+  },
+  "kod_degisiklik_gecmisi": {
+   "sayi": 2,
+   "defler": [
+    "Atolye.__init__",
+    "Atolye.kod_duzenle"
+   ]
+  },
+  "kod_duzenle_cooldown_sn": {
+   "sayi": 2,
+   "defler": [
+    "Atolye.__init__",
+    "Atolye.kod_duzenle"
+   ]
+  },
+  "model": {
+   "sayi": 3,
+   "defler": [
+    "Atolye.__init__",
+    "Atolye.tikla",
+    "Atolye.eylem"
+   ]
+  },
+  "politika": {
+   "sayi": 3,
+   "defler": [
+    "Atolye.__init__",
+    "Atolye.sec_is",
+    "Atolye._serbest_sec"
+   ]
+  },
+  "refleks_ust": {
+   "sayi": 2,
+   "defler": [
+    "Atolye.__init__",
+    "Atolye.sec_is"
+   ]
+  },
+  "son_kod_duzenle_zamani": {
+   "sayi": 2,
+   "defler": [
+    "Atolye.__init__",
+    "Atolye.kod_duzenle"
+   ]
+  },
+  "VEK_ANAHTAR": {
+   "sayi": 3,
+   "defler": [
+    "Atolye._beklenen_yukle",
+    "Atolye.tikla",
+    "Atolye.eylem"
+   ]
+  },
+  "AD_SAFE": {
+   "sayi": 1,
+   "defler": [
+    "Atolye._guvenli_ad"
+   ]
+  },
+  "KOTA": {
+   "sayi": 3,
+   "defler": [
+    "Atolye.sec_is",
+    "Atolye._serbest_adaylar",
+    "Atolye.yarat"
+   ]
+  },
+  "REFLEKS_ESIK": {
+   "sayi": 1,
+   "defler": [
+    "Atolye.sec_is"
+   ]
+  },
+  "MERAK_OLCEK": {
+   "sayi": 1,
+   "defler": [
+    "Atolye.eylem"
+   ]
+  },
+  "MERAK_TAVAN": {
+   "sayi": 1,
+   "defler": [
+    "Atolye.eylem"
+   ]
+  },
+  "bak": {
+   "sayi": 1,
+   "defler": [
+    "Atolye.eylem"
+   ]
+  },
+  "guc": {
+   "sayi": 1,
+   "defler": [
+    "Atolye.eylem"
+   ]
+  },
+  "kur": {
+   "sayi": 1,
+   "defler": [
+    "Atolye.eylem"
+   ]
+  },
+  "sil": {
+   "sayi": 1,
+   "defler": [
+    "Atolye.eylem"
+   ]
+  },
+  "tasi": {
+   "sayi": 1,
+   "defler": [
+    "Atolye.eylem"
+   ]
+  },
+  "KOD_YASAKLI": {
+   "sayi": 1,
+   "defler": [
+    "Atolye._ast_guvenli_mi"
+   ]
+  },
+  "KOD_YASAKLI_MOD": {
+   "sayi": 1,
+   "defler": [
+    "Atolye._ast_guvenli_mi"
+   ]
+  },
+  "std_taban": {
+   "sayi": 3,
+   "defler": [
+    "_yamali_init",
+    "WelfordNormalizer.__init__",
+    "WelfordNormalizer.donustur"
+   ]
+  },
+  "INSTINCTS": {
+   "sayi": 4,
+   "defler": [
+    "Brain.__init__",
+    "Brain._budama_adayi",
+    "Brain.konsolide",
+    "Brain.load"
+   ]
+  },
+  "EPS_TABAN": {
+   "sayi": 2,
+   "defler": [
+    "Brain.__init__",
+    "Brain.decide"
+   ]
+  },
+  "KESIF_TAM": {
+   "sayi": 2,
+   "defler": [
+    "Brain.__init__",
+    "Brain.decide"
+   ]
+  },
+  "KESIF_TAM_BASE": {
+   "sayi": 2,
+   "defler": [
+    "Brain.__init__",
+    "Brain.decide"
+   ]
+  },
+  "MAX_NÖRON": {
+   "sayi": 1,
+   "defler": [
+    "Brain.__init__"
+   ]
+  },
+  "NÖRON_BUYUME_ESI": {
+   "sayi": 1,
+   "defler": [
+    "Brain.__init__"
+   ]
+  },
+  "credit_decay": {
+   "sayi": 1,
+   "defler": [
+    "Brain.__init__"
+   ]
+  },
+  "credit_max": {
+   "sayi": 1,
+   "defler": [
+    "Brain.__init__"
+   ]
+  },
+  "credits": {
+   "sayi": 1,
+   "defler": [
+    "Brain.__init__"
+   ]
+  },
+  "eps_max": {
+   "sayi": 3,
+   "defler": [
+    "Brain.__init__",
+    "Brain.update_dynamic_params",
+    "MetaOgrenme.__init__"
+   ]
+  },
+  "eps_min": {
+   "sayi": 3,
+   "defler": [
+    "Brain.__init__",
+    "Brain.update_dynamic_params",
+    "MetaOgrenme.__init__"
+   ]
+  },
+  "korumali_neuronlar": {
+   "sayi": 1,
+   "defler": [
+    "Brain.__init__"
+   ]
+  },
+  "lr_max": {
+   "sayi": 3,
+   "defler": [
+    "Brain.__init__",
+    "Brain.update_dynamic_params",
+    "MetaOgrenme.__init__"
+   ]
+  },
+  "lr_min": {
+   "sayi": 3,
+   "defler": [
+    "Brain.__init__",
+    "Brain.update_dynamic_params",
+    "MetaOgrenme.__init__"
+   ]
+  },
+  "meta_eps_carpan": {
+   "sayi": 1,
+   "defler": [
+    "Brain.__init__"
+   ]
+  },
+  "meta_lr_carpan": {
+   "sayi": 1,
+   "defler": [
+    "Brain.__init__"
+   ]
+  },
+  "neuron_id_counter": {
+   "sayi": 1,
+   "defler": [
+    "Brain.__init__"
+   ]
+  },
+  "neurons": {
+   "sayi": 1,
+   "defler": [
+    "Brain.__init__"
+   ]
+  },
+  "recent_actions": {
+   "sayi": 2,
+   "defler": [
+    "Brain.__init__",
+    "Brain.decide"
+   ]
+  },
+  "son_kesif": {
+   "sayi": 2,
+   "defler": [
+    "Brain.__init__",
+    "Brain.decide"
+   ]
+  },
+  "working_decay": {
+   "sayi": 2,
+   "defler": [
+    "Brain.__init__",
+    "Brain.working_sindir"
+   ]
+  },
+  "working_max": {
+   "sayi": 2,
+   "defler": [
+    "Brain.__init__",
+    "Brain.working_remember"
+   ]
+  },
+  "PRUNE_USAGE_MIN": {
+   "sayi": 4,
+   "defler": [
+    "Brain._kanitli_mi",
+    "Brain.guven",
+    "Brain.konsolide",
+    "Brain.bagirlik_dagilimi"
+   ]
+  },
+  "USAGE_DONDURMA": {
+   "sayi": 1,
+   "defler": [
+    "Brain._usage_dondur"
+   ]
+  },
+  "USAGE_TAVAN": {
+   "sayi": 1,
+   "defler": [
+    "Brain._usage_tavanla"
+   ]
+  },
+  "USAGE_TAVAN_KALAN": {
+   "sayi": 1,
+   "defler": [
+    "Brain._usage_tavanla"
+   ]
+  },
+  "AILE": {
+   "sayi": 1,
+   "defler": [
+    "Brain.stimulus"
+   ]
+  },
+  "allowed_extra": {
+   "sayi": 1,
+   "defler": [
+    "Brain.load"
+   ]
+  },
+  "beden": {
+   "sayi": 1,
+   "defler": [
+    "HedefOlcumleri.hepsi"
+   ]
+  },
+  "butunluk": {
+   "sayi": 1,
+   "defler": [
+    "HedefOlcumleri.hepsi"
+   ]
+  },
+  "cevre": {
+   "sayi": 1,
+   "defler": [
+    "HedefOlcumleri.hepsi"
+   ]
+  },
+  "durustluk": {
+   "sayi": 1,
+   "defler": [
+    "HedefOlcumleri.hepsi"
+   ]
+  },
+  "zarar_verme": {
+   "sayi": 1,
+   "defler": [
+    "HedefOlcumleri.hepsi"
+   ]
+  },
+  "kutu_dir_name": {
+   "sayi": 4,
+   "defler": [
+    "Body.__init__",
+    "Body._kutu_resolve",
+    "Body.kutu_yolu",
+    "Body.kutu_listesi"
+   ]
+  },
+  "cmd_seen": {
+   "sayi": 2,
+   "defler": [
+    "Body.__init__",
+    "Body.console"
+   ]
+  },
+  "gorev_dir": {
+   "sayi": 3,
+   "defler": [
+    "Body.__init__",
+    "Body.gorev_ayarla",
+    "Body.console_menu"
+   ]
+  },
+  "last_action": {
+   "sayi": 2,
+   "defler": [
+    "Body.__init__",
+    "Body.perform"
+   ]
+  },
+  "last_food_loc": {
+   "sayi": 3,
+   "defler": [
+    "Body.__init__",
+    "Body._kutu_yut",
+    "Body.eat"
+   ]
+  },
+  "last_nest": {
+   "sayi": 3,
+   "defler": [
+    "Body.__init__",
+    "Body.nest_ready",
+    "Body.nest"
+   ]
+  },
+  "quota": {
+   "sayi": 4,
+   "defler": [
+    "Body.__init__",
+    "Body._calistir",
+    "Body.console",
+    "Body.nest"
+   ]
+  },
+  "real_rooms": {
+   "sayi": 2,
+   "defler": [
+    "Body.__init__",
+    "Body._resolve_target"
+   ]
+  },
+  "sonek": {
+   "sayi": 4,
+   "defler": [
+    "Body.__init__",
+    "Body.kutu_listesi",
+    "Body.console",
+    "Body.console_menu"
+   ]
+  },
+  "last_cost": {
+   "sayi": 2,
+   "defler": [
+    "Body.console",
+    "Body.perform"
+   ]
+  },
+  "BAĞLAMLAR": {
+   "sayi": 3,
+   "defler": [
+    "MetaOgrenme.__init__",
+    "MetaOgrenme.uyku_bitir",
+    "MetaOgrenme.guncelle"
+   ]
+  },
+  "dogrulama_gecmensi": {
+   "sayi": 4,
+   "defler": [
+    "MetaOgrenme.__init__",
+    "MetaOgrenme.transfer",
+    "MetaOgrenme._ayarla",
+    "MetaOgrenme.durum"
+   ]
+  },
+  "ema_alpha": {
+   "sayi": 2,
+   "defler": [
+    "MetaOgrenme.__init__",
+    "MetaOgrenme.guncelle"
+   ]
+  },
+  "lim": {
+   "sayi": 3,
+   "defler": [
+    "MetaOgrenme.__init__",
+    "MetaOgrenme._ayarla",
+    "MetaOgrenme.durum"
+   ]
+  },
+  "meta_memory": {
+   "sayi": 3,
+   "defler": [
+    "MetaOgrenme.__init__",
+    "MetaOgrenme._ayarla",
+    "MetaOgrenme.durum"
+   ]
+  },
+  "odul_trend": {
+   "sayi": 3,
+   "defler": [
+    "MetaOgrenme.__init__",
+    "MetaOgrenme.uyku_bitir",
+    "MetaOgrenme.durum"
+   ]
+  },
+  "son_dogrulama": {
+   "sayi": 2,
+   "defler": [
+    "MetaOgrenme.__init__",
+    "MetaOgrenme.transfer"
+   ]
+  },
+  "son_komut_tip": {
+   "sayi": 3,
+   "defler": [
+    "MetaOgrenme.__init__",
+    "MetaOgrenme.transfer",
+    "MetaOgrenme.durum"
+   ]
+  },
+  "son_tehlike": {
+   "sayi": 4,
+   "defler": [
+    "MetaOgrenme.__init__",
+    "MetaOgrenme.transfer",
+    "MetaOgrenme._ayarla",
+    "MetaOgrenme.durum"
+   ]
+  },
+  "W_BEDEN_BASKI": {
+   "sayi": 2,
+   "defler": [
+    "OdulHesaplayici._yukle_agirliklar",
+    "OdulHesaplayici.sistem_odulu"
+   ]
+  },
+  "W_BEDEN_SAGLIK": {
+   "sayi": 2,
+   "defler": [
+    "OdulHesaplayici._yukle_agirliklar",
+    "OdulHesaplayici.sistem_odulu"
+   ]
+  },
+  "W_BITE": {
+   "sayi": 2,
+   "defler": [
+    "OdulHesaplayici._yukle_agirliklar",
+    "OdulHesaplayici.sistem_odulu"
+   ]
+  },
+  "W_COST": {
+   "sayi": 2,
+   "defler": [
+    "OdulHesaplayici._yukle_agirliklar",
+    "OdulHesaplayici.sistem_odulu"
+   ]
+  },
+  "W_DIS_SAL_GERIBILDIRIM": {
+   "sayi": 2,
+   "defler": [
+    "OdulHesaplayici._yukle_agirliklar",
+    "OdulHesaplayici.dis_geribildirim_odulu"
+   ]
+  },
+  "W_GAIN": {
+   "sayi": 2,
+   "defler": [
+    "OdulHesaplayici._yukle_agirliklar",
+    "OdulHesaplayici.sistem_odulu"
+   ]
+  },
+  "W_MERAK": {
+   "sayi": 2,
+   "defler": [
+    "OdulHesaplayici._yukle_agirliklar",
+    "OdulHesaplayici.sistem_odulu"
+   ]
+  },
+  "W_NOVEL": {
+   "sayi": 2,
+   "defler": [
+    "OdulHesaplayici._yukle_agirliklar",
+    "OdulHesaplayici._yenilik_odulu"
+   ]
+  },
+  "W_NOVEL_CMD": {
+   "sayi": 2,
+   "defler": [
+    "OdulHesaplayici._yukle_agirliklar",
+    "OdulHesaplayici._yenilik_odulu"
+   ]
+  },
+  "W_PAIN_PENALTY": {
+   "sayi": 2,
+   "defler": [
+    "OdulHesaplayici._yukle_agirliklar",
+    "OdulHesaplayici.aci_ve_kurtulus"
+   ]
+  },
+  "W_RELIEF": {
+   "sayi": 2,
+   "defler": [
+    "OdulHesaplayici._yukle_agirliklar",
+    "OdulHesaplayici.sistem_odulu"
+   ]
+  },
+  "W_RELIEF_BONUS": {
+   "sayi": 2,
+   "defler": [
+    "OdulHesaplayici._yukle_agirliklar",
+    "OdulHesaplayici.aci_ve_kurtulus"
+   ]
+  },
+  "W_REST_NEST": {
+   "sayi": 2,
+   "defler": [
+    "OdulHesaplayici._yukle_agirliklar",
+    "OdulHesaplayici.sistem_odulu"
+   ]
+  },
+  "W_SENSOR_KEŞIF": {
+   "sayi": 2,
+   "defler": [
+    "OdulHesaplayici._yukle_agirliklar",
+    "OdulHesaplayici.sensor_keşif_odulu"
+   ]
+  },
+  "W_VERIFIED_FAILURE": {
+   "sayi": 3,
+   "defler": [
+    "OdulHesaplayici._yukle_agirliklar",
+    "OdulHesaplayici._yenilik_odulu",
+    "OdulHesaplayici._dogrulanmis_komut_odulu"
+   ]
+  },
+  "W_VERIFIED_SUCCESS": {
+   "sayi": 2,
+   "defler": [
+    "OdulHesaplayici._yukle_agirliklar",
+    "OdulHesaplayici._dogrulanmis_komut_odulu"
+   ]
+  },
+  "W_VETO": {
+   "sayi": 2,
+   "defler": [
+    "OdulHesaplayici._yukle_agirliklar",
+    "OdulHesaplayici.sistem_odulu"
+   ]
+  },
+  "W_YENI_KEŞIF": {
+   "sayi": 2,
+   "defler": [
+    "OdulHesaplayici._yukle_agirliklar",
+    "OdulHesaplayici.sistem_odulu"
+   ]
+  },
+  "olaylar": {
+   "sayi": 3,
+   "defler": [
+    "test_organism_baglantisi_ham_doner_ve_delta_dogru",
+    "test_organism_baglantisi_ham_doner_ve_delta_dogru.Gunluk.__init__",
+    "test_organism_baglantisi_ham_doner_ve_delta_dogru.Gunluk.log"
+   ]
+  },
+  "request_args": {
+   "sayi": 4,
+   "defler": [
+    "test_web_observation_is_metadata_only_and_bounded",
+    "test_web_observation_is_metadata_only_and_bounded.Connection.__init__",
+    "test_web_observation_is_metadata_only_and_bounded.Connection.request",
+    "test_web_observation_is_metadata_only_and_bounded.Connection.getresponse"
+   ]
+  },
+  "adet": {
+   "sayi": 4,
+   "defler": [
+    "Surec.__init__",
+    "Surec.isle",
+    "Surec.save",
+    "Surec.load"
+   ]
+  },
+  "azami_ad": {
+   "sayi": 2,
+   "defler": [
+    "Surec.__init__",
+    "Surec.isle"
+   ]
+  },
+  "degisim_skoru": {
+   "sayi": 3,
+   "defler": [
+    "Surec.__init__",
+    "Surec.olcumle",
+    "Surec.load"
+   ]
+  },
+  "dusman": {
+   "sayi": 1,
+   "defler": [
+    "Surec.__init__"
+   ]
+  },
+  "eksik": {
+   "sayi": 2,
+   "defler": [
+    "Surec.__init__",
+    "Surec.isle"
+   ]
+  },
+  "gecmis": {
+   "sayi": 4,
+   "defler": [
+    "Surec.__init__",
+    "Surec.olcumle",
+    "Surec.save",
+    "Surec.load"
+   ]
+  },
+  "kayip": {
+   "sayi": 2,
+   "defler": [
+    "Surec.__init__",
+    "Surec.isle"
+   ]
+  },
+  "periyot": {
+   "sayi": 2,
+   "defler": [
+    "Surec.__init__",
+    "Uyku.__init__"
+   ]
+  },
+  "prag": {
+   "sayi": 2,
+   "defler": [
+    "Surec.__init__",
+    "Surec.isle"
+   ]
+  },
+  "sistem_profili": {
+   "sayi": 4,
+   "defler": [
+    "Surec.__init__",
+    "Surec._learn_system_metric",
+    "Surec.save",
+    "Surec.load"
+   ]
+  },
+  "son_olcum": {
+   "sayi": 4,
+   "defler": [
+    "Surec.__init__",
+    "Surec.olcumle",
+    "Surec.save",
+    "Surec.load"
+   ]
+  },
+  "yeni": {
+   "sayi": 2,
+   "defler": [
+    "Surec.__init__",
+    "Surec.isle"
+   ]
+  },
+  "beslenen": {
+   "sayi": 1,
+   "defler": [
+    "_Ust.__init__"
+   ]
+  },
+  "komutlar": {
+   "sayi": 4,
+   "defler": [
+    "_Ust.__init__",
+    "_Ust.sec",
+    "HedefKopru.__init__",
+    "HedefKopru.bias"
+   ]
+  },
+  "cagri": {
+   "sayi": 2,
+   "defler": [
+    "_Ag.__init__",
+    "_Ag.scan_next_step"
+   ]
+  },
+  "beyinler": {
+   "sayi": 3,
+   "defler": [
+    "AraBeyn.__init__",
+    "AraBeyn.bagla",
+    "AraBeyn.guncelle"
+   ]
+  },
+  "log_yol": {
+   "sayi": 4,
+   "defler": [
+    "AraBeyn.__init__",
+    "AraBeyn.guncelle",
+    "GuvenliDegisim.__init__",
+    "GuvenliDegisim._kaydet"
+   ]
+  },
+  "son_sinyaller": {
+   "sayi": 4,
+   "defler": [
+    "AraBeyn.__init__",
+    "AraBeyn.bagla",
+    "AraBeyn.guncelle",
+    "AraBeyn.durum_raporu"
+   ]
+  },
+  "tarihce": {
+   "sayi": 2,
+   "defler": [
+    "AraBeyn.__init__",
+    "AraBeyn.guncelle"
+   ]
+  },
+  "ust_callback": {
+   "sayi": 1,
+   "defler": [
+    "AraBeyn.__init__"
+   ]
+  },
+  "aday": {
+   "sayi": 1,
+   "defler": [
+    "Sahte.__init__"
+   ]
+  },
+  "kurulu": {
+   "sayi": 1,
+   "defler": [
+    "Sahte.__init__"
+   ]
+  },
+  "var_olanlar": {
+   "sayi": 1,
+   "defler": [
+    "Sahte.__init__"
+   ]
+  },
+  "events": {
+   "sayi": 2,
+   "defler": [
+    "_Journal.__init__",
+    "_Journal.log"
+   ]
+  },
+  "in_danger": {
+   "sayi": 2,
+   "defler": [
+    "_Drives.__init__",
+    "Drives.safe_to_explore"
+   ]
+  },
+  "run_calls": {
+   "sayi": 4,
+   "defler": [
+    "_Ust.__init__",
+    "_Ust.asm_öğren",
+    "_AsmLearner.__init__",
+    "_AsmLearner.run"
+   ]
+  },
+  "save_calls": {
+   "sayi": 2,
+   "defler": [
+    "_Ust.__init__",
+    "_Ust.save"
+   ]
+  },
+  "MASKE_SURE": {
+   "sayi": 2,
+   "defler": [
+    "Kullan.__init__",
+    "Kullan.uygula"
+   ]
+  },
+  "aktif": {
+   "sayi": 3,
+   "defler": [
+    "Kullan.__init__",
+    "Kullan.don",
+    "Kullan.eylemler"
+   ]
+  },
+  "denemeler": {
+   "sayi": 3,
+   "defler": [
+    "Kullan.__init__",
+    "Kullan.uygula",
+    "Kullan.rapor"
+   ]
+  },
+  "dogrular": {
+   "sayi": 3,
+   "defler": [
+    "Kullan.__init__",
+    "Kullan.uygula",
+    "Kullan.rapor"
+   ]
+  },
+  "hedef_deneme": {
+   "sayi": 4,
+   "defler": [
+    "Kullan.__init__",
+    "Kullan.birak",
+    "Kullan.don",
+    "Kullan.uygula"
+   ]
+  },
+  "komut_ciktilari": {
+   "sayi": 4,
+   "defler": [
+    "Kullan.__init__",
+    "KomutTehlike.__init__",
+    "KomutTehlike.save",
+    "KomutTehlike.load"
+   ]
+  },
+  "yanlislar": {
+   "sayi": 3,
+   "defler": [
+    "Kullan.__init__",
+    "Kullan.uygula",
+    "Kullan.rapor"
+   ]
+  },
+  "adim_i": {
+   "sayi": 1,
+   "defler": [
+    "Hedef.__init__"
+   ]
+  },
+  "adimlar": {
+   "sayi": 4,
+   "defler": [
+    "Hedef.__init__",
+    "UzunVadePlan.__init__",
+    "UzunVadePlan.bir_adim",
+    "UzunVadePlan.bitti"
+   ]
+  },
+  "durum": {
+   "sayi": 2,
+   "defler": [
+    "Hedef.__init__",
+    "UzuvSonucu.__post_init__"
+   ]
+  },
+  "kim": {
+   "sayi": 1,
+   "defler": [
+    "Hedef.__init__"
+   ]
+  },
+  "olusturulma": {
+   "sayi": 1,
+   "defler": [
+    "Hedef.__init__"
+   ]
+  },
+  "ad": {
+   "sayi": 4,
+   "defler": [
+    "Option.__init__",
+    "NöralBeyn.__init__",
+    "NöralBeyn.kaydet",
+    "NöralBeyn.rapor"
+   ]
+  },
+  "adim_fonksiyonu": {
+   "sayi": 1,
+   "defler": [
+    "Option.__init__"
+   ]
+  },
+  "max_tik": {
+   "sayi": 2,
+   "defler": [
+    "Option.__init__",
+    "Option.guncelle"
+   ]
+  },
+  "dizin": {
+   "sayi": 3,
+   "defler": [
+    "Tezgah.__init__",
+    "Tezgah.reload_dizin",
+    "Tezgah.konum_bir"
+   ]
+  },
+  "aktif_plan": {
+   "sayi": 4,
+   "defler": [
+    "Tezgah.__init__",
+    "Tezgah.plan_baslat",
+    "Tezgah.plan_adimi_yurut",
+    "Tezgah.plan_rapor"
+   ]
+  },
+  "baslangic": {
+   "sayi": 4,
+   "defler": [
+    "Tezgah.__init__",
+    "Tezgah.aktif",
+    "Tezgah.ilerleme",
+    "Tezgah.sure_kontrol"
+   ]
+  },
+  "ceza_verildi": {
+   "sayi": 2,
+   "defler": [
+    "Tezgah.__init__",
+    "Tezgah.sure_kontrol"
+   ]
+  },
+  "derinleme": {
+   "sayi": 4,
+   "defler": [
+    "Tezgah.__init__",
+    "Tezgah.ilerleme",
+    "Tezgah._klasorleri_tara",
+    "Tezgah.calistir_bir"
+   ]
+  },
+  "dizin_agirlik": {
+   "sayi": 2,
+   "defler": [
+    "Tezgah.__init__",
+    "Tezgah.reload_dizin"
+   ]
+  },
+  "dizin_yok": {
+   "sayi": 3,
+   "defler": [
+    "Tezgah.__init__",
+    "Tezgah.reload_dizin",
+    "Tezgah.konum_aktif"
+   ]
+  },
+  "erisilemez": {
+   "sayi": 3,
+   "defler": [
+    "Tezgah.__init__",
+    "Tezgah.ilerleme",
+    "Tezgah._erisilemezleri_isle"
+   ]
+  },
+  "erisilemez_yeni": {
+   "sayi": 2,
+   "defler": [
+    "Tezgah.__init__",
+    "Tezgah._erisilemezleri_isle"
+   ]
+  },
+  "hedef_yigin": {
+   "sayi": 4,
+   "defler": [
+    "Tezgah.__init__",
+    "Tezgah.hedef_ekle",
+    "Tezgah.plan_baslat",
+    "Tezgah.plan_rapor"
+   ]
+  },
+  "katalog": {
+   "sayi": 3,
+   "defler": [
+    "Tezgah.__init__",
+    "Tezgah._goc_yap",
+    "Tezgah._jsonl_aktar"
+   ]
+  },
+  "konum": {
+   "sayi": 3,
+   "defler": [
+    "Tezgah.__init__",
+    "Tezgah.konum_aktif",
+    "Tezgah.konum_bir"
+   ]
+  },
+  "konum_deneme": {
+   "sayi": 2,
+   "defler": [
+    "Tezgah.__init__",
+    "Tezgah.konum_bir"
+   ]
+  },
+  "konum_top1": {
+   "sayi": 2,
+   "defler": [
+    "Tezgah.__init__",
+    "Tezgah.konum_bir"
+   ]
+  },
+  "kuyruk_bos": {
+   "sayi": 3,
+   "defler": [
+    "Tezgah.__init__",
+    "Tezgah.ilerleme",
+    "Tezgah.calistir_bir"
+   ]
+  },
+  "nedir_ogrenilen": {
+   "sayi": 2,
+   "defler": [
+    "Tezgah.__init__",
+    "Tezgah.nedir_bir"
+   ]
+  },
+  "plan_sayaci": {
+   "sayi": 2,
+   "defler": [
+    "Tezgah.__init__",
+    "Tezgah.plan_adimi_yurut"
+   ]
+  },
+  "son_ilerleme": {
+   "sayi": 2,
+   "defler": [
+    "Tezgah.__init__",
+    "Tezgah.sure_kontrol"
+   ]
+  },
+  "yenilenen": {
+   "sayi": 3,
+   "defler": [
+    "Tezgah.__init__",
+    "Tezgah.ilerleme",
+    "Tezgah._klasorleri_tara"
+   ]
+  },
+  "lock_path": {
+   "sayi": 2,
+   "defler": [
+    "AgBeyin.__init__",
+    "AgBeyin.scan_if_due"
+   ]
+  },
+  "scope_path": {
+   "sayi": 3,
+   "defler": [
+    "AgBeyin.__init__",
+    "AgBeyin._kapsam_ayar",
+    "AgBeyin._scope"
+   ]
+  },
+  "cevre_modu": {
+   "sayi": 4,
+   "defler": [
+    "AgBeyin.cevre_baglanti_gozlemi",
+    "AgBeyin.next_due_in",
+    "AgBeyin.scan_next_step",
+    "AgBeyin.summary"
+   ]
+  },
+  "epsilon_decay": {
+   "sayi": 4,
+   "defler": [
+    "Mini.__init__",
+    "NöralUstBeyn.__init__",
+    "NöralUstBeyn.ogren",
+    "_Ust.__init__"
+   ]
+  },
+  "epsilon_min": {
+   "sayi": 4,
+   "defler": [
+    "Mini.__init__",
+    "NöralUstBeyn.__init__",
+    "NöralUstBeyn.ogren",
+    "_Ust.__init__"
+   ]
+  },
+  "reddedilen_sayilari": {
+   "sayi": 4,
+   "defler": [
+    "Mini.__init__",
+    "NöralUstBeyn.__init__",
+    "NöralUstBeyn.reddedildi_ogren",
+    "_Ust.__init__"
+   ]
+  },
+  "son_idx": {
+   "sayi": 4,
+   "defler": [
+    "Mini.__init__",
+    "NöralUstBeyn.__init__",
+    "NöralUstBeyn.komut_ayarla",
+    "_Ust.__init__"
+   ]
+  },
+  "CPU_LIMIT": {
+   "sayi": 1,
+   "defler": [
+    "LIM.__init__"
+   ]
+  },
+  "DISK_LIMIT": {
+   "sayi": 1,
+   "defler": [
+    "LIM.__init__"
+   ]
+  },
+  "RAM_LIMIT": {
+   "sayi": 1,
+   "defler": [
+    "LIM.__init__"
+   ]
+  },
+  "cpu_limit": {
+   "sayi": 3,
+   "defler": [
+    "LIM.__init__",
+    "LIM.durum",
+    "LIM.adaptif_ceza"
+   ]
+  },
+  "disk_limit": {
+   "sayi": 3,
+   "defler": [
+    "LIM.__init__",
+    "LIM.durum",
+    "LIM.adaptif_ceza"
+   ]
+  },
+  "ram_limit": {
+   "sayi": 3,
+   "defler": [
+    "LIM.__init__",
+    "LIM.durum",
+    "LIM.adaptif_ceza"
+   ]
+  },
+  "batch_size": {
+   "sayi": 2,
+   "defler": [
+    "SelfTrainer.__init__",
+    "SelfTrainer.train"
+   ]
+  },
+  "epochs": {
+   "sayi": 2,
+   "defler": [
+    "SelfTrainer.__init__",
+    "SelfTrainer.train"
+   ]
+  },
+  "interval": {
+   "sayi": 2,
+   "defler": [
+    "SelfTrainer.__init__",
+    "SelfTrainer._loop"
+   ]
+  },
+  "journal_path": {
+   "sayi": 2,
+   "defler": [
+    "SelfTrainer.__init__",
+    "SelfTrainer._collect"
+   ]
+  },
+  "max_samples": {
+   "sayi": 3,
+   "defler": [
+    "SelfTrainer.__init__",
+    "SelfTrainer.train",
+    "ASMOgretimModel.add"
+   ]
+  },
+  "min_samples": {
+   "sayi": 2,
+   "defler": [
+    "SelfTrainer.__init__",
+    "SelfTrainer.train"
+   ]
+  },
+  "rejected_samples": {
+   "sayi": 3,
+   "defler": [
+    "SelfTrainer.__init__",
+    "SelfTrainer._collect",
+    "SelfTrainer.stats"
+   ]
+  },
+  "saves": {
+   "sayi": 2,
+   "defler": [
+    "_Monitor.__init__",
+    "_Monitor.save"
+   ]
+  },
+  "max_ac": {
+   "sayi": 1,
+   "defler": [
+    "Uyku.__init__"
+   ]
+  },
+  "min_enerji": {
+   "sayi": 1,
+   "defler": [
+    "Uyku.__init__"
+   ]
+  },
+  "periyot_max": {
+   "sayi": 2,
+   "defler": [
+    "Uyku.__init__",
+    "Uyku.periyot_icin"
+   ]
+  },
+  "periyot_min": {
+   "sayi": 2,
+   "defler": [
+    "Uyku.__init__",
+    "Uyku.periyot_icin"
+   ]
+  },
+  "tazele": {
+   "sayi": 2,
+   "defler": [
+    "Uyku.__init__",
+    "Uyku.karar"
+   ]
+  },
+  "jour_soyutlasma": {
+   "sayi": 1,
+   "defler": [
+    "Uyku.uyu"
+   ]
+  },
+  "golge_azami_mb": {
+   "sayi": 2,
+   "defler": [
+    "LifecycleManager.__init__",
+    "LifecycleManager.arsivle_gunlukler"
+   ]
+  },
+  "golge_yolu": {
+   "sayi": 2,
+   "defler": [
+    "LifecycleManager.__init__",
+    "LifecycleManager.arsivle_gunlukler"
+   ]
+  },
+  "journal_azami_mb": {
+   "sayi": 2,
+   "defler": [
+    "LifecycleManager.__init__",
+    "LifecycleManager.arsivle_gunlukler"
+   ]
+  },
+  "olum_beyin": {
+   "sayi": 4,
+   "defler": [
+    "LifecycleManager.__init__",
+    "LifecycleManager.handle_death",
+    "Organism.__init__",
+    "Organism._topla_sinyal_ust"
+   ]
+  },
+  "olum_ok": {
+   "sayi": 3,
+   "defler": [
+    "LifecycleManager.__init__",
+    "LifecycleManager.handle_death",
+    "Organism.__init__"
+   ]
+  },
+  "selftrainer": {
+   "sayi": 3,
+   "defler": [
+    "LifecycleManager.__init__",
+    "LifecycleManager.kapat",
+    "Organism.__init__"
+   ]
+  },
+  "status_fn": {
+   "sayi": 2,
+   "defler": [
+    "LifecycleManager.__init__",
+    "Door.__init__"
+   ]
+  },
+  "alice": {
+   "sayi": 2,
+   "defler": [
+    "SocialLearningTest.setUp",
+    "SocialLearningTest.test_peer_result_is_not_used_until_receiver_has_local_validation"
+   ]
+  },
+  "bob": {
+   "sayi": 4,
+   "defler": [
+    "SocialLearningTest.setUp",
+    "SocialLearningTest.test_peer_result_is_not_used_until_receiver_has_local_validation",
+    "SocialLearningTest.test_only_allowlisted_peer_and_fixed_skill_ids_are_accepted",
+    "SocialLearningTest.test_social_learning_is_disabled_without_explicit_config"
+   ]
+  },
+  "exchange": {
+   "sayi": 3,
+   "defler": [
+    "SocialLearningTest.setUp",
+    "SocialLearningTest._configure",
+    "SocialLearningTest.test_only_allowlisted_peer_and_fixed_skill_ids_are_accepted"
+   ]
+  },
+  "ub": {
+   "sayi": 1,
+   "defler": [
+    "Dusunme.__init__"
+   ]
+  },
+  "ODUL_ALT": {
+   "sayi": 1,
+   "defler": [
+    "Dusunme.observe"
+   ]
+  },
+  "ODUL_UST": {
+   "sayi": 1,
+   "defler": [
+    "Dusunme.observe"
+   ]
+  },
+  "ONSEL_GUCU": {
+   "sayi": 2,
+   "defler": [
+    "Dusunme.tahmin",
+    "Dusunme.guven"
+   ]
+  },
+  "ODUL_DEGISKENLIK_OLCEGI": {
+   "sayi": 1,
+   "defler": [
+    "Dusunme.guven"
+   ]
+  },
+  "SURUM": {
+   "sayi": 2,
+   "defler": [
+    "Dusunme.save",
+    "Dusunme.load"
+   ]
+  },
+  "kategoriler": {
+   "sayi": 4,
+   "defler": [
+    "Olum.__init__",
+    "Olum.kategori_skor",
+    "Olum.save",
+    "Olum.load"
+   ]
+  },
+  "kaydet_aralığı": {
+   "sayi": 2,
+   "defler": [
+    "NöralBeyn.__init__",
+    "NöralBeyn.öğren"
+   ]
+  },
+  "kayıp": {
+   "sayi": 4,
+   "defler": [
+    "NöralBeyn.__init__",
+    "NöralBeyn._yükle",
+    "NöralBeyn._geri_yayılış_iç",
+    "NöralBeyn.kaydet"
+   ]
+  },
+  "l2": {
+   "sayi": 4,
+   "defler": [
+    "NöralBeyn.__init__",
+    "NöralBeyn._yükle",
+    "NöralBeyn._geri_yayılış_iç",
+    "NöralBeyn.kaydet"
+   ]
+  },
+  "isinma": {
+   "sayi": 2,
+   "defler": [
+    "WelfordNormalizer.__init__",
+    "WelfordNormalizer.donustur"
+   ]
+  },
+  "kirp": {
+   "sayi": 4,
+   "defler": [
+    "WelfordNormalizer.__init__",
+    "WelfordNormalizer.donustur",
+    "CokOlcekliDelta.__init__",
+    "CokOlcekliDelta.guncelle"
+   ]
+  },
+  "ema_h": {
+   "sayi": 4,
+   "defler": [
+    "CokOlcekliDelta.__init__",
+    "CokOlcekliDelta.guncelle",
+    "CokOlcekliDelta.to_dict",
+    "CokOlcekliDelta.from_dict"
+   ]
+  },
+  "ema_y": {
+   "sayi": 4,
+   "defler": [
+    "CokOlcekliDelta.__init__",
+    "CokOlcekliDelta.guncelle",
+    "CokOlcekliDelta.to_dict",
+    "CokOlcekliDelta.from_dict"
+   ]
+  },
+  "hizli": {
+   "sayi": 2,
+   "defler": [
+    "CokOlcekliDelta.__init__",
+    "CokOlcekliDelta.guncelle"
+   ]
+  },
+  "yavas": {
+   "sayi": 2,
+   "defler": [
+    "CokOlcekliDelta.__init__",
+    "CokOlcekliDelta.guncelle"
+   ]
+  },
+  "delta": {
+   "sayi": 4,
+   "defler": [
+    "SahneTakipcisi.__init__",
+    "SahneTakipcisi.guncelle",
+    "SahneTakipcisi.to_dict",
+    "SahneTakipcisi.from_dict"
+   ]
+  },
+  "delta_agirlik": {
+   "sayi": 2,
+   "defler": [
+    "SahneTakipcisi.__init__",
+    "SahneTakipcisi.guncelle"
+   ]
+  },
+  "alfa": {
+   "sayi": 2,
+   "defler": [
+    "DunyaDeltaModeli.__init__",
+    "DunyaDeltaModeli.guncelle_ve_hata"
+   ]
+  },
+  "azami_anahtar": {
+   "sayi": 2,
+   "defler": [
+    "DunyaDeltaModeli.__init__",
+    "DunyaDeltaModeli.guncelle_ve_hata"
+   ]
+  },
+  "dislanan": {
+   "sayi": 2,
+   "defler": [
+    "DunyaDeltaModeli.__init__",
+    "DunyaDeltaModeli.guncelle_ve_hata"
+   ]
+  },
+  "giris_boyutu": {
+   "sayi": 1,
+   "defler": [
+    "NöralUstBeyn.__init__"
+   ]
+  },
+  "seed": {
+   "sayi": 2,
+   "defler": [
+    "NöralUstBeyn.__init__",
+    "NöralUstBeyn.asm_sistemi"
+   ]
+  },
+  "zamansal_kanal": {
+   "sayi": 1,
+   "defler": [
+    "NöralUstBeyn.__init__"
+   ]
+  },
+  "SIFIRLA_ARALIK": {
+   "sayi": 1,
+   "defler": [
+    "NöralUstBeyn.__init__"
+   ]
+  },
+  "deger_profili": {
+   "sayi": 4,
+   "defler": [
+    "NöralUstBeyn.__init__",
+    "NöralUstBeyn.save",
+    "NöralUstBeyn._load",
+    "_Ust.__init__"
+   ]
+  },
+  "dunya_delta": {
+   "sayi": 3,
+   "defler": [
+    "NöralUstBeyn.__init__",
+    "NöralUstBeyn._dunya_delta_al",
+    "NöralUstBeyn._load"
+   ]
+  },
+  "eps_agri_karani": {
+   "sayi": 1,
+   "defler": [
+    "NöralUstBeyn.__init__"
+   ]
+  },
+  "eps_base": {
+   "sayi": 1,
+   "defler": [
+    "NöralUstBeyn.__init__"
+   ]
+  },
+  "eps_sikilma_karani": {
+   "sayi": 1,
+   "defler": [
+    "NöralUstBeyn.__init__"
+   ]
+  },
+  "epsilon_max": {
+   "sayi": 1,
+   "defler": [
+    "NöralUstBeyn.__init__"
+   ]
+  },
+  "eylem_bilgi": {
+   "sayi": 3,
+   "defler": [
+    "NöralUstBeyn.__init__",
+    "NöralUstBeyn.eylem_ogren",
+    "_Ust.__init__"
+   ]
+  },
+  "hedef_kopru": {
+   "sayi": 1,
+   "defler": [
+    "NöralUstBeyn.__init__"
+   ]
+  },
+  "kimlik": {
+   "sayi": 4,
+   "defler": [
+    "NöralUstBeyn.__init__",
+    "NöralUstBeyn.save",
+    "NöralUstBeyn._load",
+    "_Ust.__init__"
+   ]
+  },
+  "last_confidence": {
+   "sayi": 4,
+   "defler": [
+    "NöralUstBeyn.__init__",
+    "NöralUstBeyn.sec",
+    "NöralUstBeyn.save",
+    "NöralUstBeyn._load"
+   ]
+  },
+  "last_hedef_kopru": {
+   "sayi": 2,
+   "defler": [
+    "NöralUstBeyn.__init__",
+    "NöralUstBeyn.sec"
+   ]
+  },
+  "last_komut_idx": {
+   "sayi": 4,
+   "defler": [
+    "NöralUstBeyn.__init__",
+    "NöralUstBeyn.sec",
+    "NöralUstBeyn.save",
+    "NöralUstBeyn._load"
+   ]
+  },
+  "last_sezgi": {
+   "sayi": 2,
+   "defler": [
+    "NöralUstBeyn.__init__",
+    "NöralUstBeyn.sec"
+   ]
+  },
+  "mizac": {
+   "sayi": 4,
+   "defler": [
+    "NöralUstBeyn.__init__",
+    "NöralUstBeyn.save",
+    "NöralUstBeyn._load",
+    "_Ust.__init__"
+   ]
+  },
+  "onceki_niyet": {
+   "sayi": 3,
+   "defler": [
+    "NöralUstBeyn.__init__",
+    "NöralUstBeyn.sec",
+    "_Ust.__init__"
+   ]
+  },
+  "onceki_sinyal": {
+   "sayi": 3,
+   "defler": [
+    "NöralUstBeyn.__init__",
+    "NöralUstBeyn.zamansal_guncelle",
+    "_Ust.__init__"
+   ]
+  },
+  "sahne_takip": {
+   "sayi": 3,
+   "defler": [
+    "NöralUstBeyn.__init__",
+    "NöralUstBeyn._takip",
+    "NöralUstBeyn._load"
+   ]
+  },
+  "sifirla_noop_serisi": {
+   "sayi": 1,
+   "defler": [
+    "NöralUstBeyn.__init__"
+   ]
+  },
+  "sifirla_son_tik": {
+   "sayi": 1,
+   "defler": [
+    "NöralUstBeyn.__init__"
+   ]
+  },
+  "son_delta": {
+   "sayi": 2,
+   "defler": [
+    "NöralUstBeyn.__init__",
+    "NöralUstBeyn.zamansal_guncelle"
+   ]
+  },
+  "son_delta_z": {
+   "sayi": 2,
+   "defler": [
+    "NöralUstBeyn.__init__",
+    "NöralUstBeyn._sahne_guncelle"
+   ]
+  },
+  "son_eylem_onehot": {
+   "sayi": 2,
+   "defler": [
+    "NöralUstBeyn.__init__",
+    "NöralUstBeyn._sahne_guncelle"
+   ]
+  },
+  "son_niyet": {
+   "sayi": 2,
+   "defler": [
+    "NöralUstBeyn.__init__",
+    "NöralUstBeyn.zamansal_guncelle"
+   ]
+  },
+  "son_paralel": {
+   "sayi": 2,
+   "defler": [
+    "NöralUstBeyn.__init__",
+    "NöralUstBeyn.zamansal_guncelle"
+   ]
+  },
+  "son_sahne": {
+   "sayi": 2,
+   "defler": [
+    "NöralUstBeyn.__init__",
+    "NöralUstBeyn._sahne_guncelle"
+   ]
+  },
+  "son_tahmin_hatasi": {
+   "sayi": 2,
+   "defler": [
+    "NöralUstBeyn.__init__",
+    "NöralUstBeyn._sahne_guncelle"
+   ]
+  },
+  "son_z": {
+   "sayi": 2,
+   "defler": [
+    "NöralUstBeyn.__init__",
+    "NöralUstBeyn._sahne_guncelle"
+   ]
+  },
+  "surpriz_dunya_delta": {
+   "sayi": 1,
+   "defler": [
+    "NöralUstBeyn.__init__"
+   ]
+  },
+  "zamansal_v2": {
+   "sayi": 1,
+   "defler": [
+    "NöralUstBeyn.__init__"
+   ]
+  },
+  "addr": {
+   "sayi": 1,
+   "defler": [
+    "ClientInfo.__init__"
+   ]
+  },
+  "authenticated": {
+   "sayi": 1,
+   "defler": [
+    "ClientInfo.__init__"
+   ]
+  },
+  "conn": {
+   "sayi": 1,
+   "defler": [
+    "ClientInfo.__init__"
+   ]
+  },
+  "connected_at": {
+   "sayi": 1,
+   "defler": [
+    "ClientInfo.__init__"
+   ]
+  },
+  "gossip_aralik": {
+   "sayi": 2,
+   "defler": [
+    "Door.__init__",
+    "Door.gossip_zaman_dusti"
+   ]
+  },
+  "gossip_son": {
+   "sayi": 2,
+   "defler": [
+    "Door.__init__",
+    "Door.gossip_zaman_dusti"
+   ]
+  },
+  "komsular": {
+   "sayi": 3,
+   "defler": [
+    "Door.__init__",
+    "Door.gossip_ekle",
+    "Door.gossip_gonder"
+   ]
+  },
+  "max_clients": {
+   "sayi": 3,
+   "defler": [
+    "Door.__init__",
+    "Door.start",
+    "Door._serve"
+   ]
+  },
+  "max_msg_bytes": {
+   "sayi": 1,
+   "defler": [
+    "Door.__init__"
+   ]
+  },
+  "rate_per_min": {
+   "sayi": 2,
+   "defler": [
+    "Door.__init__",
+    "Door._handle"
+   ]
+  },
+  "recv_timeout": {
+   "sayi": 2,
+   "defler": [
+    "Door.__init__",
+    "Door._handle"
+   ]
+  },
+  "token": {
+   "sayi": 4,
+   "defler": [
+    "Door.__init__",
+    "Door._handle",
+    "NetworkClient.__init__",
+    "NetworkClient._connect"
+   ]
+  },
+  "ayar_fn": {
+   "sayi": 2,
+   "defler": [
+    "HedefKopru.__init__",
+    "CevreIzleyici.__init__"
+   ]
+  },
+  "son_secim": {
+   "sayi": 3,
+   "defler": [
+    "HedefKopru.__init__",
+    "HedefKopru._soguma",
+    "HedefKopru.secim_bildir"
+   ]
+  },
+  "salt_okunur": {
+   "sayi": 1,
+   "defler": [
+    "Katalog.__init__"
+   ]
+  },
+  "saat": {
+   "sayi": 1,
+   "defler": [
+    "Katalog.__init__"
+   ]
+  },
+  "heartbeat_interval": {
+   "sayi": 2,
+   "defler": [
+    "NetworkClient.__init__",
+    "NetworkClient._heartbeat_loop"
+   ]
+  },
+  "max_reconnects": {
+   "sayi": 2,
+   "defler": [
+    "NetworkClient.__init__",
+    "NetworkClient._run"
+   ]
+  },
+  "reconnect_interval": {
+   "sayi": 2,
+   "defler": [
+    "NetworkClient.__init__",
+    "NetworkClient._run"
+   ]
+  },
+  "korunan": {
+   "sayi": 2,
+   "defler": [
+    "Kapi.__init__",
+    "Kapi.calistir"
+   ]
+  },
+  "log": {
+   "sayi": 2,
+   "defler": [
+    "Kapi.__init__",
+    "Kapi.calistir"
+   ]
+  },
+  "zaman_asimi": {
+   "sayi": 2,
+   "defler": [
+    "Kapi.__init__",
+    "Kapi.calistir"
+   ]
+  },
+  "yakalanan": {
+   "sayi": 2,
+   "defler": [
+    "_Ust.__init__",
+    "_Ust.ogren"
+   ]
+  },
+  "sinyaller": {
+   "sayi": 2,
+   "defler": [
+    "_UstSec.__init__",
+    "_UstSec.scan_sinyali_kaydet"
+   ]
+  },
+  "updates": {
+   "sayi": 3,
+   "defler": [
+    "test_training_data_quality",
+    "test_training_data_quality.Model.__init__",
+    "test_training_data_quality.Model.ogren"
+   ]
+  },
+  "degerler": {
+   "sayi": 2,
+   "defler": [
+    "_SabitOlcer.__init__",
+    "_SabitOlcer.hepsi"
+   ]
+  },
+  "arac_bul": {
+   "sayi": 1,
+   "defler": [
+    "CevreIzleyici.__init__"
+   ]
+  },
+  "arka_planda": {
+   "sayi": 2,
+   "defler": [
+    "CevreIzleyici.__init__",
+    "CevreIzleyici._arka_planda_baslat"
+   ]
+  },
+  "kapsam_fn": {
+   "sayi": 1,
+   "defler": [
+    "CevreIzleyici.__init__"
+   ]
+  },
+  "aelaan": {
+   "sayi": 2,
+   "defler": [
+    "Organism.__init__",
+    "Organism.tik_at"
+   ]
+  },
+  "canlanma_sayisi": {
+   "sayi": 2,
+   "defler": [
+    "Organism.__init__",
+    "Organism.tik_at"
+   ]
+  },
+  "decision": {
+   "sayi": 2,
+   "defler": [
+    "Organism.__init__",
+    "Organism.tik_at"
+   ]
+  },
+  "home_world": {
+   "sayi": 2,
+   "defler": [
+    "Organism.__init__",
+    "Organism._topla_sinyal"
+   ]
+  },
+  "lifecycle": {
+   "sayi": 2,
+   "defler": [
+    "Organism.__init__",
+    "Organism.tik_at"
+   ]
+  },
+  "meta": {
+   "sayi": 2,
+   "defler": [
+    "Organism.__init__",
+    "Organism.tik_at"
+   ]
+  },
+  "neden": {
+   "sayi": 2,
+   "defler": [
+    "Organism.__init__",
+    "Organism.tik_at"
+   ]
+  },
+  "nn_ag": {
+   "sayi": 3,
+   "defler": [
+    "Organism.__init__",
+    "Organism.tik_at",
+    "Organism._uykuyu_denetime_al"
+   ]
+  },
+  "nn_usb": {
+   "sayi": 3,
+   "defler": [
+    "Organism.__init__",
+    "Organism.tik_at",
+    "Organism._uykuyu_denetime_al"
+   ]
+  },
+  "recent": {
+   "sayi": 2,
+   "defler": [
+    "Organism.__init__",
+    "Organism.tik_at"
+   ]
+  },
+  "reward_h": {
+   "sayi": 2,
+   "defler": [
+    "Organism.__init__",
+    "Organism.tik_at"
+   ]
+  },
+  "sensor_kesif_motoru": {
+   "sayi": 2,
+   "defler": [
+    "Organism.__init__",
+    "Organism._sensor_kesif_calistir"
+   ]
+  },
+  "son_sensor_keşif_bilgisi": {
+   "sayi": 3,
+   "defler": [
+    "Organism.__init__",
+    "Organism.tik_at",
+    "Organism._sensor_kesif_calistir"
+   ]
+  },
+  "tez": {
+   "sayi": 3,
+   "defler": [
+    "Organism.__init__",
+    "Organism.tik_at",
+    "Organism._uykuyu_denetime_al"
+   ]
+  },
+  "tick_sleep": {
+   "sayi": 2,
+   "defler": [
+    "Organism.__init__",
+    "Organism.tik_at"
+   ]
+  },
+  "usb_beyn": {
+   "sayi": 3,
+   "defler": [
+    "Organism.__init__",
+    "Organism.tik_at",
+    "Organism._uykuyu_denetime_al"
+   ]
+  },
+  "uyku": {
+   "sayi": 3,
+   "defler": [
+    "Organism.__init__",
+    "Organism._uykuyu_denetime_al",
+    "Organism._saglik_snapshot_yaz"
+   ]
+  },
+  "uzuv_risk": {
+   "sayi": 2,
+   "defler": [
+    "Organism.__init__",
+    "Organism._uzuv_riskini_guncelle"
+   ]
+  },
+  "was_danger": {
+   "sayi": 2,
+   "defler": [
+    "Organism.__init__",
+    "Organism.tik_at"
+   ]
+  },
+  "quiet": {
+   "sayi": 2,
+   "defler": [
+    "Journal.__init__",
+    "Journal.log"
+   ]
+  },
+  "HOMEOSTAZ_KRITIK": {
+   "sayi": 2,
+   "defler": [
+    "Drives.__init__",
+    "Drives.hayatta_kalma_modu"
+   ]
+  },
+  "HOMEOSTAZ_UYARI": {
+   "sayi": 2,
+   "defler": [
+    "Drives.__init__",
+    "Drives.uyari_modu"
+   ]
+  },
+  "bellek_yuzde": {
+   "sayi": 4,
+   "defler": [
+    "Drives.__init__",
+    "Drives.beden_guncelle",
+    "Drives._mood_guncelle",
+    "Drives.state"
+   ]
+  },
+  "decay": {
+   "sayi": 2,
+   "defler": [
+    "Drives.__init__",
+    "Drives.tick"
+   ]
+  },
+  "decay_factor": {
+   "sayi": 2,
+   "defler": [
+    "Drives.__init__",
+    "Drives.tick"
+   ]
+  },
+  "disk_yuzde": {
+   "sayi": 4,
+   "defler": [
+    "Drives.__init__",
+    "Drives.beden_guncelle",
+    "Drives._mood_guncelle",
+    "Drives.state"
+   ]
+  },
+  "eat_energy_ratio": {
+   "sayi": 2,
+   "defler": [
+    "Drives.__init__",
+    "Drives.needs_food"
+   ]
+  },
+  "eat_hunger_threshold": {
+   "sayi": 2,
+   "defler": [
+    "Drives.__init__",
+    "Drives.needs_food"
+   ]
+  },
+  "eat_relief": {
+   "sayi": 1,
+   "defler": [
+    "Drives.__init__"
+   ]
+  },
+  "growth": {
+   "sayi": 2,
+   "defler": [
+    "Drives.__init__",
+    "Drives.tick"
+   ]
+  },
+  "hayatta_kalma_tik": {
+   "sayi": 3,
+   "defler": [
+    "Drives.__init__",
+    "Drives.update_hayatta_kalma",
+    "Drives.state"
+   ]
+  },
+  "insan_var": {
+   "sayi": 4,
+   "defler": [
+    "Drives.__init__",
+    "Drives.beden_guncelle",
+    "Drives.sikilan",
+    "Drives.state"
+   ]
+  },
+  "pain_penalty": {
+   "sayi": 1,
+   "defler": [
+    "Drives.__init__"
+   ]
+  },
+  "pain_threshold": {
+   "sayi": 4,
+   "defler": [
+    "Drives.__init__",
+    "Drives.pain",
+    "Drives.in_danger",
+    "Drives.needs_food"
+   ]
+  },
+  "relief_bonus": {
+   "sayi": 1,
+   "defler": [
+    "Drives.__init__"
+   ]
+  },
+  "sistem_saati": {
+   "sayi": 3,
+   "defler": [
+    "Drives.__init__",
+    "Drives.beden_guncelle",
+    "Drives.state"
+   ]
+  },
+  "usb_cihaz_sayisi": {
+   "sayi": 3,
+   "defler": [
+    "Drives.__init__",
+    "Drives.beden_guncelle",
+    "Drives.state"
+   ]
+  },
+  "usb_node_sayisi": {
+   "sayi": 3,
+   "defler": [
+    "Drives.__init__",
+    "Drives.beden_guncelle",
+    "Drives.state"
+   ]
+  },
+  "hayatta_kalma_modu": {
+   "sayi": 3,
+   "defler": [
+    "Drives.update_hayatta_kalma",
+    "Drives._mood_guncelle",
+    "Drives.state"
+   ]
+  },
+  "mood": {
+   "sayi": 3,
+   "defler": [
+    "Drives._mood_guncelle",
+    "Drives.state",
+    "Drives.__init__"
+   ]
+  },
+  "mood_dominant": {
+   "sayi": 3,
+   "defler": [
+    "Drives._mood_guncelle",
+    "Drives.state",
+    "Drives.__init__"
+   ]
+  },
+  "alive": {
+   "sayi": 1,
+   "defler": [
+    "Drives.state"
+   ]
+  },
+  "kayitlar": {
+   "sayi": 2,
+   "defler": [
+    "J.__init__",
+    "J.log"
+   ]
+  },
+  "ayarlar": {
+   "sayi": 3,
+   "defler": [
+    "KaliciHedefDeposu.__init__",
+    "KaliciHedefDeposu.yukle",
+    "KaliciHedefDeposu.kaydet"
+   ]
+  },
+  "son_yansima": {
+   "sayi": 2,
+   "defler": [
+    "KaliciHedefDeposu.__init__",
+    "KaliciHedefDeposu.yansima"
+   ]
+  },
+  "son_yansima_tik": {
+   "sayi": 4,
+   "defler": [
+    "KaliciHedefDeposu.__init__",
+    "KaliciHedefDeposu.yukle",
+    "KaliciHedefDeposu.kaydet",
+    "KaliciHedefDeposu.yansima"
+   ]
+  },
+  "baglam_trend": {
+   "sayi": 4,
+   "defler": [
+    "OzHedef.__init__",
+    "OzHedef._hesapla_baglam",
+    "OzHedef._hesapla_keşif_skoru",
+    "OzHedef.durum"
+   ]
+  },
+  "keşif_skoru": {
+   "sayi": 4,
+   "defler": [
+    "OzHedef.__init__",
+    "OzHedef._hesapla_keşif_skoru",
+    "OzHedef._yeni_hedef_uret",
+    "OzHedef.durum"
+   ]
+  },
+  "kopru": {
+   "sayi": 1,
+   "defler": [
+    "OzHedef.kopru_olustur"
+   ]
+  },
+  "kopru_ayar": {
+   "sayi": 1,
+   "defler": [
+    "OzHedef.kopru_olustur"
+   ]
+  },
+  "hash_sha256": {
+   "sayi": 2,
+   "defler": [
+    "DosyaKaydi.degisti_mi",
+    "DosyaKaydi.farklar"
+   ]
+  },
+  "tur": {
+   "sayi": 1,
+   "defler": [
+    "DosyaKaydi.farklar"
+   ]
+  },
+  "ayar": {
+   "sayi": 4,
+   "defler": [
+    "AelaanBeyini.__init__",
+    "AelaanBeyini._kaydet",
+    "AelaanBeyini._ayar_yukle",
+    "AelaanBeyini._ayar_kaydet"
+   ]
+  },
+  "ayar_dosya": {
+   "sayi": 3,
+   "defler": [
+    "AelaanBeyini.__init__",
+    "AelaanBeyini._ayar_yukle",
+    "AelaanBeyini._ayar_kaydet"
+   ]
+  },
+  "beyin_dosya": {
+   "sayi": 4,
+   "defler": [
+    "AelaanBeyini.__init__",
+    "AelaanBeyini._yukle",
+    "AelaanBeyini._kaydet",
+    "AelaanBeyini.rapor_metni"
+   ]
+  },
+  "egitim_dosya": {
+   "sayi": 4,
+   "defler": [
+    "AelaanBeyini.__init__",
+    "AelaanBeyini._olay_yaz",
+    "AelaanBeyini.rapor_metni",
+    "AelaanBeyini.dosya_gecmisi"
+   ]
+  },
+  "kod_haritasi_dosya": {
+   "sayi": 3,
+   "defler": [
+    "AelaanBeyini.__init__",
+    "AelaanBeyini._kod_haritasi_yukle",
+    "AelaanBeyini._kod_haritasi_kaydet"
+   ]
+  },
+  "sozluk_dosya": {
+   "sayi": 3,
+   "defler": [
+    "AelaanBeyini.__init__",
+    "AelaanBeyini._sozluk_yukle",
+    "AelaanBeyini._sozluk_kaydet"
+   ]
+  },
+  "uzuv_dir": {
+   "sayi": 1,
+   "defler": [
+    "AsmUzuv.__init__"
+   ]
+  },
+  "beyn_path": {
+   "sayi": 3,
+   "defler": [
+    "AsmUzuv.__init__",
+    "AsmUzuv._yukle_beyn",
+    "AsmUzuv._kaydet_beyn"
+   ]
+  },
+  "ders_path": {
+   "sayi": 4,
+   "defler": [
+    "AsmUzuv.__init__",
+    "AsmUzuv._yukle_dersler",
+    "AsmUzuv.guncelle_der_veritabani",
+    "AsmUzuv.ogren_hata"
+   ]
+  },
+  "log_path": {
+   "sayi": 2,
+   "defler": [
+    "AsmUzuv.__init__",
+    "AsmUzuv.log"
+   ]
+  },
+  "KOMUTLAR": {
+   "sayi": 3,
+   "defler": [
+    "AsmUzuv.numpy_istatistik_analizi",
+    "AsmUzuv.ders_plan_olustur",
+    "AsmUzuv.assembled_code_exercise"
+   ]
+  },
+  "REGISTERLER": {
+   "sayi": 4,
+   "defler": [
+    "AsmUzuv.numpy_istatistik_analizi",
+    "AsmUzuv.ders_plan_olustur",
+    "AsmUzuv.assembled_code_exercise",
+    "AsmUzuv.sorgula"
+   ]
+  },
+  "limit": {
+   "sayi": 2,
+   "defler": [
+    "SparseMemory.__init__",
+    "SparseMemory._check"
+   ]
+  },
+  "touched": {
+   "sayi": 3,
+   "defler": [
+    "SparseMemory.__init__",
+    "SparseMemory._check",
+    "SparseMemory.snapshot"
+   ]
+  },
+  "registers": {
+   "sayi": 4,
+   "defler": [
+    "CurriculumLevel.allowed_registers",
+    "Emulator.__init__",
+    "Emulator.fresh_state",
+    "Emulator.run"
+   ]
+  },
+  "alpha_base": {
+   "sayi": 1,
+   "defler": [
+    "NNWeightBlender.__init__"
+   ]
+  },
+  "alpha": {
+   "sayi": 3,
+   "defler": [
+    "NNWeightBlender.__init__",
+    "NNWeightBlender.report_result",
+    "NNWeightBlender.weights"
+   ]
+  },
+  "stim_features": {
+   "sayi": 2,
+   "defler": [
+    "NNWeightBlender.__init__",
+    "NNWeightBlender.weights"
+   ]
+  },
+  "weight_table": {
+   "sayi": 2,
+   "defler": [
+    "NNWeightBlender.__init__",
+    "NNWeightBlender.weights"
+   ]
+  },
+  "level_max_length": {
+   "sayi": 2,
+   "defler": [
+    "LearningState.load",
+    "LearningState.save"
+   ]
+  },
+  "weights": {
+   "sayi": 2,
+   "defler": [
+    "LearningState.load",
+    "LearningState.save"
+   ]
+  },
+  "failures": {
+   "sayi": 3,
+   "defler": [
+    "LearningState.load",
+    "LearningState.save",
+    "MultipleDoctestFailures.__init__"
+   ]
+  },
+  "history": {
+   "sayi": 2,
+   "defler": [
+    "LearningState.load",
+    "LearningState.save"
+   ]
+  },
+  "level_start_idx": {
+   "sayi": 2,
+   "defler": [
+    "LearningState.load",
+    "LearningState.save"
+   ]
+  },
+  "max_length": {
+   "sayi": 2,
+   "defler": [
+    "LearningState.load",
+    "LearningState.save"
+   ]
+  },
+  "max_level": {
+   "sayi": 2,
+   "defler": [
+    "LearningState.load",
+    "LearningState.save"
+   ]
+  },
+  "primitives": {
+   "sayi": 3,
+   "defler": [
+    "LearningState.load",
+    "LearningState.save",
+    "LearningState.remember_program"
+   ]
+  },
+  "programs": {
+   "sayi": 3,
+   "defler": [
+    "LearningState.load",
+    "LearningState.save",
+    "LearningState.remember_program"
+   ]
+  },
+  "total_tasks": {
+   "sayi": 2,
+   "defler": [
+    "LearningState.load",
+    "LearningState.save"
+   ]
+  },
+  "asm": {
+   "sayi": 3,
+   "defler": [
+    "AssemblyLearner.__init__",
+    "AssemblyLearner.solve_examples",
+    "AssemblyLearner.run"
+   ]
+  },
+  "generator": {
+   "sayi": 2,
+   "defler": [
+    "AssemblyLearner.__init__",
+    "AssemblyLearner.run"
+   ]
+  },
+  "solver": {
+   "sayi": 3,
+   "defler": [
+    "AssemblyLearner.__init__",
+    "AssemblyLearner.solve_examples",
+    "AssemblyLearner.run"
+   ]
+  },
+  "verify_cache": {
+   "sayi": 1,
+   "defler": [
+    "AssemblyLearner.__init__"
+   ]
+  },
+  "kapasite_bonusu": {
+   "sayi": 3,
+   "defler": [
+    "SensorKesifMotoru.__init__",
+    "SensorKesifMotoru.kesfet",
+    "SensorKesifMotoru.rapor"
+   ]
+  },
+  "kefedilen_sensorler": {
+   "sayi": 3,
+   "defler": [
+    "SensorKesifMotoru.__init__",
+    "SensorKesifMotoru.kesfet",
+    "SensorKesifMotoru.rapor"
+   ]
+  },
+  "toplam_odul": {
+   "sayi": 3,
+   "defler": [
+    "SensorKesifMotoru.__init__",
+    "SensorKesifMotoru.kesfet",
+    "SensorKesifMotoru.rapor"
+   ]
+  },
+  "DESENLER": {
+   "sayi": 1,
+   "defler": [
+    "AsmUzuv.sorgula"
+   ]
+  },
+  "EK_YAZMACLAR": {
+   "sayi": 1,
+   "defler": [
+    "AsmUzuv.sorgula"
+   ]
+  },
+  "OPERAND_LIMITESI": {
+   "sayi": 1,
+   "defler": [
+    "AsmUzuv.sorgula"
+   ]
+  },
+  "TUM_KOMUTLAR": {
+   "sayi": 3,
+   "defler": [
+    "AsmUzuv.sorgula",
+    "AsmUzuv.numpy_istatistik_analizi",
+    "AsmUzuv.ders_plan_olustur"
+   ]
+  },
+  "bayrak_izle": {
+   "sayi": 1,
+   "defler": [
+    "Problem.__init__"
+   ]
+  },
+  "bellek_cikti": {
+   "sayi": 1,
+   "defler": [
+    "Problem.__init__"
+   ]
+  },
+  "bellek_izle": {
+   "sayi": 3,
+   "defler": [
+    "Problem.__init__",
+    "Problem.ornek_uygula",
+    "Problem.uygula_hizli"
+   ]
+  },
+  "flag_exp": {
+   "sayi": 3,
+   "defler": [
+    "Problem.__init__",
+    "Problem.ornek_tut",
+    "Problem.tutuyor"
+   ]
+  },
+  "mem_exp": {
+   "sayi": 3,
+   "defler": [
+    "Problem.__init__",
+    "Problem.ornek_tut",
+    "Problem.tutuyor"
+   ]
+  },
+  "reg_exp": {
+   "sayi": 3,
+   "defler": [
+    "Problem.__init__",
+    "Problem.ornek_tut",
+    "Problem.tutuyor"
+   ]
+  },
+  "mem_op": {
+   "sayi": 1,
+   "defler": [
+    "Problem.__init__"
+   ]
+  },
+  "sig0": {
+   "sayi": 1,
+   "defler": [
+    "Problem.__init__"
+   ]
+  },
+  "stride": {
+   "sayi": 4,
+   "defler": [
+    "Problem.__init__",
+    "Problem.ornek_uygula",
+    "Problem.tutuyor",
+    "Problem.uygula_hizli"
+   ]
+  },
+  "uygun": {
+   "sayi": 1,
+   "defler": [
+    "Problem.__init__"
+   ]
+  },
+  "periyetik_tarama_aralik_saniye": {
+   "sayi": 2,
+   "defler": [
+    "AelaanBeyini.__init__",
+    "AelaanBeyini.periyetik_kontrol"
+   ]
+  },
+  "son_periyetik_zaman": {
+   "sayi": 2,
+   "defler": [
+    "AelaanBeyini.__init__",
+    "AelaanBeyini.periyetik_kontrol"
+   ]
+  },
+  "bfs_cozum_kayitlari": {
+   "sayi": 4,
+   "defler": [
+    "AssemblyLearner.__init__",
+    "AssemblyLearner.run",
+    "AssemblyLearner._ogretim_modelini_egit",
+    "AssemblyLearner._bfs_cozumunu_kaydet"
+   ]
+  },
+  "dosya_adlari": {
+   "sayi": 4,
+   "defler": [
+    "BilinceselZeka.__init__",
+    "BilinceselZeka.ekle",
+    "BilinceselZeka.kaydet",
+    "BilinceselZeka.yükle"
+   ]
+  },
+  "eğitildi_mi": {
+   "sayi": 3,
+   "defler": [
+    "BilinceselZeka.__init__",
+    "BilinceselZeka.kaydet",
+    "BilinceselZeka.yükle"
+   ]
+  },
+  "LIFT_ALT": {
+   "sayi": 2,
+   "defler": [
+    "WeightTable.weights",
+    "WeightTable.weights.family_weight"
+   ]
+  },
+  "LIFT_ONSEL": {
+   "sayi": 2,
+   "defler": [
+    "WeightTable.weights",
+    "WeightTable.weights.family_weight"
+   ]
+  },
+  "LIFT_UST": {
+   "sayi": 2,
+   "defler": [
+    "WeightTable.weights",
+    "WeightTable.weights.family_weight"
+   ]
+  },
+  "NOTR": {
+   "sayi": 2,
+   "defler": [
+    "WeightTable.weights",
+    "WeightTable.weights.family_weight"
+   ]
+  },
+  "TRAFIK_TAVAN": {
+   "sayi": 1,
+   "defler": [
+    "AgBeyin._trafik_budama"
+   ]
+  },
+  "dataset_dir": {
+   "sayi": 2,
+   "defler": [
+    "X64DatasetAdapter.__init__",
+    "X64DatasetAdapter._load_jsonl"
+   ]
+  },
+  "grammar": {
+   "sayi": 3,
+   "defler": [
+    "X64DatasetAdapter.__init__",
+    "X64DatasetAdapter.reload",
+    "X64DatasetAdapter.stats"
+   ]
+  },
+  "states": {
+   "sayi": 3,
+   "defler": [
+    "X64DatasetAdapter.__init__",
+    "X64DatasetAdapter.reload",
+    "X64DatasetAdapter.stats"
+   ]
+  },
+  "dataset_adapter": {
+   "sayi": 3,
+   "defler": [
+    "AsmUzuv.__init__",
+    "AsmUzuv.dene_kod",
+    "AsmUzuv.test_kod"
+   ]
+  },
+  "adapter": {
+   "sayi": 4,
+   "defler": [
+    "TaskGenerator.__init__",
+    "BeamSearchSolver.__init__",
+    "BeamSearchSolver.solve",
+    "AssemblyLearner.__init__"
+   ]
+  },
+  "pruner": {
+   "sayi": 2,
+   "defler": [
+    "BeamSearchSolver.__init__",
+    "BeamSearchSolver.solve"
+   ]
+  },
+  "stim_ust": {
+   "sayi": 1,
+   "defler": [
+    "_Ust.asm_öğren"
+   ]
+  },
+  "sistem_bedeni": {
+   "sayi": 4,
+   "defler": [
+    "Organism.__init__",
+    "Organism.tik_at",
+    "Organism._topla_sinyal_ust",
+    "Organism._guvenli_dsl_denetle"
+   ]
+  },
+  "surum_yonetimi": {
+   "sayi": 3,
+   "defler": [
+    "Atolye.__init__",
+    "Atolye.eylem",
+    "Organism.__init__"
+   ]
+  },
+  "IZINLI": {
+   "sayi": 1,
+   "defler": [
+    "GuvenliDegisimDSL.islem"
+   ]
+  },
+  "benlik": {
+   "sayi": 4,
+   "defler": [
+    "Organism.__init__",
+    "Organism.tik_at",
+    "Organism._guvenli_dsl_denetle",
+    "Organism._benlik_yukle"
+   ]
+  },
+  "guvenli_degisim": {
+   "sayi": 2,
+   "defler": [
+    "Organism.__init__",
+    "Organism._guvenli_dsl_denetle"
+   ]
+  },
+  "guvenli_dsl": {
+   "sayi": 2,
+   "defler": [
+    "Organism.__init__",
+    "Organism._guvenli_dsl_denetle"
+   ]
+  },
+  "stable": {
+   "sayi": 3,
+   "defler": [
+    "SurumYoneticisi.__init__",
+    "SurumYoneticisi.candidate_stable_yap",
+    "SurumYoneticisi.stable_geri_al"
+   ]
+  },
+  "server": {
+   "sayi": 2,
+   "defler": [
+    "DurumSunucusu.__init__",
+    "DurumSunucusu.stop"
+   ]
+  },
+  "health_path": {
+   "sayi": 1,
+   "defler": [
+    "DurumSunucusu.__init__"
+   ]
+  },
+  "identity_path": {
+   "sayi": 1,
+   "defler": [
+    "DurumSunucusu.__init__"
+   ]
+  },
+  "thread": {
+   "sayi": 3,
+   "defler": [
+    "DurumSunucusu.__init__",
+    "DurumSunucusu.start",
+    "DurumSunucusu.stop"
+   ]
+  },
+  "web_root": {
+   "sayi": 1,
+   "defler": [
+    "DurumSunucusu.__init__"
+   ]
+  },
+  "resource_guard": {
+   "sayi": 2,
+   "defler": [
+    "Organism.__init__",
+    "Organism._kaynak_baskisini_yonet"
+   ]
+  },
+  "action_cooldown": {
+   "sayi": 2,
+   "defler": [
+    "ResourceGuard.__init__",
+    "ResourceGuard.tick"
+   ]
+  },
+  "check_interval": {
+   "sayi": 2,
+   "defler": [
+    "ResourceGuard.__init__",
+    "ResourceGuard.tick"
+   ]
+  },
+  "cpu_duration": {
+   "sayi": 2,
+   "defler": [
+    "ResourceGuard.__init__",
+    "ResourceGuard.tick"
+   ]
+  },
+  "pid": {
+   "sayi": 2,
+   "defler": [
+    "ResourceGuard.__init__",
+    "ResourceGuard._select_candidate"
+   ]
+  },
+  "policy_path": {
+   "sayi": 2,
+   "defler": [
+    "ResourceGuard.__init__",
+    "ResourceGuard._load_policy"
+   ]
+  },
+  "proc_root": {
+   "sayi": 3,
+   "defler": [
+    "ResourceGuard.__init__",
+    "ResourceGuard._snapshot",
+    "ResourceGuard._read_process"
+   ]
+  },
+  "signal_fn": {
+   "sayi": 1,
+   "defler": [
+    "ResourceGuard.__init__"
+   ]
+  },
+  "field": {
+   "sayi": 4,
+   "defler": [
+    "InvalidMetadata.__init__",
+    "InvalidMetadata.__reduce__",
+    "MetadataInconsistent.__init__",
+    "MetadataInconsistent.__str__"
+   ]
+  },
+  "added": {
+   "sayi": 1,
+   "defler": [
+    "_Validator.__init__"
+   ]
+  },
+  "dev": {
+   "sayi": 3,
+   "defler": [
+    "Version.__str__",
+    "Version.is_prerelease",
+    "Version.is_devrelease"
+   ]
+  },
+  "epoch": {
+   "sayi": 2,
+   "defler": [
+    "Version.__str__",
+    "Version.base_version"
+   ]
+  },
+  "local": {
+   "sayi": 1,
+   "defler": [
+    "Version.__str__"
+   ]
+  },
+  "post": {
+   "sayi": 2,
+   "defler": [
+    "Version.__str__",
+    "Version.is_postrelease"
+   ]
+  },
+  "pre": {
+   "sayi": 2,
+   "defler": [
+    "Version.__str__",
+    "Version.is_prerelease"
+   ]
+  },
+  "capacity": {
+   "sayi": 1,
+   "defler": [
+    "ELFFile.__init__"
+   ]
+  },
+  "machine": {
+   "sayi": 1,
+   "defler": [
+    "ELFFile.__init__"
+   ]
+  },
+  "operator": {
+   "sayi": 3,
+   "defler": [
+    "Specifier._to_ranges",
+    "Specifier.filter",
+    "_IndividualSpecifier.contains"
+   ]
+  },
+  "is_empty": {
+   "sayi": 1,
+   "defler": [
+    "VersionRange.to_specifier_set"
+   ]
+  },
+  "span": {
+   "sayi": 2,
+   "defler": [
+    "ParserSyntaxError.__init__",
+    "ParserSyntaxError.__str__"
+   ]
+  },
+  "next_token": {
+   "sayi": 3,
+   "defler": [
+    "Tokenizer.__init__",
+    "Tokenizer.check",
+    "Tokenizer.read"
+   ]
+  },
+  "rules": {
+   "sayi": 2,
+   "defler": [
+    "Tokenizer.__init__",
+    "Tokenizer.check"
+   ]
+  },
+  "context": {
+   "sayi": 4,
+   "defler": [
+    "DirectUrlValidationError.__init__",
+    "DirectUrlValidationError.__str__",
+    "PylockValidationError.__init__",
+    "PylockValidationError.__str__"
+   ]
+  },
+  "archive_info": {
+   "sayi": 1,
+   "defler": [
+    "DirectUrl.to_dict"
+   ]
+  },
+  "sdist": {
+   "sayi": 1,
+   "defler": [
+    "Package.is_direct"
+   ]
+  },
+  "wheels": {
+   "sayi": 1,
+   "defler": [
+    "Package.is_direct"
+   ]
+  },
+  "default_groups": {
+   "sayi": 1,
+   "defler": [
+    "Pylock.select"
+   ]
+  },
+  "environments": {
+   "sayi": 1,
+   "defler": [
+    "Pylock.select"
+   ]
+  },
+  "requires_python": {
+   "sayi": 3,
+   "defler": [
+    "Pylock.select",
+    "Link.__init__",
+    "Link.__str__"
+   ]
+  },
+  "group": {
+   "sayi": 2,
+   "defler": [
+    "CyclicDependencyGroup.__init__",
+    "CyclicDependencyGroup.__reduce__"
+   ]
+  },
+  "include_group": {
+   "sayi": 4,
+   "defler": [
+    "CyclicDependencyGroup.__init__",
+    "CyclicDependencyGroup.__reduce__",
+    "DependencyGroupInclude.__init__",
+    "DependencyGroupInclude.__repr__"
+   ]
+  },
+  "requested_group": {
+   "sayi": 2,
+   "defler": [
+    "CyclicDependencyGroup.__init__",
+    "CyclicDependencyGroup.__reduce__"
+   ]
+  },
+  "dependency_groups": {
+   "sayi": 2,
+   "defler": [
+    "DependencyGroupResolver.__init__",
+    "DependencyGroupResolver._parse_group"
+   ]
+  },
+  "fixer_names": {
+   "sayi": 3,
+   "defler": [
+    "Mixin2to3.run_2to3",
+    "Mixin2to3.__build_fixer_names",
+    "Mixin2to3.__exclude_fixers"
+   ]
+  },
+  "requested_version": {
+   "sayi": 2,
+   "defler": [
+    "Require.full_name",
+    "Require.version_ok"
+   ]
+  },
+  "attribute": {
+   "sayi": 2,
+   "defler": [
+    "Require.version_ok",
+    "Require.get_version"
+   ]
+  },
+  "format": {
+   "sayi": 1,
+   "defler": [
+    "Require.version_ok"
+   ]
+  },
+  "module": {
+   "sayi": 2,
+   "defler": [
+    "Require.get_version",
+    "Metafunc.__init__"
+   ]
+  },
+  "section_prefix": {
+   "sayi": 2,
+   "defler": [
+    "ConfigHandler.__init__",
+    "ConfigHandler.parse"
+   ]
+  },
+  "ignore_option_errors": {
+   "sayi": 2,
+   "defler": [
+    "ConfigHandler.__init__",
+    "ConfigHandler.__setitem__"
+   ]
+  },
+  "set_options": {
+   "sayi": 2,
+   "defler": [
+    "ConfigHandler.__init__",
+    "ConfigHandler.__setitem__"
+   ]
+  },
+  "target_obj": {
+   "sayi": 2,
+   "defler": [
+    "ConfigHandler.__init__",
+    "ConfigHandler.__setitem__"
+   ]
+  },
+  "aliases": {
+   "sayi": 1,
+   "defler": [
+    "ConfigHandler.__setitem__"
+   ]
+  },
+  "parsers": {
+   "sayi": 1,
+   "defler": [
+    "ConfigHandler.__setitem__"
+   ]
+  },
+  "package_dir": {
+   "sayi": 2,
+   "defler": [
+    "ConfigMetadataHandler.__init__",
+    "ConfigMetadataHandler._parse_version"
+   ]
+  },
+  "specifiers": {
+   "sayi": 1,
+   "defler": [
+    "SetupRequirementsError.__init__"
+   ]
+  },
+  "abi": {
+   "sayi": 2,
+   "defler": [
+    "Wheel.tags",
+    "Tag.__eq__"
+   ]
+  },
+  "write_ops": {
+   "sayi": 1,
+   "defler": [
+    "DirectorySandbox._remap_input"
+   ]
+  },
+  "tmpl": {
+   "sayi": 1,
+   "defler": [
+    "SandboxViolation.__str__"
+   ]
+  },
+  "ca_bundle": {
+   "sayi": 4,
+   "defler": [
+    "VerifyingHTTPSHandler.__init__",
+    "VerifyingHTTPSHandler.https_open",
+    "VerifyingHTTPSConn.__init__",
+    "VerifyingHTTPSConn.connect"
+   ]
+  },
+  "close": {
+   "sayi": 2,
+   "defler": [
+    "get_win_certfile",
+    "get_win_certfile.CertFile.__init__"
+   ]
+  },
+  "hash_name": {
+   "sayi": 4,
+   "defler": [
+    "HashChecker.__init__",
+    "HashChecker.report",
+    "Link.has_hash",
+    "Link.is_hash_allowed"
+   ]
+  },
+  "allows": {
+   "sayi": 1,
+   "defler": [
+    "PackageIndex.__init__"
+   ]
+  },
+  "fetched_urls": {
+   "sayi": 3,
+   "defler": [
+    "PackageIndex.__init__",
+    "PackageIndex.process_url",
+    "PackageIndex.scan_all"
+   ]
+  },
+  "opener": {
+   "sayi": 2,
+   "defler": [
+    "PackageIndex.__init__",
+    "PackageIndex.open_url"
+   ]
+  },
+  "package_pages": {
+   "sayi": 4,
+   "defler": [
+    "PackageIndex.__init__",
+    "PackageIndex.process_index",
+    "PackageIndex.process_index.scan",
+    "PackageIndex.find_packages"
+   ]
+  },
+  "scanned_urls": {
+   "sayi": 2,
+   "defler": [
+    "PackageIndex.__init__",
+    "PackageIndex.process_url"
+   ]
+  },
+  "to_scan": {
+   "sayi": 4,
+   "defler": [
+    "PackageIndex.__init__",
+    "PackageIndex.add_find_links",
+    "PackageIndex.prescan",
+    "PackageIndex.fetch_distribution"
+   ]
+  },
+  "add": {
+   "sayi": 3,
+   "defler": [
+    "PackageIndex.process_url",
+    "PackageIndex.process_filename",
+    "PthDistributions.__init__"
+   ]
+  },
+  "scan_egg_link": {
+   "sayi": 1,
+   "defler": [
+    "PackageIndex.scan_egg_links"
+   ]
+  },
+  "scan_url": {
+   "sayi": 1,
+   "defler": [
+    "PackageIndex.prescan"
+   ]
+  },
+  "info": {
+   "sayi": 4,
+   "defler": [
+    "PackageIndex.not_found_in_index",
+    "DirectUrl.__init__",
+    "DirectUrl._remove_auth_from_netloc",
+    "DirectUrl.to_dict"
+   ]
+  },
+  "warn": {
+   "sayi": 1,
+   "defler": [
+    "PackageIndex.not_found_in_index"
+   ]
+  },
+  "dl_blocksize": {
+   "sayi": 1,
+   "defler": [
+    "PackageIndex._download_to"
+   ]
+  },
+  "password": {
+   "sayi": 3,
+   "defler": [
+    "Credential.__init__",
+    "Credential.__iter__",
+    "upload_docs.upload_file"
+   ]
+  },
+  "username": {
+   "sayi": 3,
+   "defler": [
+    "Credential.__init__",
+    "Credential.__iter__",
+    "upload_docs.upload_file"
+   ]
+  },
+  "creds_by_repository": {
+   "sayi": 1,
+   "defler": [
+    "PyPIConfig.find_credential"
+   ]
+  },
+  "nspkg_ext": {
+   "sayi": 2,
+   "defler": [
+    "Installer.install_namespaces",
+    "Installer.uninstall_namespaces"
+   ]
+  },
+  "target": {
+   "sayi": 4,
+   "defler": [
+    "Installer._get_target",
+    "install_egg_info.finalize_options",
+    "install_egg_info.run",
+    "install_egg_info.copytree"
+   ]
+  },
+  "egg_link": {
+   "sayi": 4,
+   "defler": [
+    "DevelopInstaller._get_target",
+    "develop.finalize_options",
+    "develop.install_for_development",
+    "develop.uninstall_link"
+   ]
+  },
+  "arch": {
+   "sayi": 2,
+   "defler": [
+    "PlatformInfo.__init__",
+    "PlatformInfo.target_cpu"
+   ]
+  },
+  "target_cpu": {
+   "sayi": 3,
+   "defler": [
+    "PlatformInfo.target_is_x86",
+    "PlatformInfo.target_dir",
+    "PlatformInfo.cross_dir"
+   ]
+  },
+  "current_cpu": {
+   "sayi": 3,
+   "defler": [
+    "PlatformInfo.current_is_x86",
+    "PlatformInfo.current_dir",
+    "PlatformInfo.cross_dir"
+   ]
+  },
+  "visualstudio": {
+   "sayi": 1,
+   "defler": [
+    "RegistryInfo.sxs"
+   ]
+  },
+  "sxs": {
+   "sayi": 2,
+   "defler": [
+    "RegistryInfo.vc",
+    "RegistryInfo.vs"
+   ]
+  },
+  "microsoft_sdk": {
+   "sayi": 2,
+   "defler": [
+    "RegistryInfo.windows_sdk",
+    "RegistryInfo.netfx_sdk"
+   ]
+  },
+  "HKEYS": {
+   "sayi": 1,
+   "defler": [
+    "RegistryInfo.lookup"
+   ]
+  },
+  "microsoft": {
+   "sayi": 1,
+   "defler": [
+    "RegistryInfo.lookup"
+   ]
+  },
+  "known_vs_paths": {
+   "sayi": 3,
+   "defler": [
+    "SystemInfo.__init__",
+    "SystemInfo._find_latest_available_vs_ver",
+    "SystemInfo._guess_vc"
+   ]
+  },
+  "ProgramFilesx86": {
+   "sayi": 2,
+   "defler": [
+    "SystemInfo.VSInstallDir",
+    "SystemInfo._guess_vc_legacy"
+   ]
+  },
+  "VSInstallDir": {
+   "sayi": 1,
+   "defler": [
+    "SystemInfo._guess_vc"
+   ]
+  },
+  "WindowsSdkDir": {
+   "sayi": 1,
+   "defler": [
+    "SystemInfo.WindowsSdkLastVersion"
+   ]
+  },
+  "ProgramFiles": {
+   "sayi": 1,
+   "defler": [
+    "SystemInfo.WindowsSdkDir"
+   ]
+  },
+  "VCInstallDir": {
+   "sayi": 1,
+   "defler": [
+    "SystemInfo.WindowsSdkDir"
+   ]
+  },
+  "WindowsSdkVersion": {
+   "sayi": 2,
+   "defler": [
+    "SystemInfo.WindowsSdkDir",
+    "SystemInfo.WindowsSDKExecutablePath"
+   ]
+  },
+  "NetFxSdkVersion": {
+   "sayi": 2,
+   "defler": [
+    "SystemInfo.WindowsSDKExecutablePath",
+    "SystemInfo.NetFxSdkDir"
+   ]
+  },
+  "UniversalCRTSdkDir": {
+   "sayi": 1,
+   "defler": [
+    "SystemInfo.UniversalCRTSdkLastVersion"
+   ]
+  },
+  "WinDir": {
+   "sayi": 2,
+   "defler": [
+    "SystemInfo.FrameworkDir32",
+    "SystemInfo.FrameworkDir64"
+   ]
+  },
+  "OSLibraries": {
+   "sayi": 2,
+   "defler": [
+    "EnvironmentInfo.OSLibpath",
+    "EnvironmentInfo.return_env"
+   ]
+  },
+  "FSharp": {
+   "sayi": 1,
+   "defler": [
+    "EnvironmentInfo.return_env"
+   ]
+  },
+  "FxTools": {
+   "sayi": 1,
+   "defler": [
+    "EnvironmentInfo.return_env"
+   ]
+  },
+  "HTMLHelpWorkshop": {
+   "sayi": 1,
+   "defler": [
+    "EnvironmentInfo.return_env"
+   ]
+  },
+  "MSBuild": {
+   "sayi": 1,
+   "defler": [
+    "EnvironmentInfo.return_env"
+   ]
+  },
+  "NetFxSDKIncludes": {
+   "sayi": 1,
+   "defler": [
+    "EnvironmentInfo.return_env"
+   ]
+  },
+  "NetFxSDKLibraries": {
+   "sayi": 1,
+   "defler": [
+    "EnvironmentInfo.return_env"
+   ]
+  },
+  "OSIncludes": {
+   "sayi": 1,
+   "defler": [
+    "EnvironmentInfo.return_env"
+   ]
+  },
+  "OSLibpath": {
+   "sayi": 1,
+   "defler": [
+    "EnvironmentInfo.return_env"
+   ]
+  },
+  "SdkSetup": {
+   "sayi": 1,
+   "defler": [
+    "EnvironmentInfo.return_env"
+   ]
+  },
+  "SdkTools": {
+   "sayi": 1,
+   "defler": [
+    "EnvironmentInfo.return_env"
+   ]
+  },
+  "UCRTIncludes": {
+   "sayi": 1,
+   "defler": [
+    "EnvironmentInfo.return_env"
+   ]
+  },
+  "UCRTLibraries": {
+   "sayi": 1,
+   "defler": [
+    "EnvironmentInfo.return_env"
+   ]
+  },
+  "VCIncludes": {
+   "sayi": 1,
+   "defler": [
+    "EnvironmentInfo.return_env"
+   ]
+  },
+  "VCLibraries": {
+   "sayi": 1,
+   "defler": [
+    "EnvironmentInfo.return_env"
+   ]
+  },
+  "VCRuntimeRedist": {
+   "sayi": 1,
+   "defler": [
+    "EnvironmentInfo.return_env"
+   ]
+  },
+  "VCStoreRefs": {
+   "sayi": 1,
+   "defler": [
+    "EnvironmentInfo.return_env"
+   ]
+  },
+  "VCTools": {
+   "sayi": 1,
+   "defler": [
+    "EnvironmentInfo.return_env"
+   ]
+  },
+  "VSTools": {
+   "sayi": 1,
+   "defler": [
+    "EnvironmentInfo.return_env"
+   ]
+  },
+  "VsTDb": {
+   "sayi": 1,
+   "defler": [
+    "EnvironmentInfo.return_env"
+   ]
+  },
+  "py_limited_api": {
+   "sayi": 1,
+   "defler": [
+    "Extension.__init__"
+   ]
+  },
+  "language": {
+   "sayi": 1,
+   "defler": [
+    "Extension._convert_pyx_sources_to_lang"
+   ]
+  },
+  "sources": {
+   "sayi": 1,
+   "defler": [
+    "Extension._convert_pyx_sources_to_lang"
+   ]
+  },
+  "classifiers": {
+   "sayi": 2,
+   "defler": [
+    "get_metadata_version",
+    "read_pkg_file"
+   ]
+  },
+  "download_url": {
+   "sayi": 3,
+   "defler": [
+    "get_metadata_version",
+    "read_pkg_file",
+    "write_pkg_file"
+   ]
+  },
+  "long_description_content_type": {
+   "sayi": 2,
+   "defler": [
+    "get_metadata_version",
+    "write_pkg_file"
+   ]
+  },
+  "maintainer": {
+   "sayi": 2,
+   "defler": [
+    "get_metadata_version",
+    "read_pkg_file"
+   ]
+  },
+  "maintainer_email": {
+   "sayi": 2,
+   "defler": [
+    "get_metadata_version",
+    "read_pkg_file"
+   ]
+  },
+  "obsoletes": {
+   "sayi": 2,
+   "defler": [
+    "get_metadata_version",
+    "read_pkg_file"
+   ]
+  },
+  "project_urls": {
+   "sayi": 3,
+   "defler": [
+    "get_metadata_version",
+    "write_pkg_file",
+    "CollectedLinks.__init__"
+   ]
+  },
+  "provides": {
+   "sayi": 2,
+   "defler": [
+    "get_metadata_version",
+    "read_pkg_file"
+   ]
+  },
+  "provides_extras": {
+   "sayi": 2,
+   "defler": [
+    "get_metadata_version",
+    "write_pkg_file"
+   ]
+  },
+  "requires": {
+   "sayi": 2,
+   "defler": [
+    "get_metadata_version",
+    "read_pkg_file"
+   ]
+  },
+  "metadata_version": {
+   "sayi": 2,
+   "defler": [
+    "get_metadata_version",
+    "read_pkg_file"
+   ]
+  },
+  "author": {
+   "sayi": 1,
+   "defler": [
+    "read_pkg_file"
+   ]
+  },
+  "author_email": {
+   "sayi": 1,
+   "defler": [
+    "read_pkg_file"
+   ]
+  },
+  "license": {
+   "sayi": 1,
+   "defler": [
+    "read_pkg_file"
+   ]
+  },
+  "long_description": {
+   "sayi": 1,
+   "defler": [
+    "read_pkg_file"
+   ]
+  },
+  "platforms": {
+   "sayi": 4,
+   "defler": [
+    "read_pkg_file",
+    "TargetPython.__init__",
+    "TargetPython.format_given",
+    "TargetPython.get_tags"
+   ]
+  },
+  "python_requires": {
+   "sayi": 2,
+   "defler": [
+    "write_pkg_file",
+    "Distribution._finalize_requires"
+   ]
+  },
+  "dependency_links": {
+   "sayi": 1,
+   "defler": [
+    "Distribution.__init__"
+   ]
+  },
+  "dist_files": {
+   "sayi": 1,
+   "defler": [
+    "Distribution.__init__"
+   ]
+  },
+  "package_data": {
+   "sayi": 3,
+   "defler": [
+    "Distribution.__init__",
+    "build_py.finalize_options",
+    "build_py.find_data_files"
+   ]
+  },
+  "require_features": {
+   "sayi": 3,
+   "defler": [
+    "Distribution.__init__",
+    "Feature.__init__",
+    "Feature.include_in"
+   ]
+  },
+  "setup_requires": {
+   "sayi": 1,
+   "defler": [
+    "Distribution.__init__"
+   ]
+  },
+  "src_root": {
+   "sayi": 1,
+   "defler": [
+    "Distribution.__init__"
+   ]
+  },
+  "extras_require": {
+   "sayi": 2,
+   "defler": [
+    "Distribution._finalize_requires",
+    "Distribution._move_install_requirements_markers"
+   ]
+  },
+  "install_requires": {
+   "sayi": 1,
+   "defler": [
+    "Distribution._move_install_requirements_markers"
+   ]
+  },
+  "command_options": {
+   "sayi": 3,
+   "defler": [
+    "Distribution._parse_config_files",
+    "Distribution.parse_config_files",
+    "Distribution.get_cmdline_options"
+   ]
+  },
+  "negative_opt": {
+   "sayi": 4,
+   "defler": [
+    "Distribution._parse_config_files",
+    "Distribution._finalize_feature_opts",
+    "Distribution._parse_command_opts",
+    "Distribution.get_cmdline_options"
+   ]
+  },
+  "fetch_build_egg": {
+   "sayi": 3,
+   "defler": [
+    "Distribution.fetch_build_eggs",
+    "Distribution._finalize_setup_keywords",
+    "Distribution.get_command_class"
+   ]
+  },
+  "convert_2to3_doctests": {
+   "sayi": 1,
+   "defler": [
+    "Distribution._finalize_2to3_doctests"
+   ]
+  },
+  "global_options": {
+   "sayi": 4,
+   "defler": [
+    "Distribution._finalize_feature_opts",
+    "Distribution._parse_command_opts",
+    "InstallRequirement.__init__",
+    "InstallRequirement.install"
+   ]
+  },
+  "feature_negopt": {
+   "sayi": 1,
+   "defler": [
+    "Distribution._finalize_feature_opts"
+   ]
+  },
+  "feature_options": {
+   "sayi": 1,
+   "defler": [
+    "Distribution._finalize_feature_opts"
+   ]
+  },
+  "cmdclass": {
+   "sayi": 3,
+   "defler": [
+    "Distribution.get_command_class",
+    "Distribution.print_commands",
+    "Distribution.get_command_list"
+   ]
+  },
+  "ext_modules": {
+   "sayi": 2,
+   "defler": [
+    "Distribution.exclude_package",
+    "Distribution.iter_distribution_names"
+   ]
+  },
+  "py_modules": {
+   "sayi": 3,
+   "defler": [
+    "Distribution.exclude_package",
+    "Distribution.iter_distribution_names",
+    "build_py.run"
+   ]
+  },
+  "exclude_package": {
+   "sayi": 1,
+   "defler": [
+    "Distribution._exclude_packages"
+   ]
+  },
+  "help_commands": {
+   "sayi": 1,
+   "defler": [
+    "Distribution.handle_display_options"
+   ]
+  },
+  "available": {
+   "sayi": 3,
+   "defler": [
+    "Feature.__init__",
+    "Feature.include_by_default",
+    "Feature.include_in"
+   ]
+  },
+  "optional": {
+   "sayi": 1,
+   "defler": [
+    "Feature.__init__"
+   ]
+  },
+  "standard": {
+   "sayi": 2,
+   "defler": [
+    "Feature.__init__",
+    "Feature.include_by_default"
+   ]
+  },
+  "root_name": {
+   "sayi": 3,
+   "defler": [
+    "VendorImporter.__init__",
+    "VendorImporter.find_module",
+    "VendorImporter.load_module"
+   ]
+  },
+  "vendor_pkg": {
+   "sayi": 2,
+   "defler": [
+    "VendorImporter.__init__",
+    "VendorImporter.search_path"
+   ]
+  },
+  "vendored_names": {
+   "sayi": 2,
+   "defler": [
+    "VendorImporter.__init__",
+    "VendorImporter.find_module"
+   ]
+  },
+  "search_path": {
+   "sayi": 1,
+   "defler": [
+    "VendorImporter.load_module"
+   ]
+  },
+  "no_ep": {
+   "sayi": 2,
+   "defler": [
+    "install_scripts.initialize_options",
+    "install_scripts.run"
+   ]
+  },
+  "outfiles": {
+   "sayi": 2,
+   "defler": [
+    "install_scripts.run",
+    "install_scripts.write_script"
+   ]
+  },
+  "allow_hosts": {
+   "sayi": 2,
+   "defler": [
+    "easy_install.initialize_options",
+    "easy_install.finalize_options"
+   ]
+  },
+  "always_copy": {
+   "sayi": 4,
+   "defler": [
+    "easy_install.initialize_options",
+    "easy_install.easy_install",
+    "easy_install.install_item",
+    "easy_install.process_distribution"
+   ]
+  },
+  "always_copy_from": {
+   "sayi": 4,
+   "defler": [
+    "easy_install.initialize_options",
+    "easy_install.install_item",
+    "easy_install.process_distribution",
+    "develop.initialize_options"
+   ]
+  },
+  "exclude_scripts": {
+   "sayi": 3,
+   "defler": [
+    "easy_install.initialize_options",
+    "easy_install.install_egg_scripts",
+    "easy_install.install_wrapper_scripts"
+   ]
+  },
+  "force_installation_into_system_dir": {
+   "sayi": 2,
+   "defler": [
+    "easy_install.initialize_options",
+    "easy_install.finalize_options"
+   ]
+  },
+  "install_base": {
+   "sayi": 2,
+   "defler": [
+    "easy_install.initialize_options",
+    "easy_install._fix_install_dir_for_user_site"
+   ]
+  },
+  "install_data": {
+   "sayi": 1,
+   "defler": [
+    "easy_install.initialize_options"
+   ]
+  },
+  "install_headers": {
+   "sayi": 1,
+   "defler": [
+    "easy_install.initialize_options"
+   ]
+  },
+  "install_lib": {
+   "sayi": 1,
+   "defler": [
+    "easy_install.initialize_options"
+   ]
+  },
+  "install_platbase": {
+   "sayi": 2,
+   "defler": [
+    "easy_install.initialize_options",
+    "easy_install._fix_install_dir_for_user_site"
+   ]
+  },
+  "install_platlib": {
+   "sayi": 1,
+   "defler": [
+    "easy_install.initialize_options"
+   ]
+  },
+  "install_purelib": {
+   "sayi": 2,
+   "defler": [
+    "easy_install.initialize_options",
+    "easy_install.finalize_options"
+   ]
+  },
+  "install_scripts": {
+   "sayi": 2,
+   "defler": [
+    "easy_install.initialize_options",
+    "easy_install.finalize_options"
+   ]
+  },
+  "install_userbase": {
+   "sayi": 3,
+   "defler": [
+    "easy_install.initialize_options",
+    "easy_install.finalize_options",
+    "easy_install._fix_install_dir_for_user_site"
+   ]
+  },
+  "install_usersite": {
+   "sayi": 2,
+   "defler": [
+    "easy_install.initialize_options",
+    "easy_install.finalize_options"
+   ]
+  },
+  "installed_projects": {
+   "sayi": 2,
+   "defler": [
+    "easy_install.initialize_options",
+    "easy_install.process_distribution"
+   ]
+  },
+  "local_snapshots_ok": {
+   "sayi": 2,
+   "defler": [
+    "easy_install.initialize_options",
+    "easy_install.finalize_options"
+   ]
+  },
+  "no_deps": {
+   "sayi": 3,
+   "defler": [
+    "easy_install.initialize_options",
+    "easy_install.run",
+    "develop.install_for_development"
+   ]
+  },
+  "no_find_links": {
+   "sayi": 3,
+   "defler": [
+    "easy_install.initialize_options",
+    "easy_install.finalize_options",
+    "easy_install.process_distribution"
+   ]
+  },
+  "no_report": {
+   "sayi": 2,
+   "defler": [
+    "easy_install.initialize_options",
+    "easy_install.installation_report"
+   ]
+  },
+  "optimize": {
+   "sayi": 3,
+   "defler": [
+    "easy_install.initialize_options",
+    "easy_install.finalize_options",
+    "easy_install.byte_compile"
+   ]
+  },
+  "pth_file": {
+   "sayi": 3,
+   "defler": [
+    "easy_install.initialize_options",
+    "easy_install.check_site_dir",
+    "easy_install.update_pth"
+   ]
+  },
+  "record": {
+   "sayi": 4,
+   "defler": [
+    "easy_install.initialize_options",
+    "easy_install.run",
+    "install.finalize_options",
+    "install.do_egg_install"
+   ]
+  },
+  "script_dir": {
+   "sayi": 3,
+   "defler": [
+    "easy_install.initialize_options",
+    "easy_install.finalize_options",
+    "easy_install.write_script"
+   ]
+  },
+  "site_dirs": {
+   "sayi": 2,
+   "defler": [
+    "easy_install.initialize_options",
+    "easy_install.finalize_options"
+   ]
+  },
+  "sitepy_installed": {
+   "sayi": 3,
+   "defler": [
+    "easy_install.initialize_options",
+    "easy_install.check_site_dir",
+    "easy_install.install_site_py"
+   ]
+  },
+  "upgrade": {
+   "sayi": 2,
+   "defler": [
+    "easy_install.initialize_options",
+    "easy_install.easy_install"
+   ]
+  },
+  "user": {
+   "sayi": 4,
+   "defler": [
+    "easy_install.initialize_options",
+    "easy_install.finalize_options",
+    "easy_install._fix_install_dir_for_user_site",
+    "easy_install.create_home_path"
+   ]
+  },
+  "zip_ok": {
+   "sayi": 2,
+   "defler": [
+    "easy_install.initialize_options",
+    "easy_install.should_unzip"
+   ]
+  },
+  "all_site_dirs": {
+   "sayi": 2,
+   "defler": [
+    "easy_install.finalize_options",
+    "easy_install.check_site_dir"
+   ]
+  },
+  "config_vars": {
+   "sayi": 3,
+   "defler": [
+    "easy_install.finalize_options",
+    "easy_install._expand_attrs",
+    "easy_install.create_home_path"
+   ]
+  },
+  "shadow_path": {
+   "sayi": 2,
+   "defler": [
+    "easy_install.finalize_options",
+    "easy_install.update_pth"
+   ]
+  },
+  "local_index": {
+   "sayi": 4,
+   "defler": [
+    "easy_install.finalize_options",
+    "easy_install.easy_install",
+    "easy_install.install_item",
+    "easy_install.process_distribution"
+   ]
+  },
+  "unpack_progress": {
+   "sayi": 1,
+   "defler": [
+    "easy_install.install_eggs"
+   ]
+  },
+  "unpack_and_compile": {
+   "sayi": 1,
+   "defler": [
+    "easy_install.install_egg"
+   ]
+  },
+  "DEFAULT_SCHEME": {
+   "sayi": 1,
+   "defler": [
+    "easy_install._expand"
+   ]
+  },
+  "INSTALL_SCHEMES": {
+   "sayi": 1,
+   "defler": [
+    "easy_install._expand"
+   ]
+  },
+  "basedir": {
+   "sayi": 3,
+   "defler": [
+    "PthDistributions.__init__",
+    "PthDistributions._load",
+    "PthDistributions.make_relative"
+   ]
+  },
+  "sitedirs": {
+   "sayi": 3,
+   "defler": [
+    "PthDistributions.__init__",
+    "PthDistributions._load",
+    "PthDistributions.add"
+   ]
+  },
+  "dirty": {
+   "sayi": 4,
+   "defler": [
+    "PthDistributions._load",
+    "PthDistributions.save",
+    "PthDistributions.add",
+    "PthDistributions.remove"
+   ]
+  },
+  "make_relative": {
+   "sayi": 1,
+   "defler": [
+    "PthDistributions.save"
+   ]
+  },
+  "dist_dir": {
+   "sayi": 4,
+   "defler": [
+    "bdist_egg.initialize_options",
+    "bdist_egg.finalize_options",
+    "rotate.initialize_options",
+    "rotate.run"
+   ]
+  },
+  "exclude_source_files": {
+   "sayi": 2,
+   "defler": [
+    "bdist_egg.initialize_options",
+    "bdist_egg.run"
+   ]
+  },
+  "keep_temp": {
+   "sayi": 2,
+   "defler": [
+    "bdist_egg.initialize_options",
+    "bdist_egg.run"
+   ]
+  },
+  "plat_name": {
+   "sayi": 2,
+   "defler": [
+    "bdist_egg.initialize_options",
+    "bdist_egg.finalize_options"
+   ]
+  },
+  "skip_build": {
+   "sayi": 3,
+   "defler": [
+    "bdist_egg.initialize_options",
+    "bdist_egg.call_command",
+    "bdist_egg.run"
+   ]
+  },
+  "ei_cmd": {
+   "sayi": 2,
+   "defler": [
+    "bdist_egg.finalize_options",
+    "bdist_egg.copy_metadata_to"
+   ]
+  },
+  "stubs": {
+   "sayi": 2,
+   "defler": [
+    "bdist_egg.run",
+    "bdist_egg.zip_safe"
+   ]
+  },
+  "prefix_option": {
+   "sayi": 2,
+   "defler": [
+    "install_egg_info.initialize_options",
+    "install_egg_info.finalize_options"
+   ]
+  },
+  "copytree": {
+   "sayi": 1,
+   "defler": [
+    "install_egg_info.run"
+   ]
+  },
+  "uninstall": {
+   "sayi": 2,
+   "defler": [
+    "develop.run",
+    "develop.initialize_options"
+   ]
+  },
+  "setup_path": {
+   "sayi": 4,
+   "defler": [
+    "develop.initialize_options",
+    "develop.finalize_options",
+    "develop.install_for_development",
+    "develop.uninstall_link"
+   ]
+  },
+  "archive_files": {
+   "sayi": 1,
+   "defler": [
+    "sdist.run"
+   ]
+  },
+  "formats": {
+   "sayi": 1,
+   "defler": [
+    "sdist._default_to_gztar"
+   ]
+  },
+  "READMES": {
+   "sayi": 2,
+   "defler": [
+    "sdist.check_readme",
+    "sdist_add_defaults._add_defaults_standards"
+   ]
+  },
+  "old_and_unmanageable": {
+   "sayi": 2,
+   "defler": [
+    "install.initialize_options",
+    "install.run"
+   ]
+  },
+  "single_version_externally_managed": {
+   "sayi": 4,
+   "defler": [
+    "install.initialize_options",
+    "install.finalize_options",
+    "install.handle_extra_path",
+    "install.run"
+   ]
+  },
+  "extra_dirs": {
+   "sayi": 1,
+   "defler": [
+    "install.handle_extra_path"
+   ]
+  },
+  "path_file": {
+   "sayi": 1,
+   "defler": [
+    "install.handle_extra_path"
+   ]
+  },
+  "global_config": {
+   "sayi": 2,
+   "defler": [
+    "option_base.initialize_options",
+    "option_base.finalize_options"
+   ]
+  },
+  "user_config": {
+   "sayi": 2,
+   "defler": [
+    "option_base.initialize_options",
+    "option_base.finalize_options"
+   ]
+  },
+  "command": {
+   "sayi": 3,
+   "defler": [
+    "setopt.initialize_options",
+    "setopt.finalize_options",
+    "setopt.run"
+   ]
+  },
+  "set_value": {
+   "sayi": 3,
+   "defler": [
+    "setopt.initialize_options",
+    "setopt.finalize_options",
+    "setopt.run"
+   ]
+  },
+  "build_clib": {
+   "sayi": 1,
+   "defler": [
+    "build_clib.build_libraries"
+   ]
+  },
+  "build_temp": {
+   "sayi": 1,
+   "defler": [
+    "build_clib.build_libraries"
+   ]
+  },
+  "compiler": {
+   "sayi": 3,
+   "defler": [
+    "build_clib.build_libraries",
+    "build_ext.setup_shlib_compiler",
+    "build_ext.build_extension"
+   ]
+  },
+  "upload_dir": {
+   "sayi": 3,
+   "defler": [
+    "upload_docs.has_sphinx",
+    "upload_docs.initialize_options",
+    "upload_docs.finalize_options"
+   ]
+  },
+  "target_dir": {
+   "sayi": 3,
+   "defler": [
+    "upload_docs.initialize_options",
+    "upload_docs.finalize_options",
+    "upload_docs.create_zipfile"
+   ]
+  },
+  "repository": {
+   "sayi": 2,
+   "defler": [
+    "upload_docs.finalize_options",
+    "upload_docs.upload_file"
+   ]
+  },
+  "show_response": {
+   "sayi": 1,
+   "defler": [
+    "upload_docs.upload_file"
+   ]
+  },
+  "vtags": {
+   "sayi": 1,
+   "defler": [
+    "InfoCommon.tagged_version"
+   ]
+  },
+  "tag_build": {
+   "sayi": 1,
+   "defler": [
+    "InfoCommon.tags"
+   ]
+  },
+  "tag_date": {
+   "sayi": 1,
+   "defler": [
+    "InfoCommon.tags"
+   ]
+  },
+  "broken_egg_info": {
+   "sayi": 2,
+   "defler": [
+    "egg_info.initialize_options",
+    "egg_info.check_broken_egg_info"
+   ]
+  },
+  "egg_version": {
+   "sayi": 2,
+   "defler": [
+    "egg_info.initialize_options",
+    "egg_info.finalize_options"
+   ]
+  },
+  "allfiles": {
+   "sayi": 1,
+   "defler": [
+    "FileList.global_include"
+   ]
+  },
+  "force_manifest": {
+   "sayi": 1,
+   "defler": [
+    "manifest_maker.initialize_options"
+   ]
+  },
+  "manifest_only": {
+   "sayi": 1,
+   "defler": [
+    "manifest_maker.initialize_options"
+   ]
+  },
+  "prune": {
+   "sayi": 1,
+   "defler": [
+    "manifest_maker.initialize_options"
+   ]
+  },
+  "use_defaults": {
+   "sayi": 1,
+   "defler": [
+    "manifest_maker.initialize_options"
+   ]
+  },
+  "template": {
+   "sayi": 3,
+   "defler": [
+    "manifest_maker.run",
+    "manifest_maker.add_defaults",
+    "UnformattedWarning.format"
+   ]
+  },
+  "exclude_package_data": {
+   "sayi": 2,
+   "defler": [
+    "build_py.finalize_options",
+    "build_py.exclude_data_files"
+   ]
+  },
+  "data_files": {
+   "sayi": 2,
+   "defler": [
+    "build_py.__getattr__",
+    "build_py.build_package_data"
+   ]
+  },
+  "build_lib": {
+   "sayi": 4,
+   "defler": [
+    "build_py._get_pkg_data_files",
+    "build_ext.copy_extensions_to_source",
+    "build_ext.finalize_options",
+    "build_ext.__get_stubs_outputs"
+   ]
+  },
+  "manifest_files": {
+   "sayi": 2,
+   "defler": [
+    "build_py.find_data_files",
+    "build_py.analyze_manifest"
+   ]
+  },
+  "packages_checked": {
+   "sayi": 2,
+   "defler": [
+    "build_py.check_package",
+    "build_py.initialize_options"
+   ]
+  },
+  "fget": {
+   "sayi": 1,
+   "defler": [
+    "NonDataProperty.__init__"
+   ]
+  },
+  "test_loader": {
+   "sayi": 3,
+   "defler": [
+    "test.initialize_options",
+    "test.finalize_options",
+    "test.run_tests"
+   ]
+  },
+  "test_module": {
+   "sayi": 2,
+   "defler": [
+    "test.initialize_options",
+    "test.finalize_options"
+   ]
+  },
+  "test_runner": {
+   "sayi": 3,
+   "defler": [
+    "test.initialize_options",
+    "test.finalize_options",
+    "test.run_tests"
+   ]
+  },
+  "test_suite": {
+   "sayi": 4,
+   "defler": [
+    "test.initialize_options",
+    "test.finalize_options",
+    "test._test_args",
+    "test.run_tests"
+   ]
+  },
+  "test_args": {
+   "sayi": 1,
+   "defler": [
+    "test._argv"
+   ]
+  },
+  "keep": {
+   "sayi": 3,
+   "defler": [
+    "rotate.initialize_options",
+    "rotate.finalize_options",
+    "rotate.run"
+   ]
+  },
+  "inplace": {
+   "sayi": 1,
+   "defler": [
+    "build_ext.run"
+   ]
+  },
+  "extensions": {
+   "sayi": 3,
+   "defler": [
+    "build_ext.copy_extensions_to_source",
+    "build_ext.finalize_options",
+    "build_ext.__get_stubs_outputs"
+   ]
+  },
+  "ext_map": {
+   "sayi": 3,
+   "defler": [
+    "build_ext.get_ext_filename",
+    "build_ext.initialize_options",
+    "build_ext.finalize_options"
+   ]
+  },
+  "shlib_compiler": {
+   "sayi": 4,
+   "defler": [
+    "build_ext.get_ext_filename",
+    "build_ext.initialize_options",
+    "build_ext.setup_shlib_compiler",
+    "build_ext.build_extension"
+   ]
+  },
+  "shlibs": {
+   "sayi": 3,
+   "defler": [
+    "build_ext.initialize_options",
+    "build_ext.finalize_options",
+    "build_ext.links_to_dynamic"
+   ]
+  },
+  "define": {
+   "sayi": 1,
+   "defler": [
+    "build_ext.setup_shlib_compiler"
+   ]
+  },
+  "force": {
+   "sayi": 1,
+   "defler": [
+    "build_ext.setup_shlib_compiler"
+   ]
+  },
+  "include_dirs": {
+   "sayi": 1,
+   "defler": [
+    "build_ext.setup_shlib_compiler"
+   ]
+  },
+  "libraries": {
+   "sayi": 1,
+   "defler": [
+    "build_ext.setup_shlib_compiler"
+   ]
+  },
+  "library_dirs": {
+   "sayi": 1,
+   "defler": [
+    "build_ext.setup_shlib_compiler"
+   ]
+  },
+  "link_objects": {
+   "sayi": 1,
+   "defler": [
+    "build_ext.setup_shlib_compiler"
+   ]
+  },
+  "rpath": {
+   "sayi": 1,
+   "defler": [
+    "build_ext.setup_shlib_compiler"
+   ]
+  },
+  "undef": {
+   "sayi": 1,
+   "defler": [
+    "build_ext.setup_shlib_compiler"
+   ]
+  },
+  "loc": {
+   "sayi": 3,
+   "defler": [
+    "ParseBaseException.__init__",
+    "ParseBaseException.__getattr__",
+    "ParseBaseException.__str__"
+   ]
+  },
+  "parserElement": {
+   "sayi": 1,
+   "defler": [
+    "ParseBaseException.__init__"
+   ]
+  },
+  "pstr": {
+   "sayi": 2,
+   "defler": [
+    "ParseBaseException.__init__",
+    "ParseBaseException.__getattr__"
+   ]
+  },
+  "column": {
+   "sayi": 4,
+   "defler": [
+    "ParseBaseException.__str__",
+    "ParseBaseException.markInputline",
+    "ParseError.__init__",
+    "ParseError.__str__"
+   ]
+  },
+  "line": {
+   "sayi": 1,
+   "defler": [
+    "ParseBaseException.markInputline"
+   ]
+  },
+  "parseElementTrace": {
+   "sayi": 2,
+   "defler": [
+    "RecursiveGrammarException.__init__",
+    "RecursiveGrammarException.__str__"
+   ]
+  },
+  "tup": {
+   "sayi": 4,
+   "defler": [
+    "_ParseResultsWithOffset.__init__",
+    "_ParseResultsWithOffset.__getitem__",
+    "_ParseResultsWithOffset.__repr__",
+    "_ParseResultsWithOffset.setOffset"
+   ]
+  },
+  "iteritems": {
+   "sayi": 1,
+   "defler": [
+    "ParseResults.asDict"
+   ]
+  },
+  "copyDefaultWhiteChars": {
+   "sayi": 3,
+   "defler": [
+    "ParserElement.__init__",
+    "ParserElement.copy",
+    "ParserElement.setWhitespaceChars"
+   ]
+  },
+  "debugActions": {
+   "sayi": 3,
+   "defler": [
+    "ParserElement.__init__",
+    "ParserElement._parseNoCache",
+    "ParserElement.setDebugActions"
+   ]
+  },
+  "failAction": {
+   "sayi": 2,
+   "defler": [
+    "ParserElement.__init__",
+    "ParserElement.setFailAction"
+   ]
+  },
+  "modalResults": {
+   "sayi": 3,
+   "defler": [
+    "ParserElement.__init__",
+    "ParserElement._parseNoCache",
+    "Combine.postParse"
+   ]
+  },
+  "resultsName": {
+   "sayi": 4,
+   "defler": [
+    "ParserElement.__init__",
+    "ParserElement._parseNoCache",
+    "Combine.postParse",
+    "Dict.postParse"
+   ]
+  },
+  "whiteChars": {
+   "sayi": 4,
+   "defler": [
+    "ParserElement.__init__",
+    "ParserElement.preParse",
+    "ParserElement.setWhitespaceChars",
+    "White.__init__"
+   ]
+  },
+  "exception": {
+   "sayi": 2,
+   "defler": [
+    "ParserElement.setName",
+    "RaiseOnErrorTokenFilter.__init__"
+   ]
+  },
+  "clear": {
+   "sayi": 1,
+   "defler": [
+    "ParserElement._UnboundedCache.__init__"
+   ]
+  },
+  "get": {
+   "sayi": 1,
+   "defler": [
+    "ParserElement._UnboundedCache.__init__"
+   ]
+  },
+  "not_in_cache": {
+   "sayi": 1,
+   "defler": [
+    "ParserElement._UnboundedCache.__init__"
+   ]
+  },
+  "set": {
+   "sayi": 1,
+   "defler": [
+    "ParserElement._UnboundedCache.__init__"
+   ]
+  },
+  "preParse": {
+   "sayi": 1,
+   "defler": [
+    "ParserElement.scanString"
+   ]
+  },
+  "firstMatchChar": {
+   "sayi": 4,
+   "defler": [
+    "Literal.__init__",
+    "Literal.parseImpl",
+    "Keyword.__init__",
+    "Keyword.parseImpl"
+   ]
+  },
+  "caseless": {
+   "sayi": 2,
+   "defler": [
+    "Keyword.__init__",
+    "Keyword.parseImpl"
+   ]
+  },
+  "caselessmatch": {
+   "sayi": 3,
+   "defler": [
+    "Keyword.__init__",
+    "Keyword.parseImpl",
+    "CaselessKeyword.parseImpl"
+   ]
+  },
+  "identChars": {
+   "sayi": 3,
+   "defler": [
+    "Keyword.__init__",
+    "Keyword.parseImpl",
+    "CaselessKeyword.parseImpl"
+   ]
+  },
+  "returnString": {
+   "sayi": 2,
+   "defler": [
+    "CaselessLiteral.__init__",
+    "CaselessLiteral.parseImpl"
+   ]
+  },
+  "match_string": {
+   "sayi": 2,
+   "defler": [
+    "CloseMatch.__init__",
+    "CloseMatch.parseImpl"
+   ]
+  },
+  "maxMismatches": {
+   "sayi": 2,
+   "defler": [
+    "CloseMatch.__init__",
+    "CloseMatch.parseImpl"
+   ]
+  },
+  "asKeyword": {
+   "sayi": 2,
+   "defler": [
+    "Word.__init__",
+    "Word.parseImpl"
+   ]
+  },
+  "bodyCharsOrig": {
+   "sayi": 2,
+   "defler": [
+    "Word.__init__",
+    "Word.__str__"
+   ]
+  },
+  "initCharsOrig": {
+   "sayi": 2,
+   "defler": [
+    "Word.__init__",
+    "Word.__str__"
+   ]
+  },
+  "reString": {
+   "sayi": 3,
+   "defler": [
+    "Word.__init__",
+    "Regex.__init__",
+    "QuotedString.__init__"
+   ]
+  },
+  "bodyChars": {
+   "sayi": 2,
+   "defler": [
+    "Word.__init__",
+    "Word.parseImpl"
+   ]
+  },
+  "initChars": {
+   "sayi": 2,
+   "defler": [
+    "Word.__init__",
+    "Word.parseImpl"
+   ]
+  },
+  "maxSpecified": {
+   "sayi": 2,
+   "defler": [
+    "Word.__init__",
+    "Word.parseImpl"
+   ]
+  },
+  "endQuoteChar": {
+   "sayi": 3,
+   "defler": [
+    "QuotedString.__init__",
+    "QuotedString.parseImpl",
+    "QuotedString.__str__"
+   ]
+  },
+  "escChar": {
+   "sayi": 2,
+   "defler": [
+    "QuotedString.__init__",
+    "QuotedString.parseImpl"
+   ]
+  },
+  "quoteChar": {
+   "sayi": 2,
+   "defler": [
+    "QuotedString.__init__",
+    "QuotedString.__str__"
+   ]
+  },
+  "convertWhitespaceEscapes": {
+   "sayi": 2,
+   "defler": [
+    "QuotedString.__init__",
+    "QuotedString.parseImpl"
+   ]
+  },
+  "endQuoteCharLen": {
+   "sayi": 2,
+   "defler": [
+    "QuotedString.__init__",
+    "QuotedString.parseImpl"
+   ]
+  },
+  "escCharReplacePattern": {
+   "sayi": 2,
+   "defler": [
+    "QuotedString.__init__",
+    "QuotedString.parseImpl"
+   ]
+  },
+  "escQuote": {
+   "sayi": 2,
+   "defler": [
+    "QuotedString.__init__",
+    "QuotedString.parseImpl"
+   ]
+  },
+  "firstQuoteChar": {
+   "sayi": 2,
+   "defler": [
+    "QuotedString.__init__",
+    "QuotedString.parseImpl"
+   ]
+  },
+  "quoteCharLen": {
+   "sayi": 2,
+   "defler": [
+    "QuotedString.__init__",
+    "QuotedString.parseImpl"
+   ]
+  },
+  "unquoteResults": {
+   "sayi": 2,
+   "defler": [
+    "QuotedString.__init__",
+    "QuotedString.parseImpl"
+   ]
+  },
+  "notChars": {
+   "sayi": 3,
+   "defler": [
+    "CharsNotIn.__init__",
+    "CharsNotIn.parseImpl",
+    "CharsNotIn.__str__"
+   ]
+  },
+  "matchWhite": {
+   "sayi": 2,
+   "defler": [
+    "White.__init__",
+    "White.parseImpl"
+   ]
+  },
+  "col": {
+   "sayi": 1,
+   "defler": [
+    "GoToColumn.__init__"
+   ]
+  },
+  "wordChars": {
+   "sayi": 4,
+   "defler": [
+    "WordStart.__init__",
+    "WordStart.parseImpl",
+    "WordEnd.__init__",
+    "WordEnd.parseImpl"
+   ]
+  },
+  "initExprGroups": {
+   "sayi": 2,
+   "defler": [
+    "Each.__init__",
+    "Each.parseImpl"
+   ]
+  },
+  "multioptionals": {
+   "sayi": 1,
+   "defler": [
+    "Each.parseImpl"
+   ]
+  },
+  "multirequired": {
+   "sayi": 1,
+   "defler": [
+    "Each.parseImpl"
+   ]
+  },
+  "opt1map": {
+   "sayi": 1,
+   "defler": [
+    "Each.parseImpl"
+   ]
+  },
+  "optionals": {
+   "sayi": 1,
+   "defler": [
+    "Each.parseImpl"
+   ]
+  },
+  "required": {
+   "sayi": 1,
+   "defler": [
+    "Each.parseImpl"
+   ]
+  },
+  "not_ender": {
+   "sayi": 2,
+   "defler": [
+    "_MultipleMatch.__init__",
+    "_MultipleMatch.parseImpl"
+   ]
+  },
+  "defaultValue": {
+   "sayi": 2,
+   "defler": [
+    "Optional.__init__",
+    "Optional.parseImpl"
+   ]
+  },
+  "asList": {
+   "sayi": 1,
+   "defler": [
+    "SkipTo.__init__"
+   ]
+  },
+  "failOn": {
+   "sayi": 2,
+   "defler": [
+    "SkipTo.__init__",
+    "SkipTo.parseImpl"
+   ]
+  },
+  "ignoreExpr": {
+   "sayi": 2,
+   "defler": [
+    "SkipTo.__init__",
+    "SkipTo.parseImpl"
+   ]
+  },
+  "includeMatch": {
+   "sayi": 2,
+   "defler": [
+    "SkipTo.__init__",
+    "SkipTo.parseImpl"
+   ]
+  },
+  "adjacent": {
+   "sayi": 2,
+   "defler": [
+    "Combine.__init__",
+    "Combine.ignore"
+   ]
+  },
+  "joinString": {
+   "sayi": 2,
+   "defler": [
+    "Combine.__init__",
+    "Combine.postParse"
+   ]
+  },
+  "callable": {
+   "sayi": 1,
+   "defler": [
+    "OnlyOnce.__init__"
+   ]
+  },
+  "called": {
+   "sayi": 3,
+   "defler": [
+    "OnlyOnce.__init__",
+    "OnlyOnce.__call__",
+    "OnlyOnce.reset"
+   ]
+  },
+  "attr": {
+   "sayi": 2,
+   "defler": [
+    "MovedAttribute.__init__",
+    "MovedAttribute._resolve"
+   ]
+  },
+  "interpreter": {
+   "sayi": 1,
+   "defler": [
+    "Tag.__eq__"
+   ]
+  },
+  "requirers": {
+   "sayi": 1,
+   "defler": [
+    "DistributionNotFound.requirers_str"
+   ]
+  },
+  "python": {
+   "sayi": 2,
+   "defler": [
+    "Environment.__init__",
+    "Environment.can_add"
+   ]
+  },
+  "cached_files": {
+   "sayi": 3,
+   "defler": [
+    "ResourceManager.__init__",
+    "ResourceManager.get_cache_path",
+    "ResourceManager.set_extraction_path"
+   ]
+  },
+  "extraction_path": {
+   "sayi": 3,
+   "defler": [
+    "ResourceManager.extraction_error",
+    "ResourceManager.get_cache_path",
+    "ResourceManager.set_extraction_path"
+   ]
+  },
+  "egg_root": {
+   "sayi": 3,
+   "defler": [
+    "EggProvider._setup_prefix",
+    "ZipProvider._parts",
+    "ZipProvider._eager_to_zip"
+   ]
+  },
+  "zip_pre": {
+   "sayi": 4,
+   "defler": [
+    "ZipProvider.__init__",
+    "ZipProvider._zipinfo_name",
+    "ZipProvider._parts",
+    "EggMetadata.__init__"
+   ]
+  },
+  "zipinfo": {
+   "sayi": 4,
+   "defler": [
+    "ZipProvider._extract_resource",
+    "ZipProvider._is_current",
+    "ZipProvider._index",
+    "ZipProvider._has"
+   ]
+  },
+  "eagers": {
+   "sayi": 1,
+   "defler": [
+    "ZipProvider._get_eager_resources"
+   ]
+  },
+  "module_name": {
+   "sayi": 3,
+   "defler": [
+    "EntryPoint.__init__",
+    "EntryPoint.__str__",
+    "EntryPoint.resolve"
+   ]
+  },
+  "precedence": {
+   "sayi": 3,
+   "defler": [
+    "Distribution.__init__",
+    "Distribution.hashcmp",
+    "Distribution.insert_on"
+   ]
+  },
+  "parsed_version": {
+   "sayi": 2,
+   "defler": [
+    "Distribution.hashcmp",
+    "Distribution.as_requirement"
+   ]
+  },
+  "PKG_INFO": {
+   "sayi": 3,
+   "defler": [
+    "Distribution.version",
+    "Distribution._get_version",
+    "DistInfoDistribution._parsed_pkg_info"
+   ]
+  },
+  "hashCmp": {
+   "sayi": 2,
+   "defler": [
+    "Requirement.__init__",
+    "Requirement.__eq__"
+   ]
+  },
+  "specs": {
+   "sayi": 1,
+   "defler": [
+    "Requirement.__init__"
+   ]
+  },
+  "unsafe_name": {
+   "sayi": 1,
+   "defler": [
+    "Requirement.__init__"
+   ]
+  },
+  "multipath": {
+   "sayi": 3,
+   "defler": [
+    "AppDirs.__init__",
+    "AppDirs.site_data_dir",
+    "AppDirs.site_config_dir"
+   ]
+  },
+  "roaming": {
+   "sayi": 3,
+   "defler": [
+    "AppDirs.__init__",
+    "AppDirs.user_data_dir",
+    "AppDirs.user_config_dir"
+   ]
+  },
+  "colno": {
+   "sayi": 1,
+   "defler": [
+    "TOMLDecodeError.__init__"
+   ]
+  },
+  "doc": {
+   "sayi": 1,
+   "defler": [
+    "TOMLDecodeError.__init__"
+   ]
+  },
+  "dict": {
+   "sayi": 2,
+   "defler": [
+    "NestedDict.__init__",
+    "NestedDict.get_or_create_nest"
+   ]
+  },
+  "subtypes": {
+   "sayi": 2,
+   "defler": [
+    "_TokenType.__init__",
+    "_TokenType.__getattr__"
+   ]
+  },
+  "data_length": {
+   "sayi": 3,
+   "defler": [
+    "Scanner.__init__",
+    "Scanner.eos",
+    "Scanner.__repr__"
+   ]
+  },
+  "last": {
+   "sayi": 2,
+   "defler": [
+    "Scanner.__init__",
+    "Scanner.scan"
+   ]
+  },
+  "start_pos": {
+   "sayi": 2,
+   "defler": [
+    "Scanner.__init__",
+    "Scanner.scan"
+   ]
+  },
+  "eos": {
+   "sayi": 2,
+   "defler": [
+    "Scanner.check",
+    "Scanner.scan"
+   ]
+  },
+  "arguments": {
+   "sayi": 1,
+   "defler": [
+    "PygmentsDoc.run"
+   ]
+  },
+  "filenames": {
+   "sayi": 4,
+   "defler": [
+    "PygmentsDoc.run",
+    "PygmentsDoc.document_lexers",
+    "PygmentsDoc.document_formatters",
+    "PygmentsDoc.document_filters"
+   ]
+  },
+  "ensurenl": {
+   "sayi": 2,
+   "defler": [
+    "Lexer.__init__",
+    "Lexer._preprocess_lexer_input"
+   ]
+  },
+  "filters": {
+   "sayi": 3,
+   "defler": [
+    "Lexer.__init__",
+    "Lexer.add_filter",
+    "Lexer.get_tokens"
+   ]
+  },
+  "stripall": {
+   "sayi": 2,
+   "defler": [
+    "Lexer.__init__",
+    "Lexer._preprocess_lexer_input"
+   ]
+  },
+  "stripnl": {
+   "sayi": 2,
+   "defler": [
+    "Lexer.__init__",
+    "Lexer._preprocess_lexer_input"
+   ]
+  },
+  "tabsize": {
+   "sayi": 2,
+   "defler": [
+    "Lexer.__init__",
+    "Lexer._preprocess_lexer_input"
+   ]
+  },
+  "language_lexer": {
+   "sayi": 2,
+   "defler": [
+    "DelegatingLexer.__init__",
+    "DelegatingLexer.get_tokens_unprocessed"
+   ]
+  },
+  "needle": {
+   "sayi": 2,
+   "defler": [
+    "DelegatingLexer.__init__",
+    "DelegatingLexer.get_tokens_unprocessed"
+   ]
+  },
+  "root_lexer": {
+   "sayi": 2,
+   "defler": [
+    "DelegatingLexer.__init__",
+    "DelegatingLexer.get_tokens_unprocessed"
+   ]
+  },
+  "suffix": {
+   "sayi": 3,
+   "defler": [
+    "words.__init__",
+    "words.get",
+    "DownloadProgressSpinner.update"
+   ]
+  },
+  "words": {
+   "sayi": 2,
+   "defler": [
+    "words.__init__",
+    "words.get"
+   ]
+  },
+  "end": {
+   "sayi": 3,
+   "defler": [
+    "LexerContext.__init__",
+    "VariableSplitter.__init__",
+    "VariableSplitter._finalize"
+   ]
+  },
+  "text": {
+   "sayi": 4,
+   "defler": [
+    "LexerContext.__init__",
+    "LexerContext.__repr__",
+    "PostgresBase.get_tokens_unprocessed",
+    "PatchedTracebackException.__init__"
+   ]
+  },
+  "full": {
+   "sayi": 3,
+   "defler": [
+    "Formatter.__init__",
+    "HtmlFormatter.format_unencoded",
+    "LatexFormatter.format_unencoded"
+   ]
+  },
+  "title": {
+   "sayi": 4,
+   "defler": [
+    "Formatter.__init__",
+    "HtmlFormatter.__init__",
+    "HtmlFormatter._wrap_full",
+    "LatexFormatter.format_unencoded"
+   ]
+  },
+  "font_size": {
+   "sayi": 4,
+   "defler": [
+    "FontManager.__init__",
+    "FontManager._create_nix",
+    "FontManager._create_mac",
+    "FontManager._create_win"
+   ]
+  },
+  "font_name": {
+   "sayi": 4,
+   "defler": [
+    "FontManager.__init__",
+    "FontManager._create_nix",
+    "FontManager._create_mac",
+    "FontManager._create_win"
+   ]
+  },
+  "variable": {
+   "sayi": 2,
+   "defler": [
+    "FontManager.__init__",
+    "FontManager.get_font"
+   ]
+  },
+  "default_image_format": {
+   "sayi": 1,
+   "defler": [
+    "ImageFormatter.__init__"
+   ]
+  },
+  "fontw": {
+   "sayi": 2,
+   "defler": [
+    "ImageFormatter.__init__",
+    "ImageFormatter._get_char_width"
+   ]
+  },
+  "line_number_chars": {
+   "sayi": 2,
+   "defler": [
+    "ImageFormatter.__init__",
+    "ImageFormatter._draw_linenumber"
+   ]
+  },
+  "line_number_pad": {
+   "sayi": 3,
+   "defler": [
+    "ImageFormatter.__init__",
+    "ImageFormatter._paint_line_number_bg",
+    "ImageFormatter.format"
+   ]
+  },
+  "line_numbers": {
+   "sayi": 3,
+   "defler": [
+    "ImageFormatter.__init__",
+    "ImageFormatter._draw_line_numbers",
+    "ImageFormatter._paint_line_number_bg"
+   ]
+  },
+  "background_color": {
+   "sayi": 2,
+   "defler": [
+    "ImageFormatter.__init__",
+    "ImageFormatter.format"
+   ]
+  },
+  "drawables": {
+   "sayi": 3,
+   "defler": [
+    "ImageFormatter.__init__",
+    "ImageFormatter._draw_text",
+    "ImageFormatter.format"
+   ]
+  },
+  "fonth": {
+   "sayi": 2,
+   "defler": [
+    "ImageFormatter.__init__",
+    "ImageFormatter._get_line_height"
+   ]
+  },
+  "image_format": {
+   "sayi": 2,
+   "defler": [
+    "ImageFormatter.__init__",
+    "ImageFormatter.format"
+   ]
+  },
+  "line_number_bg": {
+   "sayi": 2,
+   "defler": [
+    "ImageFormatter.__init__",
+    "ImageFormatter._paint_line_number_bg"
+   ]
+  },
+  "line_number_bold": {
+   "sayi": 2,
+   "defler": [
+    "ImageFormatter.__init__",
+    "ImageFormatter._draw_linenumber"
+   ]
+  },
+  "line_number_fg": {
+   "sayi": 3,
+   "defler": [
+    "ImageFormatter.__init__",
+    "ImageFormatter._draw_linenumber",
+    "ImageFormatter._paint_line_number_bg"
+   ]
+  },
+  "line_number_italic": {
+   "sayi": 2,
+   "defler": [
+    "ImageFormatter.__init__",
+    "ImageFormatter._draw_linenumber"
+   ]
+  },
+  "line_number_separator": {
+   "sayi": 2,
+   "defler": [
+    "ImageFormatter.__init__",
+    "ImageFormatter._paint_line_number_bg"
+   ]
+  },
+  "line_number_start": {
+   "sayi": 2,
+   "defler": [
+    "ImageFormatter.__init__",
+    "ImageFormatter._draw_line_numbers"
+   ]
+  },
+  "line_number_step": {
+   "sayi": 2,
+   "defler": [
+    "ImageFormatter.__init__",
+    "ImageFormatter._draw_line_numbers"
+   ]
+  },
+  "line_number_width": {
+   "sayi": 4,
+   "defler": [
+    "ImageFormatter.__init__",
+    "ImageFormatter._get_char_x",
+    "ImageFormatter._paint_line_number_bg",
+    "ImageFormatter.format"
+   ]
+  },
+  "line_pad": {
+   "sayi": 2,
+   "defler": [
+    "ImageFormatter.__init__",
+    "ImageFormatter._get_line_height"
+   ]
+  },
+  "maxcharno": {
+   "sayi": 1,
+   "defler": [
+    "ImageFormatter._create_drawables"
+   ]
+  },
+  "maxlinelength": {
+   "sayi": 2,
+   "defler": [
+    "ImageFormatter._create_drawables",
+    "ImageFormatter.format"
+   ]
+  },
+  "maxlineno": {
+   "sayi": 3,
+   "defler": [
+    "ImageFormatter._create_drawables",
+    "ImageFormatter._draw_line_numbers",
+    "ImageFormatter.format"
+   ]
+  },
+  "colorscheme": {
+   "sayi": 4,
+   "defler": [
+    "IRCFormatter.__init__",
+    "IRCFormatter.format_unencoded",
+    "TerminalFormatter.__init__",
+    "TerminalFormatter._get_color"
+   ]
+  },
+  "darkbg": {
+   "sayi": 4,
+   "defler": [
+    "IRCFormatter.__init__",
+    "IRCFormatter.format_unencoded",
+    "TerminalFormatter.__init__",
+    "TerminalFormatter._get_color"
+   ]
+  },
+  "ystep": {
+   "sayi": 2,
+   "defler": [
+    "SvgFormatter.__init__",
+    "SvgFormatter.format_unencoded"
+   ]
+  },
+  "fontfamily": {
+   "sayi": 2,
+   "defler": [
+    "SvgFormatter.__init__",
+    "SvgFormatter.format_unencoded"
+   ]
+  },
+  "linenowidth": {
+   "sayi": 2,
+   "defler": [
+    "SvgFormatter.__init__",
+    "SvgFormatter.format_unencoded"
+   ]
+  },
+  "spacehack": {
+   "sayi": 2,
+   "defler": [
+    "SvgFormatter.__init__",
+    "SvgFormatter.format_unencoded"
+   ]
+  },
+  "xoffset": {
+   "sayi": 2,
+   "defler": [
+    "SvgFormatter.__init__",
+    "SvgFormatter.format_unencoded"
+   ]
+  },
+  "yoffset": {
+   "sayi": 2,
+   "defler": [
+    "SvgFormatter.__init__",
+    "SvgFormatter.format_unencoded"
+   ]
+  },
+  "tagsfile": {
+   "sayi": 2,
+   "defler": [
+    "HtmlFormatter.__init__",
+    "HtmlFormatter._format_lines"
+   ]
+  },
+  "anchorlinenos": {
+   "sayi": 3,
+   "defler": [
+    "HtmlFormatter.__init__",
+    "HtmlFormatter._wrap_tablelinenos",
+    "HtmlFormatter._wrap_inlinelinenos"
+   ]
+  },
+  "classprefix": {
+   "sayi": 2,
+   "defler": [
+    "HtmlFormatter.__init__",
+    "HtmlFormatter._get_css_class"
+   ]
+  },
+  "cssclass": {
+   "sayi": 4,
+   "defler": [
+    "HtmlFormatter.__init__",
+    "HtmlFormatter.get_css_prefix",
+    "HtmlFormatter._wrap_tablelinenos",
+    "HtmlFormatter._wrap_div"
+   ]
+  },
+  "cssfile": {
+   "sayi": 2,
+   "defler": [
+    "HtmlFormatter.__init__",
+    "HtmlFormatter._wrap_full"
+   ]
+  },
+  "cssstyles": {
+   "sayi": 2,
+   "defler": [
+    "HtmlFormatter.__init__",
+    "HtmlFormatter._wrap_div"
+   ]
+  },
+  "debug_token_types": {
+   "sayi": 2,
+   "defler": [
+    "HtmlFormatter.__init__",
+    "HtmlFormatter._format_lines"
+   ]
+  },
+  "linenospecial": {
+   "sayi": 3,
+   "defler": [
+    "HtmlFormatter.__init__",
+    "HtmlFormatter._wrap_tablelinenos",
+    "HtmlFormatter._wrap_inlinelinenos"
+   ]
+  },
+  "lineseparator": {
+   "sayi": 2,
+   "defler": [
+    "HtmlFormatter.__init__",
+    "HtmlFormatter._format_lines"
+   ]
+  },
+  "nobackground": {
+   "sayi": 4,
+   "defler": [
+    "HtmlFormatter.__init__",
+    "HtmlFormatter.get_background_style_defs",
+    "HtmlFormatter._wrap_div",
+    "LatexFormatter.__init__"
+   ]
+  },
+  "noclobber_cssfile": {
+   "sayi": 2,
+   "defler": [
+    "HtmlFormatter.__init__",
+    "HtmlFormatter._wrap_full"
+   ]
+  },
+  "prestyles": {
+   "sayi": 2,
+   "defler": [
+    "HtmlFormatter.__init__",
+    "HtmlFormatter._wrap_pre"
+   ]
+  },
+  "span_element_openers": {
+   "sayi": 2,
+   "defler": [
+    "HtmlFormatter.__init__",
+    "HtmlFormatter._format_lines"
+   ]
+  },
+  "tagurlformat": {
+   "sayi": 2,
+   "defler": [
+    "HtmlFormatter.__init__",
+    "HtmlFormatter._format_lines"
+   ]
+  },
+  "wrapcode": {
+   "sayi": 2,
+   "defler": [
+    "HtmlFormatter.__init__",
+    "HtmlFormatter.wrap"
+   ]
+  },
+  "ttype2class": {
+   "sayi": 3,
+   "defler": [
+    "HtmlFormatter._get_css_inline_styles",
+    "HtmlFormatter._create_stylesheet",
+    "HtmlFormatter.get_background_style_defs"
+   ]
+  },
+  "class2style": {
+   "sayi": 4,
+   "defler": [
+    "HtmlFormatter._create_stylesheet",
+    "HtmlFormatter.get_token_style_defs",
+    "HtmlFormatter.get_background_style_defs",
+    "HtmlFormatter._format_lines"
+   ]
+  },
+  "monospaced": {
+   "sayi": 2,
+   "defler": [
+    "GroffFormatter.__init__",
+    "GroffFormatter._make_styles"
+   ]
+  },
+  "wrap": {
+   "sayi": 3,
+   "defler": [
+    "GroffFormatter.__init__",
+    "GroffFormatter._wrap_line",
+    "GroffFormatter.format_unencoded"
+   ]
+  },
+  "error_color": {
+   "sayi": 2,
+   "defler": [
+    "RawTokenFormatter.__init__",
+    "RawTokenFormatter.format"
+   ]
+  },
+  "compress": {
+   "sayi": 4,
+   "defler": [
+    "RawTokenFormatter.__init__",
+    "RawTokenFormatter.format",
+    "RawTokenLexer.__init__",
+    "RawTokenLexer.get_tokens"
+   ]
+  },
+  "hl_linenostart": {
+   "sayi": 1,
+   "defler": [
+    "RtfFormatter.__init__"
+   ]
+  },
+  "lineno_color": {
+   "sayi": 3,
+   "defler": [
+    "RtfFormatter.__init__",
+    "RtfFormatter._create_color_mapping",
+    "RtfFormatter._lineno_template"
+   ]
+  },
+  "fontface": {
+   "sayi": 2,
+   "defler": [
+    "RtfFormatter.__init__",
+    "RtfFormatter._rtf_header"
+   ]
+  },
+  "lineno_fontsize": {
+   "sayi": 2,
+   "defler": [
+    "RtfFormatter.__init__",
+    "RtfFormatter._lineno_template"
+   ]
+  },
+  "lineno_padding": {
+   "sayi": 2,
+   "defler": [
+    "RtfFormatter.__init__",
+    "RtfFormatter._lineno_template"
+   ]
+  },
+  "escapeinside": {
+   "sayi": 2,
+   "defler": [
+    "LatexFormatter.__init__",
+    "LatexFormatter.format_unencoded"
+   ]
+  },
+  "commandprefix": {
+   "sayi": 4,
+   "defler": [
+    "LatexFormatter.__init__",
+    "LatexFormatter._create_stylesheet",
+    "LatexFormatter.get_style_defs",
+    "LatexFormatter.format_unencoded"
+   ]
+  },
+  "docclass": {
+   "sayi": 2,
+   "defler": [
+    "LatexFormatter.__init__",
+    "LatexFormatter.format_unencoded"
+   ]
+  },
+  "envname": {
+   "sayi": 2,
+   "defler": [
+    "LatexFormatter.__init__",
+    "LatexFormatter.format_unencoded"
+   ]
+  },
+  "left": {
+   "sayi": 4,
+   "defler": [
+    "LatexFormatter.__init__",
+    "LatexFormatter.format_unencoded",
+    "LatexEmbeddedLexer.__init__",
+    "LatexEmbeddedLexer._find_escape_tokens"
+   ]
+  },
+  "mathescape": {
+   "sayi": 2,
+   "defler": [
+    "LatexFormatter.__init__",
+    "LatexFormatter.format_unencoded"
+   ]
+  },
+  "preamble": {
+   "sayi": 2,
+   "defler": [
+    "LatexFormatter.__init__",
+    "LatexFormatter.format_unencoded"
+   ]
+  },
+  "right": {
+   "sayi": 4,
+   "defler": [
+    "LatexFormatter.__init__",
+    "LatexFormatter.format_unencoded",
+    "LatexEmbeddedLexer.__init__",
+    "LatexEmbeddedLexer._find_escape_tokens"
+   ]
+  },
+  "texcomments": {
+   "sayi": 2,
+   "defler": [
+    "LatexFormatter.__init__",
+    "LatexFormatter.format_unencoded"
+   ]
+  },
+  "verboptions": {
+   "sayi": 2,
+   "defler": [
+    "LatexFormatter.__init__",
+    "LatexFormatter.format_unencoded"
+   ]
+  },
+  "cmd2def": {
+   "sayi": 2,
+   "defler": [
+    "LatexFormatter._create_stylesheet",
+    "LatexFormatter.get_style_defs"
+   ]
+  },
+  "ttype2name": {
+   "sayi": 2,
+   "defler": [
+    "LatexFormatter._create_stylesheet",
+    "LatexFormatter.format_unencoded"
+   ]
+  },
+  "lang": {
+   "sayi": 3,
+   "defler": [
+    "LatexEmbeddedLexer.__init__",
+    "LatexEmbeddedLexer.get_tokens_unprocessed",
+    "LatexEmbeddedLexer._find_safe_escape_tokens"
+   ]
+  },
+  "bg": {
+   "sayi": 4,
+   "defler": [
+    "EscapeSequence.__init__",
+    "EscapeSequence.color_string",
+    "EscapeSequence.true_color_string",
+    "EscapeSequence.reset_string"
+   ]
+  },
+  "bold": {
+   "sayi": 4,
+   "defler": [
+    "EscapeSequence.__init__",
+    "EscapeSequence.color_string",
+    "EscapeSequence.true_color_string",
+    "EscapeSequence.reset_string"
+   ]
+  },
+  "fg": {
+   "sayi": 4,
+   "defler": [
+    "EscapeSequence.__init__",
+    "EscapeSequence.color_string",
+    "EscapeSequence.true_color_string",
+    "EscapeSequence.reset_string"
+   ]
+  },
+  "italic": {
+   "sayi": 4,
+   "defler": [
+    "EscapeSequence.__init__",
+    "EscapeSequence.color_string",
+    "EscapeSequence.true_color_string",
+    "EscapeSequence.reset_string"
+   ]
+  },
+  "underline": {
+   "sayi": 4,
+   "defler": [
+    "EscapeSequence.__init__",
+    "EscapeSequence.color_string",
+    "EscapeSequence.true_color_string",
+    "EscapeSequence.reset_string"
+   ]
+  },
+  "best_match": {
+   "sayi": 2,
+   "defler": [
+    "Terminal256Formatter.__init__",
+    "Terminal256Formatter._color_index"
+   ]
+  },
+  "style_string": {
+   "sayi": 4,
+   "defler": [
+    "Terminal256Formatter.__init__",
+    "Terminal256Formatter._setup_styles",
+    "Terminal256Formatter.format_unencoded",
+    "TerminalTrueColorFormatter._setup_styles"
+   ]
+  },
+  "usebold": {
+   "sayi": 3,
+   "defler": [
+    "Terminal256Formatter.__init__",
+    "Terminal256Formatter._setup_styles",
+    "TerminalTrueColorFormatter._setup_styles"
+   ]
+  },
+  "useitalic": {
+   "sayi": 3,
+   "defler": [
+    "Terminal256Formatter.__init__",
+    "Terminal256Formatter._setup_styles",
+    "TerminalTrueColorFormatter._setup_styles"
+   ]
+  },
+  "useunderline": {
+   "sayi": 3,
+   "defler": [
+    "Terminal256Formatter.__init__",
+    "Terminal256Formatter._setup_styles",
+    "TerminalTrueColorFormatter._setup_styles"
+   ]
+  },
+  "xterm_colors": {
+   "sayi": 3,
+   "defler": [
+    "Terminal256Formatter.__init__",
+    "Terminal256Formatter._build_color_table",
+    "Terminal256Formatter._closest_color"
+   ]
+  },
+  "tag_re": {
+   "sayi": 2,
+   "defler": [
+    "CodeTagFilter.__init__",
+    "CodeTagFilter.filter"
+   ]
+  },
+  "lang_map": {
+   "sayi": 1,
+   "defler": [
+    "SymbolFilter.__init__"
+   ]
+  },
+  "symbols": {
+   "sayi": 2,
+   "defler": [
+    "SymbolFilter.__init__",
+    "SymbolFilter.filter"
+   ]
+  },
+  "convert": {
+   "sayi": 1,
+   "defler": [
+    "KeywordCaseFilter.__init__"
+   ]
+  },
+  "names": {
+   "sayi": 2,
+   "defler": [
+    "NameHighlightFilter.__init__",
+    "NameHighlightFilter.filter"
+   ]
+  },
+  "tokentype": {
+   "sayi": 2,
+   "defler": [
+    "NameHighlightFilter.__init__",
+    "NameHighlightFilter.filter"
+   ]
+  },
+  "newlines": {
+   "sayi": 2,
+   "defler": [
+    "VisibleWhitespaceFilter.__init__",
+    "VisibleWhitespaceFilter.filter"
+   ]
+  },
+  "tabs": {
+   "sayi": 2,
+   "defler": [
+    "VisibleWhitespaceFilter.__init__",
+    "VisibleWhitespaceFilter.filter"
+   ]
+  },
+  "wstt": {
+   "sayi": 2,
+   "defler": [
+    "VisibleWhitespaceFilter.__init__",
+    "VisibleWhitespaceFilter.filter"
+   ]
+  },
+  "spaces": {
+   "sayi": 1,
+   "defler": [
+    "VisibleWhitespaceFilter.filter"
+   ]
+  },
+  "WHITESPACE": {
+   "sayi": 2,
+   "defler": [
+    "TNTLexer.whitespace",
+    "TNTLexer.get_tokens_unprocessed"
+   ]
+  },
+  "PRIMES": {
+   "sayi": 1,
+   "defler": [
+    "TNTLexer.variable"
+   ]
+  },
+  "VARIABLES": {
+   "sayi": 2,
+   "defler": [
+    "TNTLexer.variable",
+    "TNTLexer.term"
+   ]
+  },
+  "OPERATORS": {
+   "sayi": 1,
+   "defler": [
+    "TNTLexer.term"
+   ]
+  },
+  "LOGIC": {
+   "sayi": 1,
+   "defler": [
+    "TNTLexer.formula"
+   ]
+  },
+  "NEGATORS": {
+   "sayi": 1,
+   "defler": [
+    "TNTLexer.formula"
+   ]
+  },
+  "QUANTIFIERS": {
+   "sayi": 1,
+   "defler": [
+    "TNTLexer.formula"
+   ]
+  },
+  "RULES": {
+   "sayi": 1,
+   "defler": [
+    "TNTLexer.rule"
+   ]
+  },
+  "LINENOS": {
+   "sayi": 1,
+   "defler": [
+    "TNTLexer.lineno"
+   ]
+  },
+  "NUMBERS": {
+   "sayi": 2,
+   "defler": [
+    "TNTLexer.lineno",
+    "TNTLexer.get_tokens_unprocessed"
+   ]
+  },
+  "COMMENT": {
+   "sayi": 1,
+   "defler": [
+    "TNTLexer.get_tokens_unprocessed"
+   ]
+  },
+  "preproc_stack": {
+   "sayi": 1,
+   "defler": [
+    "HaxeLexer.preproc_callback"
+   ]
+  },
+  "dialects": {
+   "sayi": 3,
+   "defler": [
+    "Modula2Lexer.__init__",
+    "Modula2Lexer.set_dialect",
+    "Modula2Lexer.get_dialect_from_dialect_tag"
+   ]
+  },
+  "algol_publication_mode": {
+   "sayi": 2,
+   "defler": [
+    "Modula2Lexer.__init__",
+    "Modula2Lexer.get_tokens_unprocessed"
+   ]
+  },
+  "dialect_set_by_tag": {
+   "sayi": 2,
+   "defler": [
+    "Modula2Lexer.__init__",
+    "Modula2Lexer.get_tokens_unprocessed"
+   ]
+  },
+  "treat_stdlib_adts_as_builtins": {
+   "sayi": 2,
+   "defler": [
+    "Modula2Lexer.__init__",
+    "Modula2Lexer.get_tokens_unprocessed"
+   ]
+  },
+  "builtins_db": {
+   "sayi": 1,
+   "defler": [
+    "Modula2Lexer.set_dialect"
+   ]
+  },
+  "lexemes_to_reject_db": {
+   "sayi": 1,
+   "defler": [
+    "Modula2Lexer.set_dialect"
+   ]
+  },
+  "pseudo_builtins_db": {
+   "sayi": 1,
+   "defler": [
+    "Modula2Lexer.set_dialect"
+   ]
+  },
+  "reserved_words_db": {
+   "sayi": 1,
+   "defler": [
+    "Modula2Lexer.set_dialect"
+   ]
+  },
+  "stdlib_adts_db": {
+   "sayi": 1,
+   "defler": [
+    "Modula2Lexer.set_dialect"
+   ]
+  },
+  "stdlib_constants_db": {
+   "sayi": 1,
+   "defler": [
+    "Modula2Lexer.set_dialect"
+   ]
+  },
+  "stdlib_modules_db": {
+   "sayi": 1,
+   "defler": [
+    "Modula2Lexer.set_dialect"
+   ]
+  },
+  "stdlib_procedures_db": {
+   "sayi": 1,
+   "defler": [
+    "Modula2Lexer.set_dialect"
+   ]
+  },
+  "stdlib_types_db": {
+   "sayi": 1,
+   "defler": [
+    "Modula2Lexer.set_dialect"
+   ]
+  },
+  "stdlib_variables_db": {
+   "sayi": 1,
+   "defler": [
+    "Modula2Lexer.set_dialect"
+   ]
+  },
+  "adts": {
+   "sayi": 2,
+   "defler": [
+    "Modula2Lexer.set_dialect",
+    "Modula2Lexer.get_tokens_unprocessed"
+   ]
+  },
+  "constants": {
+   "sayi": 3,
+   "defler": [
+    "Modula2Lexer.set_dialect",
+    "Modula2Lexer.get_tokens_unprocessed",
+    "JsonLexer.get_tokens_unprocessed"
+   ]
+  },
+  "dialect": {
+   "sayi": 2,
+   "defler": [
+    "Modula2Lexer.set_dialect",
+    "Modula2Lexer.get_tokens_unprocessed"
+   ]
+  },
+  "lexemes_to_reject": {
+   "sayi": 2,
+   "defler": [
+    "Modula2Lexer.set_dialect",
+    "Modula2Lexer.get_tokens_unprocessed"
+   ]
+  },
+  "modules": {
+   "sayi": 2,
+   "defler": [
+    "Modula2Lexer.set_dialect",
+    "Modula2Lexer.get_tokens_unprocessed"
+   ]
+  },
+  "procedures": {
+   "sayi": 2,
+   "defler": [
+    "Modula2Lexer.set_dialect",
+    "Modula2Lexer.get_tokens_unprocessed"
+   ]
+  },
+  "pseudo_builtins": {
+   "sayi": 2,
+   "defler": [
+    "Modula2Lexer.set_dialect",
+    "Modula2Lexer.get_tokens_unprocessed"
+   ]
+  },
+  "reserved_words": {
+   "sayi": 2,
+   "defler": [
+    "Modula2Lexer.set_dialect",
+    "Modula2Lexer.get_tokens_unprocessed"
+   ]
+  },
+  "types": {
+   "sayi": 3,
+   "defler": [
+    "Modula2Lexer.set_dialect",
+    "Modula2Lexer.get_tokens_unprocessed",
+    "FreeFemLexer.get_tokens_unprocessed"
+   ]
+  },
+  "builtin_classes": {
+   "sayi": 2,
+   "defler": [
+    "CommonLispLexer.__init__",
+    "CommonLispLexer.get_tokens_unprocessed"
+   ]
+  },
+  "builtin_function": {
+   "sayi": 2,
+   "defler": [
+    "CommonLispLexer.__init__",
+    "CommonLispLexer.get_tokens_unprocessed"
+   ]
+  },
+  "builtin_types": {
+   "sayi": 2,
+   "defler": [
+    "CommonLispLexer.__init__",
+    "CommonLispLexer.get_tokens_unprocessed"
+   ]
+  },
+  "declarations": {
+   "sayi": 2,
+   "defler": [
+    "CommonLispLexer.__init__",
+    "CommonLispLexer.get_tokens_unprocessed"
+   ]
+  },
+  "lambda_list_keywords": {
+   "sayi": 2,
+   "defler": [
+    "CommonLispLexer.__init__",
+    "CommonLispLexer.get_tokens_unprocessed"
+   ]
+  },
+  "macros": {
+   "sayi": 2,
+   "defler": [
+    "CommonLispLexer.__init__",
+    "CommonLispLexer.get_tokens_unprocessed"
+   ]
+  },
+  "special_forms": {
+   "sayi": 2,
+   "defler": [
+    "CommonLispLexer.__init__",
+    "CommonLispLexer.get_tokens_unprocessed"
+   ]
+  },
+  "DECLARATIONS": {
+   "sayi": 1,
+   "defler": [
+    "ShenLexer._process_declarations"
+   ]
+  },
+  "BUILTINS_ANYWHERE": {
+   "sayi": 1,
+   "defler": [
+    "ShenLexer._process_symbols"
+   ]
+  },
+  "MAPPINGS": {
+   "sayi": 1,
+   "defler": [
+    "ShenLexer._process_symbols"
+   ]
+  },
+  "highlight_x": {
+   "sayi": 2,
+   "defler": [
+    "EmailHeaderLexer.__init__",
+    "EmailHeaderLexer.get_x_header_tokens"
+   ]
+  },
+  "boundary": {
+   "sayi": 3,
+   "defler": [
+    "MIMELexer.__init__",
+    "MIMELexer.get_body_tokens",
+    "MIMELexer.get_content_type_subtokens"
+   ]
+  },
+  "content_transfer_encoding": {
+   "sayi": 3,
+   "defler": [
+    "MIMELexer.__init__",
+    "MIMELexer.get_bodypart_tokens",
+    "MIMELexer.store_content_transfer_encoding"
+   ]
+  },
+  "max_nested_level": {
+   "sayi": 2,
+   "defler": [
+    "MIMELexer.__init__",
+    "MIMELexer.get_bodypart_tokens"
+   ]
+  },
+  "attention_headers": {
+   "sayi": 1,
+   "defler": [
+    "MIMELexer.get_header_tokens"
+   ]
+  },
+  "start_state": {
+   "sayi": 2,
+   "defler": [
+    "TypstLexer.__init__",
+    "TypstLexer.get_tokens_unprocessed"
+   ]
+  },
+  "EXTRA_KEYWORDS": {
+   "sayi": 4,
+   "defler": [
+    "NumPyLexer.get_tokens_unprocessed",
+    "XsltLexer.get_tokens_unprocessed",
+    "SlurmBashLexer.get_tokens_unprocessed",
+    "CryptolLexer.get_tokens_unprocessed"
+   ]
+  },
+  "block_scalar_indent": {
+   "sayi": 1,
+   "defler": [
+    "YamlLexerContext.__init__"
+   ]
+  },
+  "indent": {
+   "sayi": 3,
+   "defler": [
+    "YamlLexerContext.__init__",
+    "TagTracer.__init__",
+    "TagTracer._format_message"
+   ]
+  },
+  "indent_stack": {
+   "sayi": 1,
+   "defler": [
+    "YamlLexerContext.__init__"
+   ]
+  },
+  "next_indent": {
+   "sayi": 1,
+   "defler": [
+    "YamlLexerContext.__init__"
+   ]
+  },
+  "floats": {
+   "sayi": 1,
+   "defler": [
+    "JsonLexer.get_tokens_unprocessed"
+   ]
+  },
+  "hexadecimals": {
+   "sayi": 1,
+   "defler": [
+    "JsonLexer.get_tokens_unprocessed"
+   ]
+  },
+  "integers": {
+   "sayi": 1,
+   "defler": [
+    "JsonLexer.get_tokens_unprocessed"
+   ]
+  },
+  "punctuations": {
+   "sayi": 1,
+   "defler": [
+    "JsonLexer.get_tokens_unprocessed"
+   ]
+  },
+  "whitespaces": {
+   "sayi": 1,
+   "defler": [
+    "JsonLexer.get_tokens_unprocessed"
+   ]
+  },
+  "json_ld_keywords": {
+   "sayi": 1,
+   "defler": [
+    "JsonLdLexer.get_tokens_unprocessed"
+   ]
+  },
+  "functions": {
+   "sayi": 4,
+   "defler": [
+    "DylanLexer.get_tokens_unprocessed",
+    "CudaLexer.get_tokens_unprocessed",
+    "ArduinoLexer.get_tokens_unprocessed",
+    "FreeFemLexer.get_tokens_unprocessed"
+   ]
+  },
+  "operators": {
+   "sayi": 3,
+   "defler": [
+    "DylanLexer.get_tokens_unprocessed",
+    "ArduinoLexer.get_tokens_unprocessed",
+    "FreeFemLexer.get_tokens_unprocessed"
+   ]
+  },
+  "aj_inter_type": {
+   "sayi": 1,
+   "defler": [
+    "AspectJLexer.get_tokens_unprocessed"
+   ]
+  },
+  "aj_inter_type_annotation": {
+   "sayi": 1,
+   "defler": [
+    "AspectJLexer.get_tokens_unprocessed"
+   ]
+  },
+  "aj_keywords": {
+   "sayi": 1,
+   "defler": [
+    "AspectJLexer.get_tokens_unprocessed"
+   ]
+  },
+  "ruby_lexer": {
+   "sayi": 2,
+   "defler": [
+    "ErbLexer.__init__",
+    "ErbLexer.get_tokens_unprocessed"
+   ]
+  },
+  "c11highlighting": {
+   "sayi": 2,
+   "defler": [
+    "CFamilyLexer.__init__",
+    "CFamilyLexer.get_tokens_unprocessed"
+   ]
+  },
+  "c99highlighting": {
+   "sayi": 2,
+   "defler": [
+    "CFamilyLexer.__init__",
+    "CFamilyLexer.get_tokens_unprocessed"
+   ]
+  },
+  "platformhighlighting": {
+   "sayi": 2,
+   "defler": [
+    "CFamilyLexer.__init__",
+    "CFamilyLexer.get_tokens_unprocessed"
+   ]
+  },
+  "stdlibhighlighting": {
+   "sayi": 2,
+   "defler": [
+    "CFamilyLexer.__init__",
+    "CFamilyLexer.get_tokens_unprocessed"
+   ]
+  },
+  "c11_atomic_types": {
+   "sayi": 1,
+   "defler": [
+    "CFamilyLexer.get_tokens_unprocessed"
+   ]
+  },
+  "c99_types": {
+   "sayi": 1,
+   "defler": [
+    "CFamilyLexer.get_tokens_unprocessed"
+   ]
+  },
+  "linux_types": {
+   "sayi": 1,
+   "defler": [
+    "CFamilyLexer.get_tokens_unprocessed"
+   ]
+  },
+  "stdlib_types": {
+   "sayi": 1,
+   "defler": [
+    "CFamilyLexer.get_tokens_unprocessed"
+   ]
+  },
+  "disabledmodules": {
+   "sayi": 1,
+   "defler": [
+    "PhpLexer.__init__"
+   ]
+  },
+  "funcnamehighlighting": {
+   "sayi": 1,
+   "defler": [
+    "PhpLexer.__init__"
+   ]
+  },
+  "startinline": {
+   "sayi": 2,
+   "defler": [
+    "PhpLexer.__init__",
+    "PhpLexer.get_tokens_unprocessed"
+   ]
+  },
+  "r_comment": {
+   "sayi": 1,
+   "defler": [
+    "MakefileLexer.get_tokens_unprocessed"
+   ]
+  },
+  "r_special": {
+   "sayi": 1,
+   "defler": [
+    "MakefileLexer.get_tokens_unprocessed"
+   ]
+  },
+  "handle_annotateds": {
+   "sayi": 2,
+   "defler": [
+    "ArturoLexer.__init__",
+    "ArturoLexer.handle_annotated_strings"
+   ]
+  },
+  "disabled_modules": {
+   "sayi": 1,
+   "defler": [
+    "LuaLexer.__init__"
+   ]
+  },
+  "func_name_highlighting": {
+   "sayi": 1,
+   "defler": [
+    "LuaLexer.__init__"
+   ]
+  },
+  "additional_builtins": {
+   "sayi": 1,
+   "defler": [
+    "LuauLexer.__init__"
+   ]
+  },
+  "disabled_builtins": {
+   "sayi": 1,
+   "defler": [
+    "LuauLexer.__init__"
+   ]
+  },
+  "include_luau_builtins": {
+   "sayi": 1,
+   "defler": [
+    "LuauLexer.__init__"
+   ]
+  },
+  "include_roblox_builtins": {
+   "sayi": 1,
+   "defler": [
+    "LuauLexer.__init__"
+   ]
+  },
+  "body_lexer": {
+   "sayi": 2,
+   "defler": [
+    "NotmuchLexer._highlight_code",
+    "NotmuchLexer.__init__"
+   ]
+  },
+  "set_test_template": {
+   "sayi": 1,
+   "defler": [
+    "TestCaseTable._tokenize"
+   ]
+  },
+  "identifier": {
+   "sayi": 2,
+   "defler": [
+    "VariableSplitter.__init__",
+    "VariableSplitter._finalize"
+   ]
+  },
+  "index": {
+   "sayi": 3,
+   "defler": [
+    "VariableSplitter.__init__",
+    "VariableSplitter._finalize",
+    "DownloadProgressMixin.downloaded"
+   ]
+  },
+  "execution_confs": {
+   "sayi": 1,
+   "defler": [
+    "CudaLexer.get_tokens_unprocessed"
+   ]
+  },
+  "function_qualifiers": {
+   "sayi": 1,
+   "defler": [
+    "CudaLexer.get_tokens_unprocessed"
+   ]
+  },
+  "variable_qualifiers": {
+   "sayi": 1,
+   "defler": [
+    "CudaLexer.get_tokens_unprocessed"
+   ]
+  },
+  "vector_types": {
+   "sayi": 1,
+   "defler": [
+    "CudaLexer.get_tokens_unprocessed"
+   ]
+  },
+  "structure": {
+   "sayi": 1,
+   "defler": [
+    "ArduinoLexer.get_tokens_unprocessed"
+   ]
+  },
+  "suppress_highlight": {
+   "sayi": 2,
+   "defler": [
+    "ArduinoLexer.get_tokens_unprocessed",
+    "FreeFemLexer.get_tokens_unprocessed"
+   ]
+  },
+  "lexer": {
+   "sayi": 2,
+   "defler": [
+    "PortugolLexer.__init__",
+    "PortugolLexer.get_tokens_unprocessed"
+   ]
+  },
+  "BUILTIN_UNITS": {
+   "sayi": 1,
+   "defler": [
+    "DelphiLexer.__init__"
+   ]
+  },
+  "DELPHI_KEYWORDS": {
+   "sayi": 1,
+   "defler": [
+    "DelphiLexer.__init__"
+   ]
+  },
+  "FREE_PASCAL_KEYWORDS": {
+   "sayi": 1,
+   "defler": [
+    "DelphiLexer.__init__"
+   ]
+  },
+  "PORTUGOL_BUILTIN_TYPES": {
+   "sayi": 2,
+   "defler": [
+    "DelphiLexer.__init__",
+    "DelphiLexer.get_tokens_unprocessed"
+   ]
+  },
+  "PORTUGOL_KEYWORDS": {
+   "sayi": 1,
+   "defler": [
+    "DelphiLexer.__init__"
+   ]
+  },
+  "TURBO_PASCAL_KEYWORDS": {
+   "sayi": 1,
+   "defler": [
+    "DelphiLexer.__init__"
+   ]
+  },
+  "is_portugol": {
+   "sayi": 2,
+   "defler": [
+    "DelphiLexer.__init__",
+    "DelphiLexer.get_tokens_unprocessed"
+   ]
+  },
+  "ASM_INSTRUCTIONS": {
+   "sayi": 1,
+   "defler": [
+    "DelphiLexer.get_tokens_unprocessed"
+   ]
+  },
+  "ASM_REGISTERS": {
+   "sayi": 1,
+   "defler": [
+    "DelphiLexer.get_tokens_unprocessed"
+   ]
+  },
+  "BLOCK_KEYWORDS": {
+   "sayi": 1,
+   "defler": [
+    "DelphiLexer.get_tokens_unprocessed"
+   ]
+  },
+  "BUILTIN_TYPES": {
+   "sayi": 1,
+   "defler": [
+    "DelphiLexer.get_tokens_unprocessed"
+   ]
+  },
+  "DIRECTIVES": {
+   "sayi": 1,
+   "defler": [
+    "DelphiLexer.get_tokens_unprocessed"
+   ]
+  },
+  "FUNCTION_MODIFIERS": {
+   "sayi": 1,
+   "defler": [
+    "DelphiLexer.get_tokens_unprocessed"
+   ]
+  },
+  "smhighlighting": {
+   "sayi": 2,
+   "defler": [
+    "SourcePawnLexer.__init__",
+    "SourcePawnLexer.get_tokens_unprocessed"
+   ]
+  },
+  "SM_TYPES": {
+   "sayi": 1,
+   "defler": [
+    "SourcePawnLexer.get_tokens_unprocessed"
+   ]
+  },
+  "tokens": {
+   "sayi": 4,
+   "defler": [
+    "CSharpLexer.__init__",
+    "NemerleLexer.__init__",
+    "Scanner.__init__",
+    "Scanner.accept"
+   ]
+  },
+  "builtinshighlighting": {
+   "sayi": 1,
+   "defler": [
+    "LassoLexer.__init__"
+   ]
+  },
+  "requiredelimiters": {
+   "sayi": 2,
+   "defler": [
+    "LassoLexer.__init__",
+    "LassoLexer.get_tokens_unprocessed"
+   ]
+  },
+  "fespaces": {
+   "sayi": 1,
+   "defler": [
+    "FreeFemLexer.get_tokens_unprocessed"
+   ]
+  },
+  "parameters": {
+   "sayi": 1,
+   "defler": [
+    "FreeFemLexer.get_tokens_unprocessed"
+   ]
+  },
+  "preprocessor": {
+   "sayi": 1,
+   "defler": [
+    "FreeFemLexer.get_tokens_unprocessed"
+   ]
+  },
+  "baselexer": {
+   "sayi": 2,
+   "defler": [
+    "LiterateLexer.__init__",
+    "LiterateLexer.get_tokens_unprocessed"
+   ]
+  },
+  "bird_re": {
+   "sayi": 1,
+   "defler": [
+    "LiterateLexer.get_tokens_unprocessed"
+   ]
+  },
+  "alphanumid_reserved": {
+   "sayi": 3,
+   "defler": [
+    "SMLLexer.long_id_callback",
+    "SMLLexer.end_id_callback",
+    "SMLLexer.id_callback"
+   ]
+  },
+  "symbolicid_reserved": {
+   "sayi": 2,
+   "defler": [
+    "SMLLexer.end_id_callback",
+    "SMLLexer.id_callback"
+   ]
+  },
+  "BUILTIN": {
+   "sayi": 1,
+   "defler": [
+    "ElixirLexer.get_tokens_unprocessed"
+   ]
+  },
+  "BUILTIN_DECLARATION": {
+   "sayi": 1,
+   "defler": [
+    "ElixirLexer.get_tokens_unprocessed"
+   ]
+  },
+  "BUILTIN_NAMESPACE": {
+   "sayi": 1,
+   "defler": [
+    "ElixirLexer.get_tokens_unprocessed"
+   ]
+  },
+  "CONSTANT": {
+   "sayi": 1,
+   "defler": [
+    "ElixirLexer.get_tokens_unprocessed"
+   ]
+  },
+  "KEYWORD": {
+   "sayi": 1,
+   "defler": [
+    "ElixirLexer.get_tokens_unprocessed"
+   ]
+  },
+  "KEYWORD_OPERATOR": {
+   "sayi": 1,
+   "defler": [
+    "ElixirLexer.get_tokens_unprocessed"
+   ]
+  },
+  "PSEUDO_VAR": {
+   "sayi": 1,
+   "defler": [
+    "ElixirLexer.get_tokens_unprocessed"
+   ]
+  },
+  "iter": {
+   "sayi": 2,
+   "defler": [
+    "lookahead.__init__",
+    "lookahead.__next__"
+   ]
+  },
+  "tags": {
+   "sayi": 3,
+   "defler": [
+    "TagTracerSub.__init__",
+    "TagTracerSub.__call__",
+    "TagTracerSub.get"
+   ]
+  },
+  "hookwrapper": {
+   "sayi": 1,
+   "defler": [
+    "HookImpl.__init__"
+   ]
+  },
+  "kwargnames": {
+   "sayi": 2,
+   "defler": [
+    "HookImpl.__init__",
+    "HookSpec.__init__"
+   ]
+  },
+  "optionalhook": {
+   "sayi": 1,
+   "defler": [
+    "HookImpl.__init__"
+   ]
+  },
+  "opts": {
+   "sayi": 3,
+   "defler": [
+    "HookImpl.__init__",
+    "HookSpec.__init__",
+    "ParsedLine.__init__"
+   ]
+  },
+  "plugin": {
+   "sayi": 3,
+   "defler": [
+    "HookImpl.__init__",
+    "HookImpl.__repr__",
+    "PluginValidationError.__init__"
+   ]
+  },
+  "plugin_name": {
+   "sayi": 2,
+   "defler": [
+    "HookImpl.__init__",
+    "HookImpl.__repr__"
+   ]
+  },
+  "tryfirst": {
+   "sayi": 1,
+   "defler": [
+    "HookImpl.__init__"
+   ]
+  },
+  "trylast": {
+   "sayi": 1,
+   "defler": [
+    "HookImpl.__init__"
+   ]
+  },
+  "wrapper": {
+   "sayi": 1,
+   "defler": [
+    "HookImpl.__init__"
+   ]
+  },
+  "namespace": {
+   "sayi": 1,
+   "defler": [
+    "HookSpec.__init__"
+   ]
+  },
+  "warn_on_impl": {
+   "sayi": 1,
+   "defler": [
+    "HookSpec.__init__"
+   ]
+  },
+  "warn_on_impl_args": {
+   "sayi": 1,
+   "defler": [
+    "HookSpec.__init__"
+   ]
+  },
+  "allowed_formats": {
+   "sayi": 2,
+   "defler": [
+    "Cache.__init__",
+    "Cache._get_candidates"
+   ]
+  },
+  "cache_dir": {
+   "sayi": 4,
+   "defler": [
+    "Cache.__init__",
+    "Cache._get_candidates",
+    "SimpleWheelCache.get_path_for_link_legacy",
+    "SimpleWheelCache.get_path_for_link"
+   ]
+  },
+  "persistent": {
+   "sayi": 1,
+   "defler": [
+    "CacheEntry.__init__"
+   ]
+  },
+  "metadata_name": {
+   "sayi": 2,
+   "defler": [
+    "NoneMetadataError.__init__",
+    "NoneMetadataError.__str__"
+   ]
+  },
+  "response": {
+   "sayi": 1,
+   "defler": [
+    "NetworkConnectionError.__init__"
+   ]
+  },
+  "error_msg": {
+   "sayi": 2,
+   "defler": [
+    "NetworkConnectionError.__init__",
+    "NetworkConnectionError.__str__"
+   ]
+  },
+  "built": {
+   "sayi": 2,
+   "defler": [
+    "MetadataInconsistent.__init__",
+    "MetadataInconsistent.__str__"
+   ]
+  },
+  "ireq": {
+   "sayi": 2,
+   "defler": [
+    "MetadataInconsistent.__init__",
+    "MetadataInconsistent.__str__"
+   ]
+  },
+  "returncode": {
+   "sayi": 3,
+   "defler": [
+    "InstallationSubprocessError.__init__",
+    "InstallationSubprocessError.__str__",
+    "Exit.__init__"
+   ]
+  },
+  "head": {
+   "sayi": 1,
+   "defler": [
+    "HashError.__str__"
+   ]
+  },
+  "gotten_hash": {
+   "sayi": 2,
+   "defler": [
+    "HashMissing.__init__",
+    "HashMissing.body"
+   ]
+  },
+  "gots": {
+   "sayi": 2,
+   "defler": [
+    "HashMismatch.__init__",
+    "HashMismatch._hash_comparison"
+   ]
+  },
+  "error": {
+   "sayi": 2,
+   "defler": [
+    "ConfigurationFileCouldNotBeLoaded.__init__",
+    "ConfigurationFileCouldNotBeLoaded.__str__"
+   ]
+  },
+  "fname": {
+   "sayi": 2,
+   "defler": [
+    "ConfigurationFileCouldNotBeLoaded.__init__",
+    "ConfigurationFileCouldNotBeLoaded.__str__"
+   ]
+  },
+  "reason": {
+   "sayi": 2,
+   "defler": [
+    "ConfigurationFileCouldNotBeLoaded.__init__",
+    "ConfigurationFileCouldNotBeLoaded.__str__"
+   ]
+  },
+  "bin_dir": {
+   "sayi": 1,
+   "defler": [
+    "_Prefix.__init__"
+   ]
+  },
+  "lib_dirs": {
+   "sayi": 1,
+   "defler": [
+    "_Prefix.__init__"
+   ]
+  },
+  "setup": {
+   "sayi": 1,
+   "defler": [
+    "_Prefix.__init__"
+   ]
+  },
+  "statefile_path": {
+   "sayi": 2,
+   "defler": [
+    "SelfCheckState.__init__",
+    "SelfCheckState.save"
+   ]
+  },
+  "no_binary": {
+   "sayi": 4,
+   "defler": [
+    "FormatControl.__init__",
+    "FormatControl.__repr__",
+    "FormatControl.get_allowed_formats",
+    "FormatControl.disallow_binaries"
+   ]
+  },
+  "only_binary": {
+   "sayi": 4,
+   "defler": [
+    "FormatControl.__init__",
+    "FormatControl.__repr__",
+    "FormatControl.get_allowed_formats",
+    "FormatControl.disallow_binaries"
+   ]
+  },
+  "file_storage_domain": {
+   "sayi": 1,
+   "defler": [
+    "PackageIndex.__init__"
+   ]
+  },
+  "netloc": {
+   "sayi": 2,
+   "defler": [
+    "PackageIndex.__init__",
+    "Link.filename"
+   ]
+  },
+  "pypi_url": {
+   "sayi": 1,
+   "defler": [
+    "PackageIndex.__init__"
+   ]
+  },
+  "simple_url": {
+   "sayi": 1,
+   "defler": [
+    "PackageIndex.__init__"
+   ]
+  },
+  "abis": {
+   "sayi": 4,
+   "defler": [
+    "Wheel.__init__",
+    "TargetPython.__init__",
+    "TargetPython.format_given",
+    "TargetPython.get_tags"
+   ]
+  },
+  "plats": {
+   "sayi": 1,
+   "defler": [
+    "Wheel.__init__"
+   ]
+  },
+  "pyversions": {
+   "sayi": 1,
+   "defler": [
+    "Wheel.__init__"
+   ]
+  },
+  "wheel_file_re": {
+   "sayi": 1,
+   "defler": [
+    "Wheel.__init__"
+   ]
+  },
+  "build_tag": {
+   "sayi": 1,
+   "defler": [
+    "Wheel.__init__"
+   ]
+  },
+  "file_tags": {
+   "sayi": 4,
+   "defler": [
+    "Wheel.__init__",
+    "Wheel.get_formatted_file_tags",
+    "Wheel.support_index_min",
+    "Wheel.supported"
+   ]
+  },
+  "commit_id": {
+   "sayi": 2,
+   "defler": [
+    "VcsInfo.__init__",
+    "VcsInfo._to_dict"
+   ]
+  },
+  "requested_revision": {
+   "sayi": 2,
+   "defler": [
+    "VcsInfo.__init__",
+    "VcsInfo._to_dict"
+   ]
+  },
+  "resolved_revision": {
+   "sayi": 2,
+   "defler": [
+    "VcsInfo.__init__",
+    "VcsInfo._to_dict"
+   ]
+  },
+  "resolved_revision_type": {
+   "sayi": 2,
+   "defler": [
+    "VcsInfo.__init__",
+    "VcsInfo._to_dict"
+   ]
+  },
+  "vcs": {
+   "sayi": 2,
+   "defler": [
+    "VcsInfo.__init__",
+    "VcsInfo._to_dict"
+   ]
+  },
+  "subdirectory": {
+   "sayi": 2,
+   "defler": [
+    "DirectUrl.__init__",
+    "DirectUrl.to_dict"
+   ]
+  },
+  "redacted_url": {
+   "sayi": 1,
+   "defler": [
+    "DirectUrl.to_dict"
+   ]
+  },
+  "headers": {
+   "sayi": 2,
+   "defler": [
+    "Scheme.__init__",
+    "PipSession.__init__"
+   ]
+  },
+  "platlib": {
+   "sayi": 1,
+   "defler": [
+    "Scheme.__init__"
+   ]
+  },
+  "purelib": {
+   "sayi": 1,
+   "defler": [
+    "Scheme.__init__"
+   ]
+  },
+  "scripts": {
+   "sayi": 1,
+   "defler": [
+    "Scheme.__init__"
+   ]
+  },
+  "cache_link_parsing": {
+   "sayi": 2,
+   "defler": [
+    "Link.__init__",
+    "HTMLPage.__init__"
+   ]
+  },
+  "yanked_reason": {
+   "sayi": 2,
+   "defler": [
+    "Link.__init__",
+    "Link.is_yanked"
+   ]
+  },
+  "scheme": {
+   "sayi": 2,
+   "defler": [
+    "Link.is_file",
+    "Link.is_vcs"
+   ]
+  },
+  "file_path": {
+   "sayi": 1,
+   "defler": [
+    "Link.is_existing_dir"
+   ]
+  },
+  "is_file": {
+   "sayi": 1,
+   "defler": [
+    "Link.is_existing_dir"
+   ]
+  },
+  "ext": {
+   "sayi": 1,
+   "defler": [
+    "Link.is_wheel"
+   ]
+  },
+  "has_hash": {
+   "sayi": 1,
+   "defler": [
+    "Link.is_hash_allowed"
+   ]
+  },
+  "allow_all_prereleases": {
+   "sayi": 2,
+   "defler": [
+    "SelectionPreferences.__init__",
+    "CandidatePreferences.__init__"
+   ]
+  },
+  "allow_yanked": {
+   "sayi": 1,
+   "defler": [
+    "SelectionPreferences.__init__"
+   ]
+  },
+  "ignore_requires_python": {
+   "sayi": 3,
+   "defler": [
+    "SelectionPreferences.__init__",
+    "Resolver.__init__",
+    "Resolver._resolve_one"
+   ]
+  },
+  "prefer_binary": {
+   "sayi": 2,
+   "defler": [
+    "SelectionPreferences.__init__",
+    "CandidatePreferences.__init__"
+   ]
+  },
+  "implementation": {
+   "sayi": 3,
+   "defler": [
+    "TargetPython.__init__",
+    "TargetPython.format_given",
+    "TargetPython.get_tags"
+   ]
+  },
+  "py_version_info": {
+   "sayi": 1,
+   "defler": [
+    "TargetPython.__init__"
+   ]
+  },
+  "handle_sigint": {
+   "sayi": 1,
+   "defler": [
+    "InterruptibleMixin.__init__"
+   ]
+  },
+  "original_handler": {
+   "sayi": 2,
+   "defler": [
+    "InterruptibleMixin.__init__",
+    "InterruptibleMixin.finish"
+   ]
+  },
+  "avg": {
+   "sayi": 1,
+   "defler": [
+    "DownloadProgressMixin.download_speed"
+   ]
+  },
+  "eta": {
+   "sayi": 1,
+   "defler": [
+    "DownloadProgressMixin.pretty_eta"
+   ]
+  },
+  "eta_td": {
+   "sayi": 1,
+   "defler": [
+    "DownloadProgressMixin.pretty_eta"
+   ]
+  },
+  "file": {
+   "sayi": 4,
+   "defler": [
+    "WindowsMixin.__init__",
+    "UninstallPthEntries.__init__",
+    "UninstallPthEntries.remove",
+    "UninstallPthEntries.rollback"
+   ]
+  },
+  "hide_cursor": {
+   "sayi": 1,
+   "defler": [
+    "WindowsMixin.__init__"
+   ]
+  },
+  "phases": {
+   "sayi": 1,
+   "defler": [
+    "DownloadProgressSpinner.next_phase"
+   ]
+  },
+  "summary": {
+   "sayi": 1,
+   "defler": [
+    "Command.__init__"
+   ]
+  },
+  "tempdir_registry": {
+   "sayi": 4,
+   "defler": [
+    "Command.__init__",
+    "Command._main",
+    "with_cleanup",
+    "with_cleanup.wrapper"
+   ]
+  },
+  "ignore_require_venv": {
+   "sayi": 1,
+   "defler": [
+    "Command._main"
+   ]
+  },
+  "option_groups": {
+   "sayi": 2,
+   "defler": [
+    "CustomOptionParser.insert_option_group",
+    "CustomOptionParser.option_list_all"
+   ]
+  },
+  "option_list": {
+   "sayi": 1,
+   "defler": [
+    "CustomOptionParser.option_list_all"
+   ]
+  },
+  "defaults": {
+   "sayi": 2,
+   "defler": [
+    "ConfigOptionParser._update_defaults",
+    "ConfigOptionParser.get_default_values"
+   ]
+  },
+  "values": {
+   "sayi": 1,
+   "defler": [
+    "ConfigOptionParser._update_defaults"
+   ]
+  },
+  "process_default_values": {
+   "sayi": 1,
+   "defler": [
+    "ConfigOptionParser.get_default_values"
+   ]
+  },
+  "branch_name": {
+   "sayi": 1,
+   "defler": [
+    "RevOptions.__init__"
+   ]
+  },
+  "extra_args": {
+   "sayi": 3,
+   "defler": [
+    "RevOptions.__init__",
+    "RevOptions.to_args",
+    "RevOptions.make_new"
+   ]
+  },
+  "rev": {
+   "sayi": 4,
+   "defler": [
+    "RevOptions.__init__",
+    "RevOptions.__repr__",
+    "RevOptions.arg_rev",
+    "RevOptions.to_display"
+   ]
+  },
+  "arg_rev": {
+   "sayi": 1,
+   "defler": [
+    "RevOptions.to_args"
+   ]
+  },
+  "schemes": {
+   "sayi": 1,
+   "defler": [
+    "VcsSupport.__init__"
+   ]
+  },
+  "backends": {
+   "sayi": 2,
+   "defler": [
+    "VcsSupport.dirnames",
+    "VcsSupport.all_schemes"
+   ]
+  },
+  "repo_name": {
+   "sayi": 1,
+   "defler": [
+    "VersionControl.obtain"
+   ]
+  },
+  "use_interactive": {
+   "sayi": 2,
+   "defler": [
+    "Subversion.__init__",
+    "Subversion.get_remote_call_options"
+   ]
+  },
+  "dirname": {
+   "sayi": 1,
+   "defler": [
+    "Mercurial.switch"
+   ]
+  },
+  "auth": {
+   "sayi": 2,
+   "defler": [
+    "PipSession.__init__",
+    "PipSession.update_index_urls"
+   ]
+  },
+  "pip_trusted_origins": {
+   "sayi": 3,
+   "defler": [
+    "PipSession.__init__",
+    "PipSession.add_trusted_host",
+    "PipSession.iter_secure_origins"
+   ]
+  },
+  "directory": {
+   "sayi": 2,
+   "defler": [
+    "SafeFileCache.__init__",
+    "SafeFileCache._get_cache_path"
+   ]
+  },
+  "passwords": {
+   "sayi": 3,
+   "defler": [
+    "MultiDomainBasicAuth.__init__",
+    "MultiDomainBasicAuth._get_url_and_credentials",
+    "MultiDomainBasicAuth.handle_401"
+   ]
+  },
+  "prompting": {
+   "sayi": 2,
+   "defler": [
+    "MultiDomainBasicAuth.__init__",
+    "MultiDomainBasicAuth.handle_401"
+   ]
+  },
+  "handle_401": {
+   "sayi": 1,
+   "defler": [
+    "MultiDomainBasicAuth.__call__"
+   ]
+  },
+  "save_credentials": {
+   "sayi": 1,
+   "defler": [
+    "MultiDomainBasicAuth.handle_401"
+   ]
+  },
+  "warn_on_401": {
+   "sayi": 1,
+   "defler": [
+    "MultiDomainBasicAuth.handle_401"
+   ]
+  },
+  "best_candidate": {
+   "sayi": 1,
+   "defler": [
+    "BestCandidateResult.__init__"
+   ]
+  },
+  "search_scope": {
+   "sayi": 4,
+   "defler": [
+    "PackageFinder.index_urls",
+    "LinkCollector.__init__",
+    "LinkCollector.find_links",
+    "LinkCollector.collect_links"
+   ]
+  },
+  "request_desc": {
+   "sayi": 1,
+   "defler": [
+    "_NotHTML.__init__"
+   ]
+  },
+  "page": {
+   "sayi": 3,
+   "defler": [
+    "CacheablePageContent.__init__",
+    "CacheablePageContent.__eq__",
+    "CacheablePageContent.__hash__"
+   ]
+  },
+  "content": {
+   "sayi": 1,
+   "defler": [
+    "HTMLPage.__init__"
+   ]
+  },
+  "backtracks_by_package": {
+   "sayi": 2,
+   "defler": [
+    "PipReporter.__init__",
+    "PipReporter.backtracking"
+   ]
+  },
+  "factory": {
+   "sayi": 2,
+   "defler": [
+    "Resolver.__init__",
+    "Resolver.resolve"
+   ]
+  },
+  "ignore_dependencies": {
+   "sayi": 3,
+   "defler": [
+    "Resolver.__init__",
+    "Resolver.resolve",
+    "Resolver._resolve_one"
+   ]
+  },
+  "hashes": {
+   "sayi": 3,
+   "defler": [
+    "Constraint.__init__",
+    "Constraint.__nonzero__",
+    "Constraint.__and__"
+   ]
+  },
+  "force_reinstall": {
+   "sayi": 3,
+   "defler": [
+    "Resolver.__init__",
+    "Resolver._check_skip_installed",
+    "Resolver._get_dist_for"
+   ]
+  },
+  "ignore_installed": {
+   "sayi": 3,
+   "defler": [
+    "Resolver.__init__",
+    "Resolver._check_skip_installed",
+    "Resolver._get_dist_for"
+   ]
+  },
+  "wheel_cache": {
+   "sayi": 2,
+   "defler": [
+    "Resolver.__init__",
+    "Resolver._populate_link"
+   ]
+  },
+  "pth": {
+   "sayi": 4,
+   "defler": [
+    "UninstallPathSet.__init__",
+    "UninstallPathSet.add_pth",
+    "UninstallPathSet.remove",
+    "UninstallPathSet.rollback"
+   ]
+  },
+  "build_env": {
+   "sayi": 3,
+   "defler": [
+    "InstallRequirement.__init__",
+    "InstallRequirement._generate_metadata",
+    "InstallRequirement.install"
+   ]
+  },
+  "constraint": {
+   "sayi": 3,
+   "defler": [
+    "InstallRequirement.__init__",
+    "ParsedRequirement.__init__",
+    "ParsedLine.__init__"
+   ]
+  },
+  "hash_options": {
+   "sayi": 3,
+   "defler": [
+    "InstallRequirement.__init__",
+    "InstallRequirement.has_hash_options",
+    "InstallRequirement.hashes"
+   ]
+  },
+  "install_options": {
+   "sayi": 2,
+   "defler": [
+    "InstallRequirement.__init__",
+    "InstallRequirement.install"
+   ]
+  },
+  "install_succeeded": {
+   "sayi": 2,
+   "defler": [
+    "InstallRequirement.__init__",
+    "InstallRequirement.install"
+   ]
+  },
+  "legacy_install_reason": {
+   "sayi": 2,
+   "defler": [
+    "InstallRequirement.__init__",
+    "InstallRequirement.install"
+   ]
+  },
+  "local_file_path": {
+   "sayi": 2,
+   "defler": [
+    "InstallRequirement.__init__",
+    "InstallRequirement.install"
+   ]
+  },
+  "markers": {
+   "sayi": 3,
+   "defler": [
+    "InstallRequirement.__init__",
+    "InstallRequirement.match_markers",
+    "RequirementParts.__init__"
+   ]
+  },
+  "metadata_directory": {
+   "sayi": 3,
+   "defler": [
+    "InstallRequirement.__init__",
+    "InstallRequirement.prepare_metadata",
+    "InstallRequirement.get_dist"
+   ]
+  },
+  "needs_more_preparation": {
+   "sayi": 1,
+   "defler": [
+    "InstallRequirement.__init__"
+   ]
+  },
+  "original_link": {
+   "sayi": 3,
+   "defler": [
+    "InstallRequirement.__init__",
+    "InstallRequirement.hashes",
+    "InstallRequirement.install"
+   ]
+  },
+  "original_link_is_in_wheel_cache": {
+   "sayi": 2,
+   "defler": [
+    "InstallRequirement.__init__",
+    "InstallRequirement.install"
+   ]
+  },
+  "pep517_backend": {
+   "sayi": 3,
+   "defler": [
+    "InstallRequirement.__init__",
+    "InstallRequirement.load_pyproject_toml",
+    "InstallRequirement._generate_metadata"
+   ]
+  },
+  "prepared": {
+   "sayi": 1,
+   "defler": [
+    "InstallRequirement.__init__"
+   ]
+  },
+  "pyproject_requires": {
+   "sayi": 2,
+   "defler": [
+    "InstallRequirement.__init__",
+    "InstallRequirement.load_pyproject_toml"
+   ]
+  },
+  "requirements_to_check": {
+   "sayi": 2,
+   "defler": [
+    "InstallRequirement.__init__",
+    "InstallRequirement.load_pyproject_toml"
+   ]
+  },
+  "satisfied_by": {
+   "sayi": 3,
+   "defler": [
+    "InstallRequirement.__init__",
+    "InstallRequirement.__str__",
+    "InstallRequirement.check_if_exists"
+   ]
+  },
+  "should_reinstall": {
+   "sayi": 2,
+   "defler": [
+    "InstallRequirement.__init__",
+    "InstallRequirement.check_if_exists"
+   ]
+  },
+  "use_pep517": {
+   "sayi": 3,
+   "defler": [
+    "InstallRequirement.__init__",
+    "InstallRequirement.load_pyproject_toml",
+    "InstallRequirement._generate_metadata"
+   ]
+  },
+  "user_supplied": {
+   "sayi": 2,
+   "defler": [
+    "InstallRequirement.__init__",
+    "InstallRequirement.install"
+   ]
+  },
+  "pyproject_toml_path": {
+   "sayi": 1,
+   "defler": [
+    "InstallRequirement.load_pyproject_toml"
+   ]
+  },
+  "setup_py_path": {
+   "sayi": 3,
+   "defler": [
+    "InstallRequirement.load_pyproject_toml",
+    "InstallRequirement._generate_metadata",
+    "InstallRequirement.install"
+   ]
+  },
+  "is_wheel": {
+   "sayi": 1,
+   "defler": [
+    "InstallRequirement.install"
+   ]
+  },
+  "check_supported_wheels": {
+   "sayi": 2,
+   "defler": [
+    "RequirementSet.__init__",
+    "RequirementSet.add_requirement"
+   ]
+  },
+  "unnamed_requirements": {
+   "sayi": 3,
+   "defler": [
+    "RequirementSet.__init__",
+    "RequirementSet.add_unnamed_requirement",
+    "RequirementSet.all_requirements"
+   ]
+  },
+  "requirement": {
+   "sayi": 3,
+   "defler": [
+    "RequirementParts.__init__",
+    "ParsedRequirement.__init__",
+    "ParsedLine.__init__"
+   ]
+  },
+  "is_editable": {
+   "sayi": 2,
+   "defler": [
+    "ParsedRequirement.__init__",
+    "ParsedLine.__init__"
+   ]
+  },
+  "line_source": {
+   "sayi": 1,
+   "defler": [
+    "ParsedRequirement.__init__"
+   ]
+  },
+  "is_requirement": {
+   "sayi": 1,
+   "defler": [
+    "ParsedLine.__init__"
+   ]
+  },
+  "get_name": {
+   "sayi": 1,
+   "defler": [
+    "ConfigurationCommand.run"
+   ]
+  },
+  "list_config_values": {
+   "sayi": 1,
+   "defler": [
+    "ConfigurationCommand.run"
+   ]
+  },
+  "list_values": {
+   "sayi": 1,
+   "defler": [
+    "ConfigurationCommand.run"
+   ]
+  },
+  "open_in_editor": {
+   "sayi": 1,
+   "defler": [
+    "ConfigurationCommand.run"
+   ]
+  },
+  "set_name_value": {
+   "sayi": 1,
+   "defler": [
+    "ConfigurationCommand.run"
+   ]
+  },
+  "unset_name": {
+   "sayi": 1,
+   "defler": [
+    "ConfigurationCommand.run"
+   ]
+  },
+  "get_cache_dir": {
+   "sayi": 1,
+   "defler": [
+    "CacheCommand.run"
+   ]
+  },
+  "get_cache_info": {
+   "sayi": 1,
+   "defler": [
+    "CacheCommand.run"
+   ]
+  },
+  "list_cache_items": {
+   "sayi": 1,
+   "defler": [
+    "CacheCommand.run"
+   ]
+  },
+  "purge_cache": {
+   "sayi": 1,
+   "defler": [
+    "CacheCommand.run"
+   ]
+  },
+  "remove_cache_items": {
+   "sayi": 1,
+   "defler": [
+    "CacheCommand.run"
+   ]
+  },
+  "orig_stream": {
+   "sayi": 1,
+   "defler": [
+    "StreamWrapper.encoding"
+   ]
+  },
+  "redacted": {
+   "sayi": 2,
+   "defler": [
+    "HiddenText.__init__",
+    "HiddenText.__str__"
+   ]
+  },
+  "secret": {
+   "sayi": 2,
+   "defler": [
+    "HiddenText.__init__",
+    "HiddenText.__eq__"
+   ]
+  },
+  "delete": {
+   "sayi": 2,
+   "defler": [
+    "TempDirectory.__init__",
+    "TempDirectory.__exit__"
+   ]
+  },
+  "original": {
+   "sayi": 2,
+   "defler": [
+    "AdjacentTempDirectory.__init__",
+    "AdjacentTempDirectory._create"
+   ]
+  },
+  "add_timestamp": {
+   "sayi": 2,
+   "defler": [
+    "IndentingFormatter.__init__",
+    "IndentingFormatter.format"
+   ]
+  },
+  "COLORS": {
+   "sayi": 1,
+   "defler": [
+    "ColorizedStreamHandler.format"
+   ]
+  },
+  "baseFilename": {
+   "sayi": 1,
+   "defler": [
+    "BetterRotatingFileHandler._open"
+   ]
+  },
+  "build_dir": {
+   "sayi": 2,
+   "defler": [
+    "RequirementPreparer.__init__",
+    "RequirementPreparer._ensure_link_req_src_dir"
+   ]
+  },
+  "build_isolation": {
+   "sayi": 3,
+   "defler": [
+    "RequirementPreparer.__init__",
+    "RequirementPreparer._prepare_linked_requirement",
+    "RequirementPreparer.prepare_editable_requirement"
+   ]
+  },
+  "req_tracker": {
+   "sayi": 3,
+   "defler": [
+    "RequirementPreparer.__init__",
+    "RequirementPreparer._prepare_linked_requirement",
+    "RequirementPreparer.prepare_editable_requirement"
+   ]
+  },
+  "src_dir": {
+   "sayi": 2,
+   "defler": [
+    "RequirementPreparer.__init__",
+    "RequirementPreparer.prepare_editable_requirement"
+   ]
+  },
+  "use_lazy_wheel": {
+   "sayi": 2,
+   "defler": [
+    "RequirementPreparer.__init__",
+    "RequirementPreparer._fetch_metadata_using_lazy_wheel"
+   ]
+  },
+  "canonical_name": {
+   "sayi": 1,
+   "defler": [
+    "FrozenRequirement.__init__"
+   ]
+  },
+  "comments": {
+   "sayi": 2,
+   "defler": [
+    "FrozenRequirement.__init__",
+    "FrozenRequirement.__str__"
+   ]
+  },
+  "changed": {
+   "sayi": 3,
+   "defler": [
+    "ZipBackedFile.__init__",
+    "ScriptFile.__init__",
+    "ScriptFile.save"
+   ]
+  },
+  "dest_path": {
+   "sayi": 4,
+   "defler": [
+    "ZipBackedFile.__init__",
+    "ZipBackedFile.save",
+    "ScriptFile.__init__",
+    "ScriptFile.save"
+   ]
+  },
+  "src_record_path": {
+   "sayi": 3,
+   "defler": [
+    "ZipBackedFile.__init__",
+    "ZipBackedFile._getinfo",
+    "ScriptFile.__init__"
+   ]
+  },
+  "tmpdir": {
+   "sayi": 2,
+   "defler": [
+    "Testdir.__repr__",
+    "Testdir.__str__"
+   ]
+  },
+  "stop": {
+   "sayi": 3,
+   "defler": [
+    "CallInfo.__init__",
+    "TestReport.__init__",
+    "Duration.seconds"
+   ]
+  },
+  "when": {
+   "sayi": 4,
+   "defler": [
+    "CallInfo.__init__",
+    "CallInfo.__repr__",
+    "TestReport.__init__",
+    "TestReport.__repr__"
+   ]
+  },
+  "pytrace": {
+   "sayi": 1,
+   "defler": [
+    "OutcomeException.__init__"
+   ]
+  },
+  "allow_module_level": {
+   "sayi": 1,
+   "defler": [
+    "Skipped.__init__"
+   ]
+  },
+  "last_cache_date_str": {
+   "sayi": 2,
+   "defler": [
+    "StepwiseCacheInfo.last_cache_date",
+    "StepwiseCacheInfo.update_date_to_now"
+   ]
+  },
+  "cache": {
+   "sayi": 3,
+   "defler": [
+    "StepwisePlugin.__init__",
+    "StepwisePlugin._load_cached_info",
+    "StepwisePlugin.pytest_sessionfinish"
+   ]
+  },
+  "cached_info": {
+   "sayi": 4,
+   "defler": [
+    "StepwisePlugin.__init__",
+    "StepwisePlugin.pytest_collection_modifyitems",
+    "StepwisePlugin.pytest_runtest_logreport",
+    "StepwisePlugin.pytest_sessionfinish"
+   ]
+  },
+  "report_status": {
+   "sayi": 4,
+   "defler": [
+    "StepwisePlugin.__init__",
+    "StepwisePlugin._load_cached_info",
+    "StepwisePlugin.pytest_collection_modifyitems",
+    "StepwisePlugin.pytest_report_collectionfinish"
+   ]
+  },
+  "reset": {
+   "sayi": 2,
+   "defler": [
+    "StepwisePlugin.__init__",
+    "StepwisePlugin.pytest_collection_modifyitems"
+   ]
+  },
+  "skip": {
+   "sayi": 2,
+   "defler": [
+    "StepwisePlugin.__init__",
+    "StepwisePlugin.pytest_runtest_logreport"
+   ]
+  },
+  "initialnames": {
+   "sayi": 1,
+   "defler": [
+    "FuncFixtureInfo.prune_dependency_tree"
+   ]
+  },
+  "name2fixturedefs": {
+   "sayi": 1,
+   "defler": [
+    "FuncFixtureInfo.prune_dependency_tree"
+   ]
+  },
+  "names_closure": {
+   "sayi": 1,
+   "defler": [
+    "FuncFixtureInfo.prune_dependency_tree"
+   ]
+  },
+  "fixturename": {
+   "sayi": 2,
+   "defler": [
+    "FixtureRequest.__init__",
+    "SubRequest.__repr__"
+   ]
+  },
+  "param": {
+   "sayi": 2,
+   "defler": [
+    "FixtureRequest.__init__",
+    "SubRequest.__init__"
+   ]
+  },
+  "param_index": {
+   "sayi": 1,
+   "defler": [
+    "SubRequest.__init__"
+   ]
+  },
+  "fixturestack": {
+   "sayi": 2,
+   "defler": [
+    "FixtureLookupError.__init__",
+    "FixtureLookupError.formatrepr"
+   ]
+  },
+  "errorstring": {
+   "sayi": 2,
+   "defler": [
+    "FixtureLookupErrorRepr.__init__",
+    "FixtureLookupErrorRepr.toterminal"
+   ]
+  },
+  "firstlineno": {
+   "sayi": 2,
+   "defler": [
+    "FixtureLookupErrorRepr.__init__",
+    "FixtureLookupErrorRepr.toterminal"
+   ]
+  },
+  "tblines": {
+   "sayi": 2,
+   "defler": [
+    "FixtureLookupErrorRepr.__init__",
+    "FixtureLookupErrorRepr.toterminal"
+   ]
+  },
+  "baseid": {
+   "sayi": 2,
+   "defler": [
+    "FixtureDef.__init__",
+    "FixtureDef.__repr__"
+   ]
+  },
+  "cached_result": {
+   "sayi": 3,
+   "defler": [
+    "FixtureDef.__init__",
+    "FixtureDef.finish",
+    "FixtureDef.execute"
+   ]
+  },
+  "func": {
+   "sayi": 1,
+   "defler": [
+    "FixtureDef.__init__"
+   ]
+  },
+  "has_location": {
+   "sayi": 1,
+   "defler": [
+    "FixtureDef.__init__"
+   ]
+  },
+  "ids": {
+   "sayi": 2,
+   "defler": [
+    "FixtureDef.__init__",
+    "IdMaker._resolve_ids"
+   ]
+  },
+  "params": {
+   "sayi": 3,
+   "defler": [
+    "FixtureDef.__init__",
+    "CallSpec2.setmulti",
+    "CallSpec2.getparam"
+   ]
+  },
+  "expected_warning": {
+   "sayi": 3,
+   "defler": [
+    "WarningsChecker.__init__",
+    "WarningsChecker.matches",
+    "WarningsChecker.__exit__"
+   ]
+  },
+  "match_expr": {
+   "sayi": 3,
+   "defler": [
+    "WarningsChecker.__init__",
+    "WarningsChecker.matches",
+    "WarningsChecker.__exit__"
+   ]
+  },
+  "xml": {
+   "sayi": 4,
+   "defler": [
+    "_NodeReporter.__init__",
+    "_NodeReporter.append",
+    "_NodeReporter.record_testreport",
+    "_NodeReporter.write_captured_output"
+   ]
+  },
+  "add_stats": {
+   "sayi": 1,
+   "defler": [
+    "_NodeReporter.__init__"
+   ]
+  },
+  "family": {
+   "sayi": 3,
+   "defler": [
+    "_NodeReporter.__init__",
+    "_NodeReporter.record_testreport",
+    "LogXML.__init__"
+   ]
+  },
+  "id": {
+   "sayi": 1,
+   "defler": [
+    "_NodeReporter.__init__"
+   ]
+  },
+  "nodes": {
+   "sayi": 3,
+   "defler": [
+    "_NodeReporter.__init__",
+    "_NodeReporter.append",
+    "_NodeReporter.to_xml"
+   ]
+  },
+  "properties": {
+   "sayi": 3,
+   "defler": [
+    "_NodeReporter.__init__",
+    "_NodeReporter.add_property",
+    "_NodeReporter.make_properties_node"
+   ]
+  },
+  "to_xml": {
+   "sayi": 1,
+   "defler": [
+    "_NodeReporter.finalize"
+   ]
+  },
+  "cnt_double_fail_tests": {
+   "sayi": 3,
+   "defler": [
+    "LogXML.__init__",
+    "LogXML.pytest_runtest_logreport",
+    "LogXML.pytest_sessionfinish"
+   ]
+  },
+  "global_properties": {
+   "sayi": 3,
+   "defler": [
+    "LogXML.__init__",
+    "LogXML.add_global_property",
+    "LogXML._get_global_properties_node"
+   ]
+  },
+  "log_passing_tests": {
+   "sayi": 2,
+   "defler": [
+    "LogXML.__init__",
+    "LogXML.pytest_runtest_logreport"
+   ]
+  },
+  "logfile": {
+   "sayi": 3,
+   "defler": [
+    "LogXML.__init__",
+    "LogXML.pytest_sessionfinish",
+    "LogXML.pytest_terminal_summary"
+   ]
+  },
+  "logging": {
+   "sayi": 1,
+   "defler": [
+    "LogXML.__init__"
+   ]
+  },
+  "node_reporters": {
+   "sayi": 3,
+   "defler": [
+    "LogXML.__init__",
+    "LogXML.finalize",
+    "LogXML.node_reporter"
+   ]
+  },
+  "node_reporters_ordered": {
+   "sayi": 3,
+   "defler": [
+    "LogXML.__init__",
+    "LogXML.node_reporter",
+    "LogXML.pytest_sessionfinish"
+   ]
+  },
+  "open_reports": {
+   "sayi": 2,
+   "defler": [
+    "LogXML.__init__",
+    "LogXML.pytest_runtest_logreport"
+   ]
+  },
+  "report_duration": {
+   "sayi": 2,
+   "defler": [
+    "LogXML.__init__",
+    "LogXML.update_testcase_duration"
+   ]
+  },
+  "suite_name": {
+   "sayi": 2,
+   "defler": [
+    "LogXML.__init__",
+    "LogXML.pytest_sessionfinish"
+   ]
+  },
+  "suite_start": {
+   "sayi": 2,
+   "defler": [
+    "LogXML.pytest_sessionstart",
+    "LogXML.pytest_sessionfinish"
+   ]
+  },
+  "const": {
+   "sayi": 1,
+   "defler": [
+    "HelpAction.__call__"
+   ]
+  },
+  "fslocation": {
+   "sayi": 1,
+   "defler": [
+    "WarningReport.get_location"
+   ]
+  },
+  "foldskipped": {
+   "sayi": 3,
+   "defler": [
+    "TerminalReporter.__init__",
+    "TerminalReporter.short_test_summary",
+    "TerminalReporter.short_test_summary.show_skipped"
+   ]
+  },
+  "hasmarkup": {
+   "sayi": 4,
+   "defler": [
+    "TerminalReporter.__init__",
+    "TerminalWriter.__init__",
+    "TerminalWriter.markup",
+    "TerminalWriter._highlight"
+   ]
+  },
+  "isatty": {
+   "sayi": 1,
+   "defler": [
+    "TerminalReporter.__init__"
+   ]
+  },
+  "reportchars": {
+   "sayi": 3,
+   "defler": [
+    "TerminalReporter.__init__",
+    "TerminalReporter.hasopt",
+    "TerminalReporter.short_test_summary"
+   ]
+  },
+  "showfspath": {
+   "sayi": 1,
+   "defler": [
+    "TerminalReporter.pytest_runtest_logstart"
+   ]
+  },
+  "showlongtestinfo": {
+   "sayi": 2,
+   "defler": [
+    "TerminalReporter.pytest_runtest_logstart",
+    "TerminalReporter._get_progress_information_message"
+   ]
+  },
+  "no_header": {
+   "sayi": 1,
+   "defler": [
+    "TerminalReporter.pytest_sessionstart"
+   ]
+  },
+  "showheader": {
+   "sayi": 1,
+   "defler": [
+    "TerminalReporter.pytest_sessionstart"
+   ]
+  },
+  "no_summary": {
+   "sayi": 1,
+   "defler": [
+    "TerminalReporter.pytest_sessionfinish"
+   ]
+  },
+  "parametersets": {
+   "sayi": 1,
+   "defler": [
+    "IdMaker._resolve_ids"
+   ]
+  },
+  "func_name": {
+   "sayi": 1,
+   "defler": [
+    "IdMaker._make_error_prefix"
+   ]
+  },
+  "indices": {
+   "sayi": 1,
+   "defler": [
+    "CallSpec2.setmulti"
+   ]
+  },
+  "marks": {
+   "sayi": 1,
+   "defler": [
+    "CallSpec2.setmulti"
+   ]
+  },
+  "definition": {
+   "sayi": 2,
+   "defler": [
+    "Metafunc.__init__",
+    "Metafunc.parametrize"
+   ]
+  },
+  "fixturenames": {
+   "sayi": 4,
+   "defler": [
+    "Metafunc.__init__",
+    "Metafunc._validate_if_using_arg_names",
+    "Function.__init__",
+    "DoctestItem.__init__"
+   ]
+  },
+  "own_markers": {
+   "sayi": 3,
+   "defler": [
+    "Function.__init__",
+    "Node.__init__",
+    "Node.add_marker"
+   ]
+  },
+  "callspec": {
+   "sayi": 1,
+   "defler": [
+    "Function.__init__"
+   ]
+  },
+  "originalname": {
+   "sayi": 2,
+   "defler": [
+    "Function.__init__",
+    "Function._getobj"
+   ]
+  },
+  "funcargs": {
+   "sayi": 3,
+   "defler": [
+    "Function._initrequest",
+    "DoctestItem._initrequest",
+    "FormattedExcinfo.repr_args"
+   ]
+  },
+  "instance": {
+   "sayi": 3,
+   "defler": [
+    "Function._getobj",
+    "TestCaseFunction._testcase",
+    "TestCaseFunction.runtest"
+   ]
+  },
+  "ret": {
+   "sayi": 3,
+   "defler": [
+    "HookRecorder.__init__",
+    "RunResult.__init__",
+    "RunResult.__repr__"
+   ]
+  },
+  "errlines": {
+   "sayi": 1,
+   "defler": [
+    "RunResult.__init__"
+   ]
+  },
+  "outlines": {
+   "sayi": 2,
+   "defler": [
+    "RunResult.__init__",
+    "RunResult.parseoutcomes"
+   ]
+  },
+  "stderr": {
+   "sayi": 2,
+   "defler": [
+    "RunResult.__init__",
+    "RunResult.__repr__"
+   ]
+  },
+  "stdout": {
+   "sayi": 2,
+   "defler": [
+    "RunResult.__init__",
+    "RunResult.__repr__"
+   ]
+  },
+  "plugins": {
+   "sayi": 3,
+   "defler": [
+    "Pytester.__init__",
+    "Pytester.parseconfig",
+    "Pytester.runpytest_subprocess"
+   ]
+  },
+  "CLOSE_STDIN": {
+   "sayi": 1,
+   "defler": [
+    "Pytester.popen"
+   ]
+  },
+  "stringio": {
+   "sayi": 2,
+   "defler": [
+    "LineComp.__init__",
+    "LineComp.assert_contains_lines"
+   ]
+  },
+  "reprlocation_lines": {
+   "sayi": 2,
+   "defler": [
+    "ReprFailDoctest.__init__",
+    "ReprFailDoctest.toterminal"
+   ]
+  },
+  "continue_on_failure": {
+   "sayi": 4,
+   "defler": [
+    "_init_runner_class",
+    "_init_runner_class.PytestDoctestRunner.__init__",
+    "_init_runner_class.PytestDoctestRunner.report_failure",
+    "_init_runner_class.PytestDoctestRunner.report_unexpected_exception"
+   ]
+  },
+  "dtest": {
+   "sayi": 4,
+   "defler": [
+    "DoctestItem.__init__",
+    "DoctestItem.setup",
+    "DoctestItem.runtest",
+    "DoctestItem.reportinfo"
+   ]
+  },
+  "user_properties": {
+   "sayi": 2,
+   "defler": [
+    "TestReport.__init__",
+    "Item.__init__"
+   ]
+  },
+  "result": {
+   "sayi": 2,
+   "defler": [
+    "CollectReport.__init__",
+    "CollectReport.__repr__"
+   ]
+  },
+  "fspath": {
+   "sayi": 1,
+   "defler": [
+    "CollectReport.location"
+   ]
+  },
+  "pm": {
+   "sayi": 2,
+   "defler": [
+    "FSHookProxy.__init__",
+    "FSHookProxy.__getattr__"
+   ]
+  },
+  "remove_mods": {
+   "sayi": 2,
+   "defler": [
+    "FSHookProxy.__init__",
+    "FSHookProxy.__getattr__"
+   ]
+  },
+  "testscollected": {
+   "sayi": 3,
+   "defler": [
+    "Session.__init__",
+    "Session.__repr__",
+    "Session.perform_collect"
+   ]
+  },
+  "testsfailed": {
+   "sayi": 3,
+   "defler": [
+    "Session.__init__",
+    "Session.__repr__",
+    "Session.pytest_runtest_logreport"
+   ]
+  },
+  "shouldfail": {
+   "sayi": 2,
+   "defler": [
+    "Session.pytest_collectstart",
+    "Session.pytest_runtest_logreport"
+   ]
+  },
+  "shouldstop": {
+   "sayi": 1,
+   "defler": [
+    "Session.pytest_collectstart"
+   ]
+  },
+  "LOGLEVEL_COLOROPTS": {
+   "sayi": 1,
+   "defler": [
+    "ColoredLevelFormatter.__init__"
+   ]
+  },
+  "LEVELNAME_FMT_REGEX": {
+   "sayi": 1,
+   "defler": [
+    "ColoredLevelFormatter.add_color_level"
+   ]
+  },
+  "orig_level": {
+   "sayi": 2,
+   "defler": [
+    "catching_logs.__enter__",
+    "catching_logs.__exit__"
+   ]
+  },
+  "caplog_handler": {
+   "sayi": 2,
+   "defler": [
+    "LoggingPlugin.__init__",
+    "LoggingPlugin._runtest_for"
+   ]
+  },
+  "formatter": {
+   "sayi": 1,
+   "defler": [
+    "LoggingPlugin.__init__"
+   ]
+  },
+  "log_file_mode": {
+   "sayi": 2,
+   "defler": [
+    "LoggingPlugin.__init__",
+    "LoggingPlugin.set_log_path"
+   ]
+  },
+  "report_handler": {
+   "sayi": 2,
+   "defler": [
+    "LoggingPlugin.__init__",
+    "LoggingPlugin._runtest_for"
+   ]
+  },
+  "log_level": {
+   "sayi": 2,
+   "defler": [
+    "LoggingPlugin.__init__",
+    "LoggingPlugin._runtest_for"
+   ]
+  },
+  "capture_manager": {
+   "sayi": 2,
+   "defler": [
+    "_LiveLoggingStreamHandler.__init__",
+    "_LiveLoggingStreamHandler.emit"
+   ]
+  },
+  "lfplugin": {
+   "sayi": 4,
+   "defler": [
+    "LFPluginCollWrapper.__init__",
+    "LFPluginCollWrapper.pytest_make_collect_report",
+    "LFPluginCollSkipfiles.__init__",
+    "LFPluginCollSkipfiles.pytest_make_collect_report"
+   ]
+  },
+  "cached_nodeids": {
+   "sayi": 3,
+   "defler": [
+    "NFPlugin.__init__",
+    "NFPlugin.pytest_collection_modifyitems",
+    "NFPlugin.pytest_sessionfinish"
+   ]
+  },
+  "directories": {
+   "sayi": 1,
+   "defler": [
+    "FastFilesCompleter.__init__"
+   ]
+  },
+  "buffer": {
+   "sayi": 3,
+   "defler": [
+    "EncodedFile.name",
+    "EncodedFile.mode",
+    "CaptureIO.getvalue"
+   ]
+  },
+  "targetfd_invalid": {
+   "sayi": 2,
+   "defler": [
+    "FDCaptureBase.__init__",
+    "FDCaptureBase.done"
+   ]
+  },
+  "captureclass": {
+   "sayi": 2,
+   "defler": [
+    "CaptureFixture.__init__",
+    "CaptureFixture.readouterr"
+   ]
+  },
+  "stash": {
+   "sayi": 2,
+   "defler": [
+    "Node.__init__",
+    "Config.__init__"
+   ]
+  },
+  "extra_keyword_matches": {
+   "sayi": 1,
+   "defler": [
+    "Node.__init__"
+   ]
+  },
+  "CollectError": {
+   "sayi": 1,
+   "defler": [
+    "Collector.repr_failure"
+   ]
+  },
+  "abs": {
+   "sayi": 3,
+   "defler": [
+    "ApproxBase.__init__",
+    "ApproxBase._approx_scalar",
+    "ApproxDecimal.__repr__"
+   ]
+  },
+  "nan_ok": {
+   "sayi": 3,
+   "defler": [
+    "ApproxBase.__init__",
+    "ApproxBase._approx_scalar",
+    "ApproxScalar.__eq__"
+   ]
+  },
+  "rel": {
+   "sayi": 4,
+   "defler": [
+    "ApproxBase.__init__",
+    "ApproxBase._approx_scalar",
+    "ApproxScalar.tolerance",
+    "ApproxDecimal.__repr__"
+   ]
+  },
+  "tolerance": {
+   "sayi": 2,
+   "defler": [
+    "ApproxScalar.__repr__",
+    "ApproxScalar.__eq__"
+   ]
+  },
+  "DEFAULT_ABSOLUTE_TOLERANCE": {
+   "sayi": 1,
+   "defler": [
+    "ApproxScalar.tolerance"
+   ]
+  },
+  "DEFAULT_RELATIVE_TOLERANCE": {
+   "sayi": 1,
+   "defler": [
+    "ApproxScalar.tolerance"
+   ]
+  },
+  "time": {
+   "sayi": 2,
+   "defler": [
+    "Instant.as_utc",
+    "MockTiming.patch"
+   ]
+  },
+  "sleep": {
+   "sayi": 1,
+   "defler": [
+    "MockTiming.patch"
+   ]
+  },
+  "check": {
+   "sayi": 3,
+   "defler": [
+    "AbstractRaises.__init__",
+    "RaisesExc.__repr__",
+    "RaisesGroup.__repr__"
+   ]
+  },
+  "rawmatch": {
+   "sayi": 2,
+   "defler": [
+    "AbstractRaises.__init__",
+    "AbstractRaises._check_match"
+   ]
+  },
+  "allow_unwrapped": {
+   "sayi": 4,
+   "defler": [
+    "RaisesGroup.__init__",
+    "RaisesGroup.__repr__",
+    "RaisesGroup.matches",
+    "RaisesGroup.__exit__"
+   ]
+  },
+  "flatten_subgroups": {
+   "sayi": 4,
+   "defler": [
+    "RaisesGroup.__init__",
+    "RaisesGroup._parse_excgroup",
+    "RaisesGroup.__repr__",
+    "RaisesGroup.matches"
+   ]
+  },
+  "code_highlight": {
+   "sayi": 2,
+   "defler": [
+    "TerminalWriter.__init__",
+    "TerminalWriter._highlight"
+   ]
+  },
+  "fullwidth": {
+   "sayi": 1,
+   "defler": [
+    "TerminalWriter.sep"
+   ]
+  },
+  "maxsize": {
+   "sayi": 3,
+   "defler": [
+    "SafeRepr.__init__",
+    "SafeRepr.repr",
+    "SafeRepr.repr_instance"
+   ]
+  },
+  "maxstring": {
+   "sayi": 1,
+   "defler": [
+    "SafeRepr.__init__"
+   ]
+  },
+  "use_ascii": {
+   "sayi": 2,
+   "defler": [
+    "SafeRepr.__init__",
+    "SafeRepr.repr"
+   ]
+  },
+  "fnpats": {
+   "sayi": 3,
+   "defler": [
+    "AssertionRewritingHook.__init__",
+    "AssertionRewritingHook._early_rewrite_bailout",
+    "AssertionRewritingHook._should_rewrite"
+   ]
+  },
+  "enable_assertion_pass_hook": {
+   "sayi": 3,
+   "defler": [
+    "AssertionRewriter.__init__",
+    "AssertionRewriter.pop_format_context",
+    "AssertionRewriter.visit_Assert"
+   ]
+  },
+  "variables_overwrite": {
+   "sayi": 4,
+   "defler": [
+    "AssertionRewriter.__init__",
+    "AssertionRewriter.visit_BoolOp",
+    "AssertionRewriter.visit_Call",
+    "AssertionRewriter.visit_Compare"
+   ]
+  },
+  "variable_counter": {
+   "sayi": 4,
+   "defler": [
+    "AssertionRewriter.variable",
+    "AssertionRewriter.explanation_param",
+    "AssertionRewriter.pop_format_context",
+    "AssertionRewriter.visit_Assert"
+   ]
+  },
+  "statements": {
+   "sayi": 4,
+   "defler": [
+    "AssertionRewriter.assign",
+    "AssertionRewriter.visit_Assert",
+    "AssertionRewriter.visit_BoolOp",
+    "AssertionRewriter.visit_Compare"
+   ]
+  },
+  "explanation_specifiers": {
+   "sayi": 3,
+   "defler": [
+    "AssertionRewriter.explanation_param",
+    "AssertionRewriter.push_format_context",
+    "AssertionRewriter.pop_format_context"
+   ]
+  },
+  "expl_stmts": {
+   "sayi": 3,
+   "defler": [
+    "AssertionRewriter.pop_format_context",
+    "AssertionRewriter.visit_Assert",
+    "AssertionRewriter.visit_BoolOp"
+   ]
+  },
+  "format_variables": {
+   "sayi": 2,
+   "defler": [
+    "AssertionRewriter.pop_format_context",
+    "AssertionRewriter.visit_Assert"
+   ]
+  },
+  "mode": {
+   "sayi": 1,
+   "defler": [
+    "AssertionState.__init__"
+   ]
+  },
+  "kwargs": {
+   "sayi": 2,
+   "defler": [
+    "Mark._has_param_ids",
+    "Mark.combined_with"
+   ]
+  },
+  "current": {
+   "sayi": 3,
+   "defler": [
+    "Scanner.__init__",
+    "Scanner.accept",
+    "Scanner.reject"
+   ]
+  },
+  "matcher": {
+   "sayi": 2,
+   "defler": [
+    "MatcherAdapter.__init__",
+    "MatcherAdapter.__getitem__"
+   ]
+  },
+  "own_mark_name_mapping": {
+   "sayi": 1,
+   "defler": [
+    "MarkMatcher.__call__"
+   ]
+  },
+  "extra_info": {
+   "sayi": 4,
+   "defler": [
+    "Parser.__init__",
+    "Parser._getparser",
+    "MyOptionParser.__init__",
+    "MyOptionParser.parse_args"
+   ]
+  },
+  "optparser": {
+   "sayi": 1,
+   "defler": [
+    "Parser.parse"
+   ]
+  },
+  "prog": {
+   "sayi": 2,
+   "defler": [
+    "Parser._getparser",
+    "MyOptionParser.error"
+   ]
+  },
+  "option_id": {
+   "sayi": 2,
+   "defler": [
+    "ArgumentError.__init__",
+    "ArgumentError.__str__"
+   ]
+  },
+  "default": {
+   "sayi": 2,
+   "defler": [
+    "Argument.__init__",
+    "Argument.__repr__"
+   ]
+  },
+  "type": {
+   "sayi": 4,
+   "defler": [
+    "Argument.__init__",
+    "Argument.__repr__",
+    "ExceptionInfo.typename",
+    "ExceptionInfo.getrepr"
+   ]
+  },
+  "cause": {
+   "sayi": 2,
+   "defler": [
+    "ConftestImportFailure.__init__",
+    "ConftestImportFailure.__str__"
+   ]
+  },
+  "rewrite_hook": {
+   "sayi": 2,
+   "defler": [
+    "PytestPluginManager.__init__",
+    "PytestPluginManager.import_plugin"
+   ]
+  },
+  "skipped_plugins": {
+   "sayi": 2,
+   "defler": [
+    "PytestPluginManager.__init__",
+    "PytestPluginManager.import_plugin"
+   ]
+  },
+  "args_source": {
+   "sayi": 2,
+   "defler": [
+    "Config.__init__",
+    "Config.parse"
+   ]
+  },
+  "inicfg": {
+   "sayi": 4,
+   "defler": [
+    "Config._initini",
+    "Config._checkversion",
+    "Config._get_unknown_ini_keys",
+    "Config._getini"
+   ]
+  },
+  "known_args_namespace": {
+   "sayi": 4,
+   "defler": [
+    "Config._preparse",
+    "Config._warn_or_fail_if_strict",
+    "Config.parse",
+    "Config.issue_config_time_warning"
+   ]
+  },
+  "breadthfirst": {
+   "sayi": 2,
+   "defler": [
+    "Visitor.__init__",
+    "Visitor.gen"
+   ]
+  },
+  "fil": {
+   "sayi": 1,
+   "defler": [
+    "Visitor.__init__"
+   ]
+  },
+  "ignore": {
+   "sayi": 2,
+   "defler": [
+    "Visitor.__init__",
+    "Visitor.gen"
+   ]
+  },
+  "optsort": {
+   "sayi": 1,
+   "defler": [
+    "Visitor.__init__"
+   ]
+  },
+  "rec": {
+   "sayi": 1,
+   "defler": [
+    "Visitor.__init__"
+   ]
+  },
+  "gid": {
+   "sayi": 1,
+   "defler": [
+    "Stat.group"
+   ]
+  },
+  "basename": {
+   "sayi": 3,
+   "defler": [
+    "LocalPath.__add__",
+    "LocalPath.copy",
+    "LocalPath.pyimport"
+   ]
+  },
+  "purebasename": {
+   "sayi": 1,
+   "defler": [
+    "LocalPath.pyimport"
+   ]
+  },
+  "f_globals": {
+   "sayi": 1,
+   "defler": [
+    "Frame.eval"
+   ]
+  },
+  "f_locals": {
+   "sayi": 2,
+   "defler": [
+    "Frame.eval",
+    "Frame.getargs"
+   ]
+  },
+  "statement": {
+   "sayi": 1,
+   "defler": [
+    "TracebackEntry.__str__"
+   ]
+  },
+  "traceback": {
+   "sayi": 3,
+   "defler": [
+    "ExceptionInfo.__repr__",
+    "ExceptionInfo._getreprcrash",
+    "ExceptionInfo.getrepr"
+   ]
+  },
+  "astcache": {
+   "sayi": 1,
+   "defler": [
+    "FormattedExcinfo._getentrysource"
+   ]
+  },
+  "truncate_args": {
+   "sayi": 1,
+   "defler": [
+    "FormattedExcinfo.repr_args"
+   ]
+  },
+  "flow_marker": {
+   "sayi": 1,
+   "defler": [
+    "FormattedExcinfo.get_source"
+   ]
+  },
+  "fail_marker": {
+   "sayi": 1,
+   "defler": [
+    "FormattedExcinfo.get_exconly"
+   ]
+  },
+  "showlocals": {
+   "sayi": 1,
+   "defler": [
+    "FormattedExcinfo.repr_locals"
+   ]
+  },
+  "truncate_locals": {
+   "sayi": 1,
+   "defler": [
+    "FormattedExcinfo.repr_locals"
+   ]
+  },
+  "abspath": {
+   "sayi": 1,
+   "defler": [
+    "FormattedExcinfo._makepath"
+   ]
+  },
+  "tbfilter": {
+   "sayi": 2,
+   "defler": [
+    "FormattedExcinfo.repr_traceback",
+    "FormattedExcinfo.repr_excinfo"
+   ]
+  },
+  "chain": {
+   "sayi": 3,
+   "defler": [
+    "FormattedExcinfo.repr_excinfo",
+    "ExceptionChainRepr.__init__",
+    "ExceptionChainRepr.toterminal"
+   ]
+  },
+  "reprtraceback": {
+   "sayi": 1,
+   "defler": [
+    "ReprExceptionInfo.toterminal"
+   ]
+  },
+  "entrysep": {
+   "sayi": 1,
+   "defler": [
+    "ReprTraceback.toterminal"
+   ]
+  },
+  "extraline": {
+   "sayi": 2,
+   "defler": [
+    "ReprTraceback.toterminal",
+    "ReprTracebackNative.__init__"
+   ]
+  },
+  "reprentries": {
+   "sayi": 2,
+   "defler": [
+    "ReprTraceback.toterminal",
+    "ReprTracebackNative.__init__"
+   ]
+  },
+  "reprfileloc": {
+   "sayi": 2,
+   "defler": [
+    "ReprEntry.toterminal",
+    "ReprEntry.__str__"
+   ]
+  },
+  "reprfuncargs": {
+   "sayi": 1,
+   "defler": [
+    "ReprEntry.toterminal"
+   ]
+  },
+  "reprlocals": {
+   "sayi": 2,
+   "defler": [
+    "ReprEntry.toterminal",
+    "ReprEntry.__str__"
+   ]
+  },
+  "exceptions": {
+   "sayi": 2,
+   "defler": [
+    "BaseExceptionGroup.subgroup",
+    "BaseExceptionGroup.split"
+   ]
+  },
+  "exception_group_depth": {
+   "sayi": 3,
+   "defler": [
+    "_ExceptionPrintContext.__init__",
+    "_ExceptionPrintContext.indent",
+    "_ExceptionPrintContext.emit"
+   ]
+  },
+  "need_close": {
+   "sayi": 1,
+   "defler": [
+    "_ExceptionPrintContext.__init__"
+   ]
+  },
+  "end_lineno": {
+   "sayi": 1,
+   "defler": [
+    "PatchedTracebackException.__init__"
+   ]
+  },
+  "end_offset": {
+   "sayi": 1,
+   "defler": [
+    "PatchedTracebackException.__init__"
+   ]
+  },
+  "exc_type": {
+   "sayi": 2,
+   "defler": [
+    "PatchedTracebackException.__init__",
+    "PatchedTracebackException.format_exception_only"
+   ]
+  },
+  "offset": {
+   "sayi": 1,
+   "defler": [
+    "PatchedTracebackException.__init__"
+   ]
+  },
+  "lineof": {
+   "sayi": 1,
+   "defler": [
+    "IniConfig.__iter__"
+   ]
+  },
+  "ogretim_model_yolu": {
+   "sayi": 2,
+   "defler": [
+    "AssemblyLearner.__init__",
+    "AssemblyLearner._ogretim_modelini_egit"
+   ]
+  },
+  "egitim": {
+   "sayi": 2,
+   "defler": [
+    "_SinyalBeyni.__init__",
+    "_SinyalBeyni.ogren_saglik"
+   ]
+  },
+  "sinyal": {
+   "sayi": 2,
+   "defler": [
+    "_SinyalBeyni.__init__",
+    "_SinyalBeyni.uretsaglik_sinyeli"
+   ]
+  },
+  "sinyal_durumu": {
+   "sayi": 2,
+   "defler": [
+    "_SinyalBeyni.__init__",
+    "_SinyalBeyni.uretsaglik_sinyeli"
+   ]
+  },
+  "responses": {
+   "sayi": 2,
+   "defler": [
+    "_DoorUnderTest.__init__",
+    "_DoorUnderTest._send_line"
+   ]
+  },
+  "uzuv_sonuclari": {
+   "sayi": 4,
+   "defler": [
+    "_Ust.__init__",
+    "_Ust.uzuv_sonucu_al",
+    "NöralUstBeyn.__init__",
+    "NöralUstBeyn.uzuv_sonucu_al"
+   ]
+  },
+  "istek_id": {
+   "sayi": 2,
+   "defler": [
+    "UzuvKomutu.__post_init__",
+    "UzuvSonucu.__post_init__"
+   ]
+  },
+  "uzuv": {
+   "sayi": 2,
+   "defler": [
+    "UzuvKomutu.__post_init__",
+    "UzuvSonucu.__post_init__"
+   ]
+  },
+  "hata": {
+   "sayi": 1,
+   "defler": [
+    "UzuvSonucu.__post_init__"
+   ]
+  },
+  "beyin_sinyalleri": {
+   "sayi": 4,
+   "defler": [
+    "NöralUstBeyn.__init__",
+    "NöralUstBeyn.beyin_sinyali_al",
+    "NöralUstBeyn.save",
+    "NöralUstBeyn._load"
+   ]
+  },
+  "ara_beyn": {
+   "sayi": 2,
+   "defler": [
+    "Organism.__init__",
+    "Organism._beyin_saglik_guncelle"
+   ]
+  }
+ }
+}

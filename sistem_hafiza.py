@@ -28,6 +28,10 @@ import json
 import os
 import platform
 import re
+import shlex
+import shutil
+import tempfile
+import shlex
 import subprocess
 import time
 from pathlib import Path
@@ -36,7 +40,7 @@ import zeka
 
 DOSYA = "sistem_hafiza.json"
 GUNCELLEME_ARALIK = 86400   # 24 saat (saniye)
-SURUM = 1
+SURUM = 2
 
 
 # ---------- yardımcı: sessiz komut çalıştır ----------
@@ -298,6 +302,52 @@ def _dinleyen_portlar():
     return portlar[:20]  # en çok 20 (bütçe)
 
 
+def _dpkg_bagimliliklari(limit=4000):
+    """DPKG status dosyasından salt okunur paket bağımlılık grafiği çıkarır."""
+    paketler = {}
+    try:
+        satirlar = Path("/var/lib/dpkg/status").read_text(
+            encoding="utf-8", errors="replace").splitlines()
+    except OSError:
+        return paketler
+    isim = None
+    for satir in satirlar:
+        if not satir.strip():
+            if isim:
+                paketler[isim] = paketler.get(isim, [])
+            isim = None
+            continue
+        if satir.startswith("Package:"):
+            isim = satir.split(":", 1)[1].strip()
+        elif isim and satir.startswith("Depends:"):
+            ham = satir.split(":", 1)[1].strip()
+            baglar = []
+            for aday in ham.replace(" ", "").split(","):
+                bag = re.split(r"[|()]", aday)[0].strip()
+                if bag and bag not in baglar:
+                    baglar.append(bag)
+            paketler[isim] = sorted(set(baglar))
+    if len(paketler) > limit:
+        paketler = dict(sorted(paketler.items())[:limit])
+    return paketler
+
+def _paket_dosya_eslemeleri(limit=100000):
+    """DPKG .list dosyalarından toplam sahiplik satırı sayısını çıkarır."""
+    toplam = 0
+    kok = Path("/var/lib/dpkg/info")
+    try:
+        for yol in kok.glob("*.list"):
+            try:
+                toplam += sum(1 for satir in yol.open(
+                    encoding="utf-8", errors="replace") if satir.strip())
+            except OSError:
+                continue
+            if toplam >= limit:
+                return limit
+    except OSError:
+        pass
+    return toplam
+
 # ---------- ana fonksiyonlar ----------
 
 def ogren():
@@ -332,11 +382,164 @@ def ogren():
         "ag": _ag_ogren(),
         "guc": _guc_ogren(),
         "kurulu_paket": _kurulu_paket_sayisi(),
+        "paket_bagimlilik": _dpkg_bagimliliklari(),
+        "paket_dosya_esleme": _paket_dosya_eslemeleri(),
+        "son_degisim": {"paket": 0, "servis": 0, "port": 0},
         "servisler": _servis_haritasi(),
         "dinleyen_portlar": _dinleyen_portlar(),
     }
 
 
+class GuvenliDegisimDSL:
+    """Güvenli okuma işlemleri için küçük DSL; mutasyon işlemleri yoktur."""
+    IZINLI = {
+        "paket_bilgi": ("dpkg", ["-l"]),
+        "paket_arama": ("apt-cache", ["policy"]),
+        "servis_durumu": ("systemctl", ["status"]),
+        "port_listele": ("ss", ["-tlnp"]),
+        "surec_listele": ("ps", ["-eo", "pid,comm,args"]),
+    }
+
+    def islem(self, ad, hedef=None):
+        if ad not in self.IZINLI:
+            raise ValueError("DSL işlemi izinli değil: %s" % ad)
+        if hedef is not None:
+            hedef = str(hedef)
+            if not re.fullmatch(r"[A-Za-z0-9_.:@+-]+", hedef):
+                raise ValueError("DSL hedefi güvenli değil")
+        exe, args = self.IZINLI[ad]
+        komut = " ".join([exe] + list(args) + ([str(hedef)] if hedef else []))
+        degisim = GuvenliDegisim()
+        plan = degisim.planla(komut)
+        sandbox = degisim.sandbox_dene(komut)
+        return {"islem": ad, "komut": komut, "plan": plan, "sandbox": sandbox}
+
+class GuvenliDegisim:
+    """Plan -> dry-run -> snapshot -> doğrulama sözleşmesi. Gerçek mutasyon kapalıdır."""
+
+    def __init__(self, log_yol=None):
+        import zeka
+        self.log_yol = Path(log_yol or zeka.kayit("degisiklik_plani.jsonl"))
+        self.log_yol.parent.mkdir(parents=True, exist_ok=True)
+
+    def _kaydet(self, kayit):
+        kayit = dict(kayit, t=round(time.time(), 3))
+        with self.log_yol.open("a", encoding="utf-8") as f:
+            f.write(json.dumps(kayit, ensure_ascii=False) + "\n")
+        return kayit
+
+    def planla(self, komut, hedef=None):
+        import golge
+        sinif, neden = golge.siniflandir(komut)
+        plan = {
+            "komut": str(komut),
+            "hedef": hedef,
+            "sinif": sinif,
+            "sinif_ad": golge.AD.get(sinif, "bilinmiyor"),
+            "neden": neden,
+            "uygulama_izinli": sinif == golge.OKUMA,
+        }
+        return self._kaydet({"tip": "plan", **plan})
+
+    def snapshot(self):
+        import zeka
+        veri = ogren()
+        snapshot_dir = zeka.yol("snapshot")
+        snapshot_dir.mkdir(parents=True, exist_ok=True)
+        yol = snapshot_dir / ("sistem_snapshot_%d.json" % time.time_ns())
+        kaydet(veri, yol)
+        self._kaydet({"tip": "snapshot", "yol": str(yol), "surum": veri.get("surum")})
+        return yol, veri
+
+    def sandbox_dene(self, komut, sure=8):
+        import golge
+        sinif, neden = golge.siniflandir(komut)
+        if sinif != golge.OKUMA:
+            return self._kaydet({"tip": "sandbox", "calisti": False, "neden": neden})
+        bwrap = shutil.which("bwrap")
+        if not bwrap:
+            return self._kaydet({"tip": "sandbox", "calisti": False, "neden": "bwrap yok"})
+        try:
+            argv = shlex.split(str(komut))
+        except ValueError as e:
+            return self._kaydet({"tip": "sandbox", "calisti": False, "neden": str(e)})
+        if not argv:
+            return self._kaydet({"tip": "sandbox", "calisti": False, "neden": "boş komut"})
+        with tempfile.TemporaryDirectory(prefix="core-bwrap-") as tmp:
+            try:
+                proc = subprocess.run([bwrap, "--die-with-parent", "--unshare-net",
+                                       "--ro-bind", "/", "/", "--bind", tmp, "/tmp",
+                                       "--proc", "/proc", "--dev", "/dev", *argv],
+                                      capture_output=True, text=True, timeout=sure,
+                                      cwd="/tmp")
+                kayit = {"tip": "sandbox", "calisti": True, "rc": proc.returncode,
+                         "cikti_ozet": proc.stdout[:512], "hata_ozet": proc.stderr[:512]}
+            except (OSError, subprocess.TimeoutExpired) as e:
+                kayit = {"tip": "sandbox", "calisti": False, "neden": type(e).__name__}
+        return self._kaydet(kayit)
+
+    def uygula(self, komut, onay=False):
+        plan = self.planla(komut)
+        if not onay:
+            return dict(plan, uygulanma="reddedildi", neden="açık onay yok")
+        if plan["sinif"] != 0:
+            return dict(plan, uygulanma="reddedildi", neden="değişiklik komutu salt okuma değil")
+        import golge
+        kapi = golge.Kapi(mod="golge")
+        sonuc = kapi.calistir({"komut": komut, "hedef": plan.get("hedef")})
+        return dict(plan, uygulanma="calisti" if sonuc.get("calisti") else "reddedildi", sonuc=sonuc)
+
+    def geri_donus_plani(self, once, sonra):
+        once_veri = json.loads(Path(once).read_text(encoding="utf-8")) if isinstance(once, (str, Path)) else once
+        sonra_veri = json.loads(Path(sonra).read_text(encoding="utf-8")) if isinstance(sonra, (str, Path)) else sonra
+        farklar = {
+            "kurulu_paket": (once_veri.get("kurulu_paket", 0), sonra_veri.get("kurulu_paket", 0)),
+            "servis": (len(once_veri.get("servisler", [])), len(sonra_veri.get("servisler", []))),
+            "port": (len(once_veri.get("dinleyen_portlar", [])), len(sonra_veri.get("dinleyen_portlar", []))),
+        }
+        plan = {"tip": "geri_donus_plani", "durum": "otomatik_restore_yok", "farklar": farklar,
+                "gereken": "manuel veya paket yöneticisi ile geri alma işlemi; gerçek geri alma onay gerektirir"}
+        return self._kaydet(plan)
+
+    def dogrula(self, once_yol, sonra_yol=None, beklenen=None):
+        """Önce/sonra snapshotlarını karşılaştırır; beklenen alanları doğrular."""
+        once = json.loads(Path(once_yol).read_text(encoding="utf-8"))
+        sonra_veri = ogren() if sonra_yol is None else json.loads(Path(sonra_yol).read_text(encoding="utf-8"))
+        beklenen = dict(beklenen or {})
+
+        sonuc = {
+            "kurulu_paket": (once.get("kurulu_paket", 0), sonra_veri.get("kurulu_paket", 0)),
+            "servis_sayisi": (len(once.get("servisler", [])), len(sonra_veri.get("servisler", []))),
+            "port_sayisi": (len(once.get("dinleyen_portlar", [])), len(sonra_veri.get("dinleyen_portlar", []))),
+        }
+        kontroller = {}
+        for alan, bek in beklenen.items():
+            onceki, sonraki = sonuc.get(alan, (None, None))
+            if alan in sonuc:
+                kontroller[alan] = {"beklenen": bek, "sonuc": sonraki, "basarili": sonraki == bek}
+            elif alan in ("kurulu_paket", "servis_sayisi", "port_sayisi"):
+                kontroller[alan] = {"beklenen": bek, "sonuc": sonraki, "basarili": sonraki == bek}
+            else:
+                kontroller[alan] = {"beklenen": bek, "sonuc": sonra_veri.get(alan), "basarili": sonra_veri.get(alan) == bek}
+        kayit = {"tip": "dogrulama", "once": str(once_yol), "sonra": str(sonra_yol) if hasattr(sonra_yol, "__fspath__") else sonra_yol,
+                 "farklar": sonuc, "kontroller": kontroller,
+                 "basarili": all(v["basarili"] for v in kontroller.values()) if kontroller else True}
+        return self._kaydet(kayit)
+    def replay_dene(self, snapshot_yol, komut, sure=8):
+        """Snapshot kanıtını yenileyen salt-okuma replay denemesi."""
+        yol = Path(snapshot_yol)
+        if not yol.exists():
+            return self._kaydet({"tip":"replay", "calisti":False, "neden":"snapshot yok"})
+        try:
+            veri = json.loads(yol.read_text(encoding="utf-8"))
+        except (OSError, ValueError) as e:
+            return self._kaydet({"tip":"replay", "calisti":False, "neden":str(e)})
+        kanit = json.dumps(veri, sort_keys=True, ensure_ascii=False).encode("utf-8")
+        import hashlib
+        sonuc = self.sandbox_dene(komut, sure=sure)
+        replay = {"tip":"replay", "snapshot":str(yol), "snapshot_sha1":hashlib.sha1(kanit).hexdigest()[:12],
+                  "komut":str(komut), "sonuc":sonuc}
+        return self._kaydet(replay)
 def kaydet(veri, yol=None):
     """Atomik yaz: tmp → rename."""
     p = Path(yol or zeka.kayit(DOSYA))
@@ -367,7 +570,7 @@ def yukle(yol=None):
 
 
 def tazele(eski=None, yol=None):
-    """Dinamik alanları güncelle; sabit alanları (cpu, dagitim) koru."""
+    """Dinamik alanları güncelle; sabit alanları koru."""
     if eski is None:
         p = Path(yol or zeka.yol(DOSYA))
         try:
@@ -375,15 +578,30 @@ def tazele(eski=None, yol=None):
         except (ValueError, OSError):
             eski = {}
 
-    # Sabit alanlar korunur, sadece değişkenler güncellenir
     yeni = dict(eski)
     yeni["son_guncelleme"] = round(time.time())
-    yeni["kernel"] = platform.release()      # kernel güncellenmiş olabilir
-    yeni["disk"] = _disk_ogren()             # doluluk değişir
-    yeni["ag"] = _ag_ogren()                 # IP/durum değişebilir
-    yeni["kurulu_paket"] = _kurulu_paket_sayisi()  # paket yüklenmiş olabilir
-    yeni["servisler"] = _servis_haritasi()   # servis başlamış/durmuş olabilir
-    yeni["dinleyen_portlar"] = _dinleyen_portlar()  # port açılmış/kapanmış
+    yeni["kernel"] = platform.release()
+    yeni["disk"] = _disk_ogren()
+    yeni["ag"] = _ag_ogren()
+    yeni["kurulu_paket"] = _kurulu_paket_sayisi()
+    yeni["paket_bagimlilik"] = _dpkg_bagimliliklari()
+    yeni["paket_dosya_esleme"] = _paket_dosya_eslemeleri()
+    yeni["servisler"] = _servis_haritasi()
+    yeni["dinleyen_portlar"] = _dinleyen_portlar()
+
+    eski_paket = int(eski.get("kurulu_paket", 0))
+    eski_servis = {x.get("ad") for x in eski.get("servisler", []) if isinstance(x, dict)}
+    yeni_servis = {x.get("ad") for x in yeni["servisler"] if isinstance(x, dict)}
+    eski_port = {(x.get("adres"), x.get("port")) for x in eski.get("dinleyen_portlar", []) if isinstance(x, dict)}
+    yeni_port = {(x.get("adres"), x.get("port")) for x in yeni["dinleyen_portlar"] if isinstance(x, dict)}
+    yeni["son_degisim"] = {
+        "paket": int(yeni["kurulu_paket"]) - eski_paket,
+        "servis": len(yeni_servis.symmetric_difference(eski_servis)),
+        "port": len(yeni_port.symmetric_difference(eski_port)),
+    }
+    kaydet(yeni)
+    return yeni
+
     kaydet(yeni)
     return yeni
 
@@ -409,8 +627,11 @@ def jeton(veri=None):
     kok_disk = next((d for d in disk if d.get("baglama") == "/"), {})
     disk_tip = _disk_ssd_mi(kok_disk.get("aygit", "")) or "disk"
 
-    return "makine:%s_%dC_%s_%s_%s" % (
-        mimari, cekirdek, ram_sinif, disk_tip, guc[:3])
+    dagitim = veri.get("dagitim", {})
+    dagitim_kodu = str(dagitim.get("kod_adi", "")).lower()[:12] or "os"
+    paket_sayi = int(veri.get("kurulu_paket", 0))
+    return "makine:%s_%dC_%s_%s_%s_os:%s_p:%d" % (
+        mimari, cekirdek, ram_sinif, disk_tip, guc[:3], dagitim_kodu, paket_sayi)
 
 
 def _disk_ssd_mi(aygit):

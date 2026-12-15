@@ -1,0 +1,10 @@
+{
+    "chat.tools.terminal.autoApprove": {
+        "printf": true,
+        "/^cd /home/emrah/Genel/core && python3 - <<'PY'\nimport json\nfrom collections import Counter\nr=json\\.loads\\(open\\('gunluk_olcum\\.jsonl'\\)\\.read\\(\\)\\.splitlines\\(\\)\\[-1\\]\\)\nprint\\(r\\['state'\\]\\)\nprint\\(r\\['baglam_isabeti'\\]\\)\nprint\\(r\\['kayitli_tani'\\]\\)\nPY$/": {
+            "approve": true,
+            "matchCommandLine": true
+        }
+    },
+    "python-envs.defaultEnvManager": "ms-python.python:venv"
+}

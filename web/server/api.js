@@ -1,7 +1,6 @@
 // CORE pano — API (Vite middleware).
-// Salt okuma uçları + yönetim: kapı (door TCP), servis sinyalleri,
-// uzuv etiketi, ders toplu düzeltme. Organizmaya asla dosya yazmaz;
-// yazma işlemleri kendi Python araçlarıyla (uzuv.py / ders.py) olur.
+// Salt okuma uçları + yönetim: kapı, servis sinyalleri, uzuv etiketi,
+// ders toplu düzeltme ve açıkça izin verilen süreç politikası.
 import net from "node:net";
 import { execFile } from "node:child_process";
 import fs from "node:fs";
@@ -16,7 +15,8 @@ const kiler = new Set();
 let kuruldu = false;
 
 // ---------- kimlik doğrulama ----------
-// GÜVENLİK: yazma/yönetim uçları (/manage, /door, /uzuv/etiket, /ders)
+// GÜVENLİK: yazma/yönetim uçları (/manage, /door, /uzuv/etiket, /ders,
+// /process-policy)
 // kimlik doğrulamasız çalıştığında LAN'daki herkes süreci öldürebiliyor
 // (/manage → sudo systemctl kill) ve organizmaya komut yazabiliyordu.
 // Çözüm: gizli bir token. Token dosyası 0600 izinle, kullanıcı dizininde
@@ -117,12 +117,93 @@ async function servisler() {
 async function tamDurum() {
   const d = durum();
   const s = await servisler();
+  const saglik = jsonDosya("zeka/saglik.json");
+  const benlik = jsonDosya("zeka/benlik.json");
+  const kimlik = benlik ? {
+    kimlik: benlik.kimlik || {},
+    hedefler: benlik.hedefler || {},
+    son_karar: benlik.son_karar || null,
+    karar_gecmisi: Array.isArray(benlik.karar_gecmisi)
+      ? benlik.karar_gecmisi.slice(-20) : [],
+  } : null;
   // uptime'i ana sürecin başlangıcından türet (D.dogum jurnal dönüşünde
   // kaybolabilir; sistem hükmü daha güvenilir).
   const up = s.organizma && typeof s.organizma.uptime_s === "number"
     ? s.organizma.uptime_s : null;
   if (up != null && d.canli) d.canli.uptime_s = up;
-  return { ...d, servisler: s };
+  return { ...d, servisler: s, organizma: { saglik, benlik: kimlik } };
+}
+
+function jsonDosya(relatif, yedek = null) {
+  try {
+    return JSON.parse(fs.readFileSync(path.join(ROOT, relatif), "utf8"));
+  } catch {
+    return yedek;
+  }
+}
+
+const PROCESS_POLICY_PATH = path.join(ROOT, "zeka", "process_guard.json");
+const PROCESS_NAME = /^[A-Za-z0-9._-]{1,15}$/;
+const PROTECTED_PROCESS_NAMES = new Set([
+  "bash", "sh", "dash", "zsh", "fish", "ksh", "csh", "tcsh",
+  "python", "python2", "python3", "pypy", "node", "nodejs", "npm",
+  "init", "systemd", "sshd", "dbus-daemon", "systemd-journald",
+  "kthreadd", "udevd", "networkmanager",
+]);
+
+export function processPolicyValidate(value) {
+  if (!value || typeof value !== "object" || Array.isArray(value)) {
+    return { hata: "politika nesne olmalı" };
+  }
+  if (Object.prototype.hasOwnProperty.call(value, "start_allowlist")) {
+    return { hata: "shell veya genel komut başlatma allowlist'i desteklenmiyor" };
+  }
+  if (typeof value.enabled !== "boolean" || !Array.isArray(value.allow_stop)
+      || value.allow_stop.length > 20) {
+    return { hata: "enabled boolean ve allow_stop en fazla 20 süreç adı olmalı" };
+  }
+  const names = [];
+  for (const name of value.allow_stop) {
+    if (typeof name !== "string" || !PROCESS_NAME.test(name)
+        || PROTECTED_PROCESS_NAMES.has(name.toLowerCase())) {
+      return { hata: "süreç adları 1-15 ASCII karakter olmalı; kabuk ve sistem süreçleri yasak" };
+    }
+    if (!names.includes(name)) names.push(name);
+  }
+  const extra = Object.keys(value).filter(
+    (key) => key !== "enabled" && key !== "allow_stop",
+  );
+  if (extra.length) return { hata: "desteklenmeyen alan: " + extra[0] };
+  return { politika: { enabled: value.enabled, allow_stop: names } };
+}
+
+function processPolicyRead() {
+  let raw;
+  try {
+    raw = fs.readFileSync(PROCESS_POLICY_PATH, "utf8");
+  } catch (error) {
+    if (error.code === "ENOENT") return { enabled: false, allow_stop: [] };
+    throw error;
+  }
+  let parsed;
+  try {
+    parsed = JSON.parse(raw);
+  } catch {
+    throw new Error("süreç politikası JSON olarak okunamadı");
+  }
+  const result = processPolicyValidate(parsed);
+  if (!result.politika) throw new Error(result.hata);
+  return result.politika;
+}
+
+function processPolicyWrite(policy) {
+  fs.mkdirSync(path.dirname(PROCESS_POLICY_PATH), { recursive: true, mode: 0o700 });
+  const temporary = PROCESS_POLICY_PATH + "." + process.pid + ".tmp";
+  fs.writeFileSync(temporary, JSON.stringify(policy, null, 2) + "\n", {
+    encoding: "utf8",
+    mode: 0o600,
+  });
+  fs.renameSync(temporary, PROCESS_POLICY_PATH);
 }
 
 // ---------- kapı (door.py TCP protokolü) ----------
@@ -254,6 +335,19 @@ async function rota(req, res) {
   if (mt === "GET" && y === "/state") {
     return json(res, 200, await tamDurum());
   }
+  if (mt === "GET" && y === "/health") {
+    return json(res, 200, jsonDosya("zeka/saglik.json", { hazir: false }));
+  }
+  if (mt === "GET" && y === "/identity") {
+    const benlik = jsonDosya("zeka/benlik.json");
+    return json(res, 200, benlik ? {
+      kimlik: benlik.kimlik || {},
+      hedefler: benlik.hedefler || {},
+      son_karar: benlik.son_karar || null,
+      karar_gecmisi: Array.isArray(benlik.karar_gecmisi)
+        ? benlik.karar_gecmisi.slice(-20) : [],
+    } : {});
+  }
   if (mt === "GET" && y === "/feed") {
     const n = Math.min(parseInt(url.searchParams.get("n") || "150", 10), 500);
     return json(res, 200, halkaSon(n));
@@ -277,6 +371,19 @@ async function rota(req, res) {
       }
     }
     return json(res, 200, { satirlar: uzuvOnbellek.satirlar });
+  }
+
+  if (mt === "GET" && y === "/process-policy") {
+    if (!yetkiVar(req)) return yetkisiz(res);
+    return json(res, 200, processPolicyRead());
+  }
+  if (mt === "POST" && y === "/process-policy") {
+    if (!yetkiVar(req)) return yetkisiz(res);
+    const b = await govde(req);
+    const validated = processPolicyValidate(b);
+    if (!validated.politika) return json(res, 400, { hata: validated.hata });
+    processPolicyWrite(validated.politika);
+    return json(res, 200, { ok: true, ...validated.politika });
   }
 
   if (mt === "POST" && y === "/door") {
@@ -310,21 +417,22 @@ async function rota(req, res) {
     try {
       const veri = JSON.parse(fs.readFileSync(p, "utf8"));
       const bagil = veri.bagil || {};
-      const primler = veri.primler || {};
-      const gecis = veri.gecmis || [];
+      const primler = veri.primitives || veri.primler || {};
+      const gecis = veri.gecmis || veri.history || [];
       const son = gecis.slice(-20);
       const cozulen = son.filter((g) => g.cozuldu).length;
       const ortDeneme = cozulen
         ? son.filter((g) => g.cozuldu).reduce((s, g) => s + g.deneme, 0) / cozulen
         : 0;
-      const toplamPrim = Object.values(primler).reduce((s, v) => s + v.length, 0);
+      const toplamPrim = Object.values(primler).reduce(
+        (s, v) => s + (Array.isArray(v) ? v.length : 0), 0);
       let toplamBasarisiz = 0;
       for (const ctx of Object.values(veri.failures || {})) {
-        toplamBasarisiz += ctx.length;
+        if (Array.isArray(ctx)) toplamBasarisiz += ctx.length;
       }
       return json(res, 200, {
-        toplam_gorev: veri.toplam_gorev ?? 0,
-        maks_seviye: veri.maks_seviye ?? 1,
+        toplam_gorev: veri.total_tasks ?? veri.toplam_gorev ?? 0,
+        maks_seviye: veri.max_level ?? veri.maks_seviye ?? 1,
         primtik: toplamPrim,
         basarisiz: toplamBasarisiz,
         baglam: Object.keys(bagil).length,

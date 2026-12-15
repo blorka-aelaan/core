@@ -158,7 +158,10 @@ def kosul_coz(asm: AsmUzuv, gorevler: List[Tuple[Dict[str, Any], Task]],
             w: Any = duz
             st: Optional[LearningState] = None
         elif kosul == "agirlik":
-            cf, cc = context_key(task.training)
+            cf, cc = context_key(task.training, lv)
+            legacy_cf, _ = context_key(task.training)
+            if cf not in state.weights.records and legacy_cf in state.weights.records:
+                cf = legacy_cf
             w = state.weights.weights(cf, AILELER, cc)
             st = None  # sadece ağırlık karşılaştırması, state önbelleği yok (duz ile aynı koşul)
         elif kosul == "nn":
@@ -309,8 +312,8 @@ def main() -> None:
     for lv in seviyeler:
         ts = [t for k, t in gorevler if k["level"] == lv]
         bag[str(lv)] = {
-            "agirlik_baglami": sum(context_key(t.training)[0] in state.weights.records for t in ts),
-            "kayitli_program": sum(context_key(t.training)[0] in state.programs for t in ts),
+            "agirlik_baglami": sum((context_key(t.training, lv)[0] in state.weights.records or context_key(t.training)[0] in state.weights.records) for t in ts),
+            "kayitli_program": sum((context_key(t.training, lv)[0] in state.programs or context_key(t.training)[0] in state.programs) for t in ts),
             "n": len(ts),
         }
 

@@ -29,6 +29,7 @@ import random
 import statistics
 from collections import deque
 from pathlib import Path
+from typing import Dict
 
 ACTIONS = ("wander", "eat", "console", "sense_self", "nest", "rest")
 
@@ -42,6 +43,9 @@ AGIRLIK_TAVAN = 15.0    # ağırlık kırpma sınırı (şişme koruması)
 # Çaprazlar kombinatoryal olarak üretilir (N jeton → N(N-1)/2 çift), bu
 # yüzden otomatik KANIT toplarlar ve kanıt tablosunu gürültüyle doldurur.
 CAPRAZ_AYRAC = "×"
+
+# Ham sağlık örnekleri yalnızca son N tanesi tutulur; sinyal tüm geçmişin özetinden gelir.
+SAGLIK_HAM_TAVAN = 2000
 
 
 SINIFLAR = ("Ölüm Tehlikesi", "Normal", "Mükemmel")
@@ -166,6 +170,7 @@ class Brain:
         # ortalama puan ve en sık sınıf hesaplanarak sağlık üret.
         self.saglik_egitim = []
 
+        self.saglik_ozet = {}   # (komut, dogru) -> [n, toplam_puan, {sinif: sayi}]
     # ---------- Yeni: Dinamik hiperparametre ayarı ----------
     def update_dynamic_params(self, drives):
         """Enerji, acı ve sıkılmaya göre lr ve epsilon'ı dinamik ayarla.
@@ -228,6 +233,30 @@ class Brain:
                     best_sim = sim
                     best = a
         return best
+
+    def belleği_buda(self) -> Dict[str, int]:
+        """Eski/nötr episodik ve zayıf çalışma-belleği girişlerini sınırla."""
+        episodik_once = len(self.episodic)
+        tutulan = [
+            kayit for kayit in self.episodic
+            if abs(float(kayit[2])) >= 0.05
+        ][-300:]
+        self.episodic = deque(tutulan, maxlen=300)
+
+        calisma_once = len(self.working_memory)
+        zayif = [
+            anahtar for anahtar, guc in self.working_memory.items()
+            if guc < 0.05
+        ]
+        for anahtar in zayif:
+            self.working_memory.pop(anahtar, None)
+            self.working_rewards.pop(anahtar, None)
+        return {
+            "episodik_once": episodik_once,
+            "episodik_sonra": len(self.episodic),
+            "calisma_once": calisma_once,
+            "calisma_sonra": len(self.working_memory),
+        }
 
     # Kullanım tablosunun tavanı. KÖK NEDEN: usage, karşılaşılan her
     # (özellik, eylem) çiftini SİNIRSIZ tutuyordu; özellik uzayı
@@ -493,6 +522,16 @@ class Brain:
             sinif_str: SINIFLAR'dan biri ("Mükemmel", "Ölüm Tehlikesi", ...).
         """
         self.saglik_egitim.append((dict(durum), float(puan), sinif_str))
+        self._saglik_ozete_ekle(self._saglik_key(durum), float(puan), sinif_str)
+        if len(self.saglik_egitim) > SAGLIK_HAM_TAVAN:
+            del self.saglik_egitim[:len(self.saglik_egitim) - SAGLIK_HAM_TAVAN]
+
+    def _saglik_ozete_ekle(self, key, puan, sinif_str):
+        k = "%s|%s" % key
+        kayit = self.saglik_ozet.setdefault(k, [0, 0.0, {}])
+        kayit[0] += 1
+        kayit[1] += puan
+        kayit[2][sinif_str] = kayit[2].get(sinif_str, 0) + 1
 
     def uretsaglik_sinyeli(self, durum):
         """Sağlık sinyalini üret: eğitimli durumdan puan + sınıf,
@@ -506,17 +545,12 @@ class Brain:
             (puan, sinif_idx): (float, int) — sağlık puanı ve sınıf indeksi.
         """
         if isinstance(durum, dict):
-            key = self._saglik_key(durum)
-            eslesen = [e for e in self.saglik_egitim
-                        if self._saglik_key(e[0]) == key]
-            if eslesen:
-                puan = sum(e[1] for e in eslesen) / len(eslesen)
-                sinif_str = max(
-                    set(e[2] for e in eslesen),
-                    key=lambda s: sum(1 for e in eslesen if e[2] == s),
-                )
-                idx = SINIFLAR.index(sinif_str)
-                return (round(puan, 2), idx)
+            kayit = self.saglik_ozet.get("%s|%s" % self._saglik_key(durum))
+            if kayit and kayit[0]:
+                puan = kayit[1] / kayit[0]
+                # beraberlikte SINIFLAR sırası (deterministik; eskiden set sırasına bağlıydı)
+                sinif_str = max(kayit[2], key=lambda c: (kayit[2][c], -SINIFLAR.index(c)))
+                return (round(puan, 2), SINIFLAR.index(sinif_str))
             # eğitim yok → nötr
             return (75.0, SINIFLAR.index("Normal"))
         # drives nesnesi: enerji/hunger'dan nötr puan
@@ -742,7 +776,9 @@ class Brain:
             # 3) Tekrar cezası: aynı eylem son 8 tikte kaç kez varsa o kadar ceza
             tekrar = sum(1 for prev in self.recent_actions if prev == a)
             if tekrar > 0:
-                boost -= 0.20 * tekrar  # her tekrar için -0.20 skor cezası
+                boost -= 0.65 * tekrar  # ardışık tekrar yerine çeşitliliği güçlüce tercih et
+            if tekrar >= 4:
+                boost -= 3.0
             # 4) Alışkanlık / otomatikleştirme boostu (sık kullanılan çiftler)
             boost += self.familiarity_boost(stim, a)
             # 5) Düşünme tahmini entegrasyonu: simülasyon önerdiği eyleme bonus
@@ -1209,6 +1245,7 @@ class Brain:
                 "usage_tasma": [[f, a, n] for (f, a), n
                                 in self.usage_tasma.items()],
                 "saglik_egitim": [[d, p, s] for (d, p, s) in self.saglik_egitim],
+                "saglik_ozet": self.saglik_ozet,
                 "kural": "delta1"}
         tmp.write_text(json.dumps(data, ensure_ascii=False),
                        encoding="utf-8")
@@ -1279,6 +1316,21 @@ class Brain:
                 self.saglik_egitim.append((dict(d), float(p), str(s)))
             except (TypeError, ValueError):
                 continue          # bozuk kayıt atlanır
+        self.saglik_ozet = {}
+        ham_ozet = data.get("saglik_ozet")
+        if isinstance(ham_ozet, dict) and ham_ozet:
+            for k, v in ham_ozet.items():
+                try:
+                    n, t, sc = v
+                    self.saglik_ozet[str(k)] = [int(n), float(t),
+                                                {str(a): int(b) for a, b in sc.items()}]
+                except (TypeError, ValueError, AttributeError):
+                    continue
+        else:
+            for d, p, sf in self.saglik_egitim:        # eski dosya: tüm geçmişten kur
+                self._saglik_ozete_ekle(self._saglik_key(d), p, sf)
+        if len(self.saglik_egitim) > SAGLIK_HAM_TAVAN:
+            del self.saglik_egitim[:len(self.saglik_egitim) - SAGLIK_HAM_TAVAN]
         # DOĞUŞTAN REFLEKS GARANTİSI: kaydedilen beyin dosyasında
         # instincts bağlantıları eksikse (ör. agresif budama, dosya bozukluğu)
         # doğuşta kaybolur ve organizma ye/rest gibi hayatta kalma

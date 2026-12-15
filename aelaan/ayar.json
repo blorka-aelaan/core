@@ -1,0 +1,5 @@
+{
+    "her_dongude_def": 5,
+    "kuyruk_sirasi": ["body.py", "reward.py", "brain.py", "decision.py"],
+    "tara_uzaktan": false
+}

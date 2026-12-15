@@ -147,6 +147,10 @@ class Tezgah:
         # JSONL dosyaları artık DIŞA AKTARIM'dır (denetim için korunur).
         self.depo = Katalog(body.world / "katalog" / "katalog.db")
         self._goc_yap()
+        yeniden_tarama = self.depo.tarama_surumu_yukselt()
+        if yeniden_tarama:
+            self.jour.log("katalog_yeniden_dogrulanacak",
+                          klasor=yeniden_tarama)
         # Önceki yaşamların yaptığı iş kalıcı hafızada: yeni doğuş
         # aynı klasörleri tekrar tekrar yazmaz (ölüm öğrenmeyi silmez).
         self.yapilan |= self._katalogdan_oku()
@@ -167,6 +171,8 @@ class Tezgah:
         self.yenilenen = 0        # tazeleme (yeniden tarama) sayısı
         self.derinleme = 0        # derinleşen tarama turu sayısı
         self.kuyruk_bos = 0       # "incelenecek klasör kalmadı" sayısı
+        self.tarama_kismi = 0
+        self.tarama_hatalari = 0
         self.nedir_ogrenilen = 0  # "nedir?" ile öğrenilen komut sayısı
         self.derinlik = int(self.cfg.get("derinlik", 3))
         self.erisilemez = set()    # "okunamadı" bilinen dizinler
@@ -425,7 +431,7 @@ class Tezgah:
 
     def _katalogdan_oku(self):
         """Var olan envanterden biten klasörleri topla."""
-        return self.depo.yapilanlar()
+        return self.depo.tamamlananlar()
 
     # ---------- görev durumu ----------
 
@@ -454,7 +460,9 @@ class Tezgah:
                 "klasor": len(self.yapilan), "kuyruk": len(self.kuyruk),
                 "derinlik": self.derinlik, "derinleme": self.derinleme,
                 "yenilenen": self.yenilenen, "kuyruk_bos": self.kuyruk_bos,
-                "erisilemez": len(self.erisilemez)}
+                "erisilemez": len(self.erisilemez),
+                "tarama_kismi": self.tarama_kismi,
+                "tarama_hatasi": self.tarama_hatalari}
 
     def hedef_ulasildi(self):
         """Bu yaşamın hedefine ulaşıldı mı? (ceza ölçümü için)"""
@@ -536,7 +544,11 @@ class Tezgah:
         ok, out, err = self.body._calistir(args, cap=262144, ayrik=True)
         self._erisilemezleri_isle(err)
         if not ok:
-            return []
+            self.tarama_kismi += 1
+            if "Permission denied" not in err:
+                self.tarama_hatalari += 1
+            self.jour.log("tarama_dizin_kismi", kok=kok, hata=err[:200],
+                          cikti_boyutu=len(out))
         ham = []
         for satir in out.splitlines():
             yol = satir.strip()
@@ -626,7 +638,7 @@ class Tezgah:
                               sayac=self.teslim)
                 return
         duvar = self.cfg.get("tarama", "tepe") == "duvar"
-        tavan = int(self.cfg.get("derinlik_tavan", 8))
+        tavan = int(self.cfg.get("derinlik_tavan", 32))
         deneme = max(1, int(self.cfg.get("arama_deneme", 3)))
         # KENDİ KENDİNİ İYİLEŞTİRME: kuyruk boşaldı ama bütçe hâlâ duruyor
         # demektir taranacak klasör kalmadı demektir DEĞİLDİR — sadece
@@ -639,17 +651,22 @@ class Tezgah:
                 if duvar:
                     bu = self._duvar_listesi(kok, sinir)
                 else:
-                    ok, out, _err = self.body._calistir(
+                    ok, out, err = self.body._calistir(
                         ["ls", "-F", kok], ayrik=True)
                     bu = []
-                    if ok:
-                        for satir in out.splitlines():
-                            s = satir.strip()
-                            if s.endswith("/") and "/" not in s[:-1]:
-                                yol = "%s/%s" % (kok.rstrip("/"), s[:-1])
-                                if (yol not in self.yapilan and yol not in bu
-                                        and not self._haric_mi(yol)):
-                                    bu.append(yol)
+                    if not ok:
+                        self.tarama_kismi += 1
+                        self.tarama_hatalari += 1
+                        self.jour.log("tarama_dizin_kismi", kok=kok,
+                                      hata=err[:200],
+                                      cikti_boyutu=len(out))
+                    for satir in out.splitlines():
+                        s = satir.strip()
+                        if s.endswith("/") and "/" not in s[:-1]:
+                            yol = "%s/%s" % (kok.rstrip("/"), s[:-1])
+                            if (yol not in self.yapilan and yol not in bu
+                                    and not self._haric_mi(yol)):
+                                bu.append(yol)
                 if bu:
                     listeler.append(bu)
             # sırayla birer tane al → kaynaklar adil dönüşür
@@ -735,17 +752,23 @@ class Tezgah:
         dosya = 0
         karakter = 0
         yol_listesi = []
-        # find başarısız/boş çıktıysa bu dizin "okunamadı" olabilir:
-        # 0 dosya ile erişilemezliği ayırmadan katalog yanlış bilgi verir.
-        durum = "ok" if ok else "erisilemez"
+        for satir in out.splitlines():
+            parca = satir.split("\t", 2)
+            if len(parca) != 3 or not parca[0].isdigit():
+                continue
+            dosya += 1
+            karakter += int(parca[0])
+            yol_listesi.append((parca[2], int(parca[0]), None, parca[1]))
         if ok:
-            for satir in out.splitlines():
-                parca = satir.split("\t", 2)
-                if len(parca) != 3 or not parca[0].isdigit():
-                    continue
-                dosya += 1
-                karakter += int(parca[0])
-                yol_listesi.append((parca[2], int(parca[0]), None, parca[1]))
+            durum = "ok"
+        elif yol_listesi:
+            durum = "kismi"
+            self.tarama_kismi += 1
+        elif "Permission denied" in err:
+            durum = "erisilemez"
+        else:
+            durum = "hata"
+            self.tarama_hatalari += 1
         # 3) YAZMA: klasör özeti + DOSYA KATMANI (dizin haritası)
         #    envanter.jsonl: ad + dosya sayısı + karakter
         #    dosyalar.jsonl : her dosya için yol/klasör/ad/uzantı/boyut
@@ -753,6 +776,7 @@ class Tezgah:
                  "t": round(time.time(), 3)}
         if durum != "ok":
             kayit["durum"] = durum
+            kayit["hata"] = err[:200]
         try:
             # PRIMARY KEY: aynı klasör ikinci kez "yeni" sayılamaz; kayıt
             # tazelenir ve sayac artar → dedup veritabanı seviyesinde.
@@ -768,8 +792,12 @@ class Tezgah:
                 self._jsonl_aktar()
             self.jour.log("katalog_kalem", **kayit)
             ek = "" if yeni else " (tazeleme)"
-            if durum != "ok":
+            if durum == "erisilemez":
                 ek = " (ERİŞİLEMEZ — okunamadı, boş DEĞİL)"
+            elif durum == "kismi":
+                ek += " (kısmi; yeniden doğrulanacak)"
+            elif durum == "hata":
+                ek += " (hata; yeniden denenecek)"
             obs = ("envanter: %s → %d dosya, %d karakter (%d/%d)%s"
                    % (klasor, dosya, karakter, self.teslim,
                       self.hedef(), ek))

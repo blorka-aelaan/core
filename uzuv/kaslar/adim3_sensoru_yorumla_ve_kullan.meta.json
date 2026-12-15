@@ -1,0 +1,8 @@
+{
+  "adim_no": 3,
+  "ad": "sensoru_yorumla_ve_kullan",
+  "ikili_dosya": "adim3_sensoru_yorumla_ve_kullan.bin",
+  "asm_dosya": "adim3_sensoru_yorumla_ve_kullan.s",
+  "stdout_ornek": "SINIF:SIKAK",
+  "dogrulama_tarihi": "2026-11-26T21:29:29.703612"
+}

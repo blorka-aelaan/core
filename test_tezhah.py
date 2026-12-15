@@ -435,6 +435,66 @@ def test_goc_sonu_carpitar_m():
     shutil.rmtree(tmp, ignore_errors=True)
 
 
+def test_kismi_cikti_korunur_ve_tam_basaridan_ayrilir():
+    print("\n[11] kısmi find çıktısı korunmalı")
+    tmpd = gecici("tez_kismi_")
+    kok = str(tmpd / "kok")
+    os.makedirs(kok)
+    dosya = os.path.join(kok, "gorunen.txt")
+    with open(dosya, "w") as f:
+        f.write("abc")
+    tez, tmp = govde({"derinlik": 1}, [kok])
+    tez.kuyruk = [kok]
+    original = tez.body._calistir
+
+    def kismi(argv, cap=None, ayrik=False):
+        if "-printf" in argv:
+            return False, "3\t644\t%s\n" % dosya, \
+                "find: '%s': Permission denied" % kok
+        return original(argv, cap=cap, ayrik=ayrik)
+
+    tez.body._calistir = kismi
+    result = tez.calistir_bir(0)
+    row = tez.depo.db.execute(
+        "SELECT dosya,durum FROM klasor WHERE yol=?", (kok,)).fetchone()
+    file_row = tez.depo.db.execute(
+        "SELECT boyut FROM dosya WHERE yol=?", (dosya,)).fetchone()
+    ok("kısmi durum başarı sayılmadı",
+       row == (1, "kismi"), repr(row))
+    ok("kısmi dosya envanteri korundu",
+       file_row is not None and file_row[0] == 3, repr(file_row))
+    ok("sonuç yeniden doğrulanacağını bildirdi",
+       "kısmi" in result["obs"], result["obs"])
+    ok("kısmi tarama sayacı arttı", tez.tarama_kismi == 1,
+       str(tez.tarama_kismi))
+    shutil.rmtree(tmp, ignore_errors=True)
+    shutil.rmtree(tmpd, ignore_errors=True)
+
+
+def test_kismi_dizin_listesi_kuyruga_eklenir():
+    print("\n[12] kısmi klasör listesi korunmalı")
+    tmpd = gecici("tez_kuyruk_kismi_")
+    kok = str(tmpd / "kok")
+    os.makedirs(os.path.join(kok, "gorunen"))
+    tez, tmp = govde({"derinlik": 2}, [kok])
+    original = tez.body._calistir
+
+    def kismi(argv, cap=None, ayrik=False):
+        if "-mindepth" in argv:
+            return False, os.path.join(kok, "gorunen") + "\n", \
+                "find: '%s/kapali': Permission denied" % kok
+        return original(argv, cap=cap, ayrik=ayrik)
+
+    tez.body._calistir = kismi
+    klasorler = tez._duvar_listesi(kok, 10)
+    ok("kısmi stdout'daki klasör korundu",
+       os.path.join(kok, "gorunen") in klasorler, str(klasorler))
+    ok("tarama kısmi olarak işaretlendi",
+       tez.tarama_kismi == 1, str(tez.tarama_kismi))
+    shutil.rmtree(tmp, ignore_errors=True)
+    shutil.rmtree(tmpd, ignore_errors=True)
+
+
 def main():
     print("=== TEZGÂH REGRESYON TESTLERİ ===")
     eski = temizle_kalanlar()
@@ -445,7 +505,9 @@ def main():
               test_salt_okunur_wal_korur, test_katalog_eszamanli_yazma,
               test_kok_tespiti_ve_kilit,
               test_stderr_veri_sayilmaz, test_prune_dislanan_agac_inmez,
-              test_goc_sonu_carpitar_m):
+              test_goc_sonu_carpitar_m,
+              test_kismi_cikti_korunur_ve_tam_basaridan_ayrilir,
+              test_kismi_dizin_listesi_kuyruga_eklenir):
         t()
     kalan = temizle_kalanlar()
     if kalan:

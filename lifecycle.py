@@ -41,6 +41,7 @@ class LifecycleManager:
         golge_azami_mb: int,
         selftrainer: Any,
         status_fn: Any,
+        oz: Any = None,
     ) -> None:
         self.mind = mind
         self.ust = ust
@@ -53,6 +54,7 @@ class LifecycleManager:
         self.paket_beyin = paket_beyin
         self.kul = kul
         self.dusun = dusun
+        self.oz = oz
         self.olum_ok = olum_ok
         self.olum_beyin = olum_beyin
         self.cfg = cfg
@@ -73,6 +75,41 @@ class LifecycleManager:
         self.dusun.save()
         self.journal.log("dusunme_save", samples=self.dusun.samples)
         self.ust.save()
+        try:
+            from benlik import BenlikSnapshot
+            benlik = BenlikSnapshot(self.root)
+            oz = getattr(self, "oz", None)
+            hedefler = oz.durum() if oz is not None and hasattr(oz, "durum") else {}
+            asm = self.ust.asm_istatistik() if hasattr(self.ust, "asm_istatistik") else {}
+            import sistem_hafiza
+            sistem = sistem_hafiza.yukle()
+            benlik.kaydet(tik=tik, kimlik={"brain_links": len(self.mind.w)}, hedefler=hedefler, asm=asm, sistem=sistem)
+            self.journal.log("benlik_snapshot_save", yol=str(benlik.yol))
+            zeka_dir = self.root / "zeka"
+            plan_yolu = zeka_dir / "degisiklik_plani.jsonl"
+            plan_sayisi = sum(1 for _ in plan_yolu.open(encoding="utf-8")) if plan_yolu.exists() else 0
+            snapshot_sayisi = len(list((zeka_dir / "snapshot").glob("sistem_snapshot_*.json")))
+            manifest_yolu = zeka_dir.parent / "surumler" / "surumler.json"
+            surum_aktif = None
+            if manifest_yolu.exists():
+                import json as _json
+                try:
+                    surum_aktif = _json.loads(manifest_yolu.read_text(encoding="utf-8")).get("aktif_stable")
+                except Exception:
+                    surum_aktif = None
+            self.journal.log("surum_yonetimi_kayit", aktif_stable=surum_aktif)
+            self.journal.log("guvenli_sistem_kayit", plan=plan_sayisi, snapshot=snapshot_sayisi)
+        except Exception:
+            pass
+
+        try:
+            asm_learner = self.ust.asm_sistemi()
+            asm_learner.state.save()
+            self.journal.log("asm_ogren_save",
+                             toplam_gorev=asm_learner.state.total_tasks,
+                             maks_seviye=asm_learner.state.max_level)
+        except Exception:
+            pass
         self.journal.log(
             "ust_beyn_save",
             samples=self.ust.samples,
@@ -186,5 +223,7 @@ class LifecycleManager:
 
     def kapat(self) -> None:
         """Tüm kaynakları serbest bırakır ve kapıyı durdurur."""
-        self.selftrainer.stop()
-        self.door.stop()
+        if self.selftrainer is not None:
+            self.selftrainer.stop()
+        if self.door is not None:
+            self.door.stop()

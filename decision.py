@@ -143,6 +143,7 @@ class DecisionEngine:
         sinyal_vektor: str,
         feasible: List[str],
         act: str,
+        sinyal_sayisal: Optional[List[float]] = None,
     ) -> Tuple[List[str], str]:
         """Komuta göre feasible listesini düzenler ve eylemi döndürür.
 
@@ -191,7 +192,7 @@ class DecisionEngine:
         # Eğer bir eylemin sonraki durumu tehlike getireceği tahmin ediliyorsa,
         # o eylemi feasible listesinden çıkar (en az alternatives varsa).
         feasible = self._filtrele_tehlikeli_feasible(
-            sinyal_vektor, feasible
+            sinyal_vektor, feasible, sinyal_sayisal
         )
 
         return feasible, act
@@ -199,7 +200,8 @@ class DecisionEngine:
     # ------------------------------------------------- Faz 4: tehlike filtresi
 
     def _filtrele_tehlikeli_feasible(
-        self, sinyal_vektor: str, feasible: List[str]
+        self, sinyal_vektor: str, feasible: List[str],
+        sinyal_sayisal: Optional[List[float]] = None,
     ) -> List[str]:
         """Tahmin edilen sonraki durum tehlikeli olan eylemleri çıkar.
 
@@ -214,8 +216,9 @@ class DecisionEngine:
         tehlikeli_eylemler = []
 
         for act in feasible:
+            sinyal_girdi = sinyal_sayisal if sinyal_sayisal is not None else sinyal_vektor
             tehlike, _aciklama = self.dusun.tehlike_tahmini(
-                sinyal_vektor, act, self.drives
+                sinyal_girdi, act, self.drives
             )
             if tehlike is not None and tehlike >= 0.5:
                 tehlikeli_eylemler.append(act)

@@ -3,10 +3,12 @@
 from __future__ import annotations
 
 import fcntl
+import hashlib
 import ipaddress
 import json
 import math
 import os
+import re
 import shutil
 import subprocess
 import time
@@ -29,8 +31,11 @@ HELP_RETRY_SECONDS = 24 * 60 * 60
 CONSOLIDATION_SECONDS = 6 * 60 * 60
 REFERENCE_FILES = ("/etc/services", "/usr/share/nmap/nmap-services")
 MAX_REFERENCE_BYTES = 2 * 1024 * 1024
+MAX_PROCEDURE_EXAMPLES = 512
+CATALOG_VERSION = 1
 PROBE_ACTIONS = ("nmap_tcp_ports", "avahi_browse", "ip_neigh")
 PROBE_HELP = {
+    "arp_supurme": ("--help",),
     "nmap_tcp_ports": ("--help",),
     "avahi_browse": ("--help",),
     "ip_neigh": ("-help",),
@@ -150,6 +155,18 @@ PORT_KNOWLEDGE = {
 }
 
 TOOL_KNOWLEDGE = {
+    "arp_supurme": {
+        "tool": "arp-scan",
+        "purpose": "Yalnizca izinli yerel agda yanit veren IP/MAC eslesmelerini bulur",
+        "usage": "arp-scan --plain <scoped-cidr>",
+        "mode": "automatic_bounded",
+    },
+    "arp_tam_supurme": {
+        "tool": "arp-scan",
+        "purpose": "Yerel kapsamdaki cihazlari daha fazla tekrar ile yeniden gozlemler",
+        "usage": "arp-scan --plain <scoped-cidr>",
+        "mode": "automatic_bounded",
+    },
     "nmap_host_discovery": {
         "tool": "nmap",
         "purpose": "Yerel kapsamda hangi IP adreslerinin yanit verdigini bulur",
@@ -162,23 +179,59 @@ TOOL_KNOWLEDGE = {
         "usage": "nmap -sT -p <port-list>",
         "mode": "automatic_bounded",
     },
+    "nmap_hizli": {
+        "tool": "nmap",
+        "purpose": "Tek cihazdaki yaygin TCP portlarini ve olasi servis adlarini gozlemler",
+        "usage": "nmap -sT -sV --version-light --top-ports 1000 <scoped-ip>",
+        "mode": "automatic_bounded",
+    },
     "nmap_service_detection": {
         "tool": "nmap",
-        "purpose": "Servis ve surum hakkinda ek aktif sorgular yapar",
-        "usage": "nmap -sV",
-        "mode": "knowledge_only",
+        "purpose": "Acik portlardan olasi servis/protokol adini tahmin eder",
+        "usage": "nmap -sV --version-light -p <observed-ports> <scoped-ip>",
+        "mode": "automatic_bounded",
+    },
+    "nmap_tam_tcp": {
+        "tool": "nmap",
+        "purpose": "Tek cihazdaki tum TCP portlarini kontrol eder; yuksek maliyetlidir",
+        "usage": "nmap -sT -p- <scoped-ip>",
+        "mode": "automatic_high_cost",
+    },
+    "nmap_nse": {
+        "tool": "nmap",
+        "purpose": "Izinli bilgilendirici NSE betikleriyle secili servisleri inceler",
+        "usage": "nmap --script <allowlisted-scripts> -p <observed-ports>",
+        "mode": "automatic_bounded",
+    },
+    "nmap_udp": {
+        "tool": "nmap",
+        "purpose": "Sinirli UDP port kumesinde yanit veren servisleri gozlemler",
+        "usage": "nmap -sU --top-ports 50 <scoped-ip>",
+        "mode": "automatic_optional",
+    },
+    "nmap_os": {
+        "tool": "nmap",
+        "purpose": "Ag yanitlarindan olasi isletim sistemi ipuclari cikarir",
+        "usage": "nmap -O --osscan-limit <scoped-ip>",
+        "mode": "automatic_optional",
+    },
+    "ad_cozumleme": {
+        "tool": "avahi-resolve/getent",
+        "purpose": "Yerel cihaz icin ilan edilen veya bilinen ad bilgisini arar",
+        "usage": "avahi-resolve -a <scoped-ip>",
+        "mode": "automatic_optional",
     },
     "ping": {
         "tool": "ping",
         "purpose": "Bir IP adresinden ICMP yaniti alip erisilebilirligi kontrol eder",
         "usage": "ping -c 2 <scoped-ip>",
-        "mode": "knowledge_only",
+        "mode": "automatic_bounded",
     },
     "traceroute": {
         "tool": "traceroute",
         "purpose": "Hedefe giden IP atlamalarini gosterir",
         "usage": "traceroute -n <scoped-ip>",
-        "mode": "knowledge_only",
+        "mode": "automatic_bounded",
     },
     "avahi_browse": {
         "tool": "avahi-browse",
@@ -196,7 +249,13 @@ TOOL_KNOWLEDGE = {
         "tool": "ss",
         "purpose": "Bu bilgisayarin yerel soketlerini ve dinleyen portlarini gosterir",
         "usage": "ss -lnt",
-        "mode": "knowledge_only",
+        "mode": "automatic_bounded",
+    },
+    "curl": {
+        "tool": "curl",
+        "purpose": "Yalnizca izinli yerel HTTP uc noktasindan yanit kodu alir",
+        "usage": "curl -s -o /dev/null -w %{http_code} --max-time 5 http://127.0.0.1:<port>/",
+        "mode": "automatic_bounded",
     },
     "msf_db_status": {
         "tool": "msfconsole",
@@ -223,6 +282,143 @@ TOOL_KNOWLEDGE = {
         "mode": "not_automated",
     },
 }
+
+TOOL_PROCEDURE_DETAILS = {
+    "arp_supurme": {
+        "reveals": ["yanit_veren_ip", "mac_adresi", "uretici_ipucu"],
+        "limitations": ["port_ve_servis_gostermez", "yalnizca_yerel_l2"],
+        "side_effects": "Yerel ağa ARP istekleri gönderir; yalnız izinli CIDR kullanılır.",
+    },
+    "arp_tam_supurme": {
+        "reveals": ["yanit_veren_ip", "mac_adresi", "uretici_ipucu"],
+        "limitations": ["port_ve_servis_gostermez", "yalnizca_yerel_l2"],
+        "side_effects": "Tekrarlı ARP gözlemi; yerel ağla sınırlı ve daha maliyetlidir.",
+    },
+    "nmap_host_discovery": {
+        "reveals": ["yanit_veren_ip"],
+        "limitations": ["port_ve_servis_gostermez", "yanit_yoklugu_cihaz_yoklugu_kaniti_degil"],
+        "side_effects": "Kapsam içindeki adreslere sınırlı keşif paketleri gönderir.",
+    },
+    "nmap_tcp_ports": {
+        "reveals": ["secili_tcp_portunun_acik_kapali_durumu"],
+        "limitations": ["tek_basina_servis_surumu_ve_guven_durumu_gostermez"],
+        "side_effects": "Sabit port listesine TCP bağlantı denemeleri yapar.",
+    },
+    "nmap_hizli": {
+        "reveals": ["yaygin_tcp_portlari", "olasi_servis_adi_ve_surumu"],
+        "limitations": ["surum_tahmini_kesin_kimlik_degildir"],
+        "side_effects": "Aktif servis sorguları gönderir; tek izinli cihaz ve hız sınırlarıyla çalışır.",
+    },
+    "nmap_service_detection": {
+        "reveals": ["olasi_servis_ve_protokol_adi", "istege_bagli_surume_benzeyen_bilgi"],
+        "limitations": ["servis_ve_surum_tahmini_kesin_kimlik_degildir"],
+        "side_effects": "Aktif servis sorguları gönderir; yalnız izinli hedeflerde kullanılmalıdır.",
+    },
+    "nmap_tam_tcp": {
+        "reveals": ["tum_tcp_portlarinin_durumu"],
+        "limitations": ["protokol_ve_guvenilirlik_tek_basina_cikarilamaz"],
+        "side_effects": "Yüksek sayıda aktif bağlantı denemesi yapar; yüksek maliyetli prosedürdür.",
+    },
+    "nmap_nse": {
+        "reveals": ["izinli_bilgilendirici_betik_ciktilari"],
+        "limitations": ["yalnizca_betigin_kapsadigi_bilgiyi_gosterir"],
+        "side_effects": "Yalnız sabit izin listesindeki bilgi amaçlı betikler kullanılmalıdır.",
+    },
+    "nmap_udp": {
+        "reveals": ["secili_udp_portlarinda_olasi_yanit"],
+        "limitations": ["udp_yanitsizligi_servis_yoklugu_kaniti_degil"],
+        "side_effects": "Sınırlı UDP sorguları gönderir; isteğe bağlı prosedürdür.",
+    },
+    "nmap_os": {
+        "reveals": ["olasi_isletim_sistemi_ipucu"],
+        "limitations": ["parmak_izi_tahmindir"],
+        "side_effects": "Aktif parmak izi sorguları gönderir; isteğe bağlı prosedürdür.",
+    },
+    "avahi_browse": {
+        "reveals": ["mdns_dns_sd_servis_duyurulari", "duyurulan_cihaz_adi"],
+        "limitations": ["yalnizca_duyuru_yapan_servisleri_gosterir"],
+        "side_effects": "Yerel çoklu yayın servis duyurularını dinler.",
+    },
+    "ip_neigh": {
+        "reveals": ["cekirdek_komsu_onbellegi", "gozlenmis_ip_mac_eslesmesi"],
+        "limitations": ["eski_veya_uyuyan_cihazlar_bulunmayabilir"],
+        "side_effects": "Yalnız yerel çekirdek tablosunu okur; hedefe paket göndermez.",
+    },
+    "ad_cozumleme": {
+        "reveals": ["yerel_ad_ip_eslesmesi"],
+        "limitations": ["ad_bilgisi_eksik_veya_bayat_olabilir"],
+        "side_effects": "Yerel ad çözümleme kaynağını sorgular.",
+    },
+    "ping": {
+        "reveals": ["icmp_erisebilirlik_yaniti"],
+        "limitations": ["icmp_engeli_cihaz_yoklugu_anlamina_gelmez"],
+        "side_effects": "Sinirli ICMP istekleri gonderir.",
+    },
+    "traceroute": {
+        "reveals": ["yanit_veren_ag_atlamalari"],
+        "limitations": ["filtreleme_atlama_bilgilerini_eksik_birakabilir"],
+        "side_effects": "Hedefe dogru TTL kontrollu ag paketleri gonderir.",
+    },
+    "ss": {
+        "reveals": ["bu_bilgisayardaki_soketler_ve_dinleyiciler"],
+        "limitations": ["uzak_cihazlari_tarama_yapmaz"],
+        "side_effects": "Yalniz bu bilgisayardaki cekirdek soket tablosunu okur.",
+    },
+    "curl": {
+        "reveals": ["izinli_yerel_http_uc_noktasinin_durum_kodu"],
+        "limitations": ["yanit_kodu_uygulamanin_guvenligini_kanitlamaz"],
+        "side_effects": "Yalniz 127.0.0.1'deki yapilandirilmis HTTP portuna GET istegi gonderir.",
+    },
+}
+
+PROTOCOL_KNOWLEDGE = {
+    "tcp": {
+        "purpose": "Baglanti yonelimli tasima protokolu",
+        "procedure": "TCP port kontrolu ilgili portta baglanti kurulup kurulamadigini gosterir",
+        "limitation": "Acik port tek basina servis kimligini veya guvenilirligi kanitlamaz",
+    },
+    "udp": {
+        "purpose": "Baglantisiz datagram tasima protokolu",
+        "procedure": "UDP gozlemi secili portlara sinirli sorgu gonderir",
+        "limitation": "Yanit gelmemesi servisin kapali oldugunu kanitlamaz",
+    },
+    "mdns_dns_sd": {
+        "purpose": "Yerel ag servis ve cihaz adlarini duyurma",
+        "procedure": "Avahi yerel servis duyurularini okur",
+        "limitation": "Duyuru servis varligini tek basina dogrulamaz",
+    },
+}
+KULLAN_PROCEDURES = {
+    ("AG_TARA", "cmd:nmap"): "nmap_host_discovery",
+    ("AG_TARA", "cmd:ping"): "ping",
+    ("AG_TARA", "cmd:ip"): "ip_neigh",
+    ("AG_TARA", "cmd:traceroute"): "traceroute",
+    ("BENI_TARA", "cmd:nmap"): "nmap_service_detection",
+    ("BENI_TARA", "cmd:ss"): "ss",
+    ("BENI_TARA", "cmd:curl"): "curl",
+    ("BENI_TARA", "cmd:traceroute"): "traceroute",
+}
+
+DEFAULT_PORT_RISK_NOTE = (
+    "Port/protokol bilgisi tek basina acik, guvenlik acigi veya dusmanlik kaniti degildir."
+)
+PORT_RISK_NOTES = {
+    "tcp/23": "Telnet genellikle sifresiz iletisim kullanir; kapatilmasi/korunmasi incelenmeli.",
+    "tcp/80": "HTTP sifreleme saglamaz; hassas veri tasiyip tasimadigi ayri incelenmeli.",
+    "tcp/139": "Eski NetBIOS dosya/paylasim hizmeti olabilir; yalnizca beklenen cihazlarda acik tutulmali.",
+    "tcp/445": "SMB dosya/paylasim hizmetidir; ag erisimi ve yapilandirmasi gozden gecirilmeli.",
+    "tcp/3389": "Uzak masaustu yonetim hizmeti olabilir; beklenmeyen erisim dikkat gerektirir.",
+    "tcp/9100": "Ham yazdirma portudur; yalniz yazici beklenen cihazlarda gorulmelidir.",
+}
+SERVICE_NAME_FILTER = re.compile(r"[^a-zA-Z0-9._+-]")
+
+
+def _merge_catalog(target: Dict[str, Any], defaults: Dict[str, Dict[str, Any]]) -> None:
+    for key, values in defaults.items():
+        current = target.setdefault(key, dict(values))
+        if isinstance(current, dict):
+            for name, value in values.items():
+                current.setdefault(name, value)
 
 
 def parse_nmap_xml(xml_text: str) -> Dict[str, list[int]]:
@@ -310,7 +506,7 @@ def parse_ip_neigh(output: str, networks: Iterable[str]) -> Dict[str, list[int]]
 
 
 class AgBeyin:
-    """Persist network facts and run at most five bounded scans per 24 hours."""
+    """Learn network procedures and retain bounded, evidence-based inventory."""
 
     def __init__(
         self,
@@ -367,14 +563,329 @@ class AgBeyin:
         return self._get_cevre().baglanti_gozlemi(conn_info, self.clock())
 
     def _cevre_adim(self, now: float) -> Dict[str, Any]:
-        sonuc = self._get_cevre().adim(now)
+        cevre = self._get_cevre()
+        onceki_portlar = self._cevre_port_facts(cevre)
+        sonuc = cevre.adim(now)
         if not sonuc.get("noop"):
             self.data["last_scan"] = {
                 key: sonuc.get(key) for key in
                 ("t", "ok", "probe", "hosts", "ports", "probe_reward", "step", "reason")
             }
+            yeni_portlar = self._cevre_port_facts(cevre) - onceki_portlar
+            self._record_procedure_example(sonuc, yeni_portlar)
             self.save()
         return sonuc
+
+    @staticmethod
+    def _cevre_port_facts(cevre: CevreIzleyici) -> set[tuple[str, str]]:
+        facts: set[tuple[str, str]] = set()
+        for device in cevre.veri.get("cihazlar", {}).values():
+            for port in device.get("acik_portlar", []):
+                try:
+                    number = int(port.get("port", 0))
+                except (TypeError, ValueError):
+                    continue
+                protocol = str(port.get("proto", "tcp")).lower()
+                if protocol not in ("tcp", "udp") or not 1 <= number <= 65535:
+                    continue
+                service = SERVICE_NAME_FILTER.sub(
+                    "", str(port.get("servis", "")).lower()
+                )[:40]
+                facts.add(("%s/%d" % (protocol, number), service))
+        return facts
+
+    def _record_procedure_example(
+        self, result: Dict[str, Any], port_facts: Iterable[tuple[str, str]] = (),
+    ) -> bool:
+        action = result.get("probe")
+        if (
+            not isinstance(action, str)
+            or action not in self.data.get("tools", {})
+            or result.get("noop") is True
+            or result.get("plan_only") is True
+        ):
+            return False
+        try:
+            reward = float(result.get("probe_reward", 0.0))
+            observed_at = float(result.get("t", self.clock()))
+        except (TypeError, ValueError):
+            return False
+        if not math.isfinite(reward) or not math.isfinite(observed_at):
+            return False
+
+        outputs = {}
+        for name in ("hosts", "ports", "mdns_services", "step"):
+            try:
+                outputs[name] = max(0, int(result.get(name, 0) or 0))
+            except (TypeError, ValueError):
+                outputs[name] = 0
+
+        ports = []
+        seen_ports = set()
+        for port_key, service in port_facts:
+            if not isinstance(port_key, str) or "/" not in port_key:
+                continue
+            protocol, number_text = port_key.split("/", 1)
+            try:
+                number = int(number_text)
+            except ValueError:
+                continue
+            if protocol not in ("tcp", "udp") or not 1 <= number <= 65535:
+                continue
+            key = "%s/%d" % (protocol, number)
+            if key in seen_ports:
+                continue
+            seen_ports.add(key)
+            service_name = SERVICE_NAME_FILTER.sub(
+                "", str(service).lower()
+            )[:40]
+            ports.append({"port": key, "service": service_name})
+            if len(ports) >= 128:
+                break
+
+        examples = self.data.setdefault("procedure_examples", [])
+        if not isinstance(examples, list):
+            examples = []
+            self.data["procedure_examples"] = examples
+        verified = result.get("verified", result.get("ok") is True) is True
+        success = result.get("success", result.get("ok") is True) is True
+        source = result.get("source", "network_scan")
+        if source not in ("network_scan", "command_teacher"):
+            source = "network_scan"
+        example = {
+            "at": observed_at,
+            "action": action,
+            "verified": verified,
+            "success": success,
+            "reward": reward,
+            "source": source,
+            "outputs": outputs,
+            "ports": ports,
+        }
+        command = result.get("command")
+        allowed_commands = {pair[1] for pair in KULLAN_PROCEDURES}
+        if isinstance(command, str) and command in allowed_commands:
+            example["command"] = command
+        task = result.get("task")
+        if task in ("AG_TARA", "BENI_TARA"):
+            example["task"] = task
+        event_id = result.get("event_id")
+        if isinstance(event_id, str) and re.fullmatch(r"[a-f0-9]{64}", event_id):
+            example["event_id"] = event_id
+        examples.append(example)
+        del examples[:-MAX_PROCEDURE_EXAMPLES]
+        return True
+
+    @staticmethod
+    def command_event_id(record: Dict[str, Any]) -> str:
+        identity = {
+            key: record.get(key)
+            for key in ("t", "tick", "hedef", "komut", "dogru", "deneme")
+        }
+        payload = json.dumps(
+            identity, ensure_ascii=True, sort_keys=True, separators=(",", ":"),
+            default=str,
+        )
+        return hashlib.sha256(payload.encode("utf-8")).hexdigest()
+
+    def learn_command_outcome(
+        self,
+        target: str,
+        command: str,
+        success: bool,
+        verified: bool,
+        reward: float,
+        observed_at: float,
+        event_id: str,
+    ) -> bool:
+        """Learn only executed, objectively verified command outcomes."""
+        if not isinstance(target, str) or not isinstance(command, str):
+            return False
+        action = KULLAN_PROCEDURES.get((target, command))
+        if (
+            action is None
+            or type(success) is not bool
+            or type(verified) is not bool
+            or not verified
+            or not isinstance(event_id, str)
+            or not re.fullmatch(r"[a-f0-9]{64}", event_id)
+        ):
+            return False
+        seen = self.data.setdefault("command_event_ids", [])
+        if not isinstance(seen, list):
+            seen = []
+            self.data["command_event_ids"] = seen
+        if event_id in seen:
+            return False
+        try:
+            if isinstance(reward, bool):
+                return False
+            numeric_reward = float(reward)
+            at = float(observed_at)
+        except (TypeError, ValueError):
+            return False
+        if not math.isfinite(numeric_reward) or not math.isfinite(at):
+            return False
+        recorded = self._record_procedure_example({
+            "t": at,
+            "probe": action,
+            "ok": success,
+            "success": success,
+            "verified": verified,
+            "probe_reward": numeric_reward,
+            "source": "command_teacher",
+            "command": command,
+            "task": target,
+            "event_id": event_id,
+            "hosts": 0,
+            "ports": 0,
+        })
+        if recorded:
+            seen.append(event_id)
+            del seen[:-4096]
+        return recorded
+
+    def sleep_train_procedures(
+        self, observed_at: Optional[float] = None,
+    ) -> Dict[str, Any]:
+        """Consolidate bounded scan evidence into command and port knowledge."""
+        trained_at = self.clock() if observed_at is None else float(observed_at)
+        action_stats: Dict[str, Dict[str, Any]] = {}
+        port_stats: Dict[str, Dict[str, Any]] = {}
+        examples_seen = 0
+
+        for example in self.data.get("procedure_examples", []):
+            if not isinstance(example, dict):
+                continue
+            action = example.get("action")
+            if not isinstance(action, str) or action not in self.data["tools"]:
+                continue
+            verified = example.get("verified") is True
+            try:
+                reward = float(example.get("reward", 0.0))
+            except (TypeError, ValueError):
+                continue
+            if not math.isfinite(reward):
+                continue
+            examples_seen += 1
+            stats = action_stats.setdefault(action, {
+                "attempts": 0, "verified": 0, "successes": 0, "failures": 0,
+                "reward_total": 0.0, "outputs_seen": set(),
+                "commands_seen": set(), "tasks_seen": set(),
+            })
+            stats["attempts"] += 1
+            if isinstance(example.get("command"), str):
+                stats["commands_seen"].add(example["command"])
+            if example.get("task") in ("AG_TARA", "BENI_TARA"):
+                stats["tasks_seen"].add(example["task"])
+            if verified:
+                stats["verified"] += 1
+                success = example.get("success") is True
+                stats["successes"] += int(success)
+                stats["failures"] += int(not success)
+                stats["reward_total"] += reward
+            else:
+                stats["failures"] += 1
+            outputs = example.get("outputs", {})
+            if isinstance(outputs, dict):
+                stats["outputs_seen"].update(
+                    key for key, value in outputs.items()
+                    if isinstance(value, int) and not isinstance(value, bool) and value > 0
+                )
+            if not verified or example.get("success") is not True:
+                continue
+            port_examples = example.get("ports", [])
+            if not isinstance(port_examples, list):
+                continue
+            for port in port_examples:
+                if not isinstance(port, dict):
+                    continue
+                key = port.get("port")
+                if (
+                    not isinstance(key, str)
+                    or not re.fullmatch(r"(tcp|udp)/[1-9][0-9]{0,4}", key)
+                ):
+                    continue
+                try:
+                    port_number = int(key.split("/", 1)[1])
+                except ValueError:
+                    continue
+                if not 1 <= port_number <= 65535:
+                    continue
+                if key not in port_stats and len(port_stats) >= 256:
+                    continue
+                service = port.get("service", "")
+                item = port_stats.setdefault(key, {
+                    "observations": 0, "service_names": set(),
+                })
+                item["observations"] += 1
+                if isinstance(service, str) and service:
+                    item["service_names"].add(service[:40])
+
+        actions = {}
+        for action, stats in action_stats.items():
+            catalog = self.data["tools"][action]
+            verified = stats["verified"]
+            actions[action] = {
+                "tool": catalog.get("tool", action),
+                "purpose": catalog.get("purpose", ""),
+                "attempts": stats["attempts"],
+                "verified": verified,
+                "successes": stats["successes"],
+                "failures": stats["failures"],
+                "mean_reward": (
+                    stats["reward_total"] / verified if verified else 0.0
+                ),
+                "outputs_seen": sorted(stats["outputs_seen"]),
+                "commands_seen": sorted(stats["commands_seen"]),
+                "tasks_seen": sorted(stats["tasks_seen"]),
+            }
+
+        ports = {}
+        for key, stats in port_stats.items():
+            info = self.data["ports"].setdefault(key, {
+                "name": "Bilinmeyen",
+                "purpose": "Gozlem kaydi; servis/protokol kimligi dogrulanmamis.",
+                "hints": [],
+                "risk_note": DEFAULT_PORT_RISK_NOTE,
+            })
+            if not isinstance(info, dict):
+                info = {
+                    "name": "Bilinmeyen",
+                    "purpose": "Gozlem kaydi; servis/protokol kimligi dogrulanmamis.",
+                    "hints": [],
+                    "risk_note": DEFAULT_PORT_RISK_NOTE,
+                }
+                self.data["ports"][key] = info
+            learned_names = info.setdefault("observed_service_names", [])
+            for name in sorted(stats["service_names"]):
+                if name and name not in learned_names:
+                    learned_names.append(name)
+            del learned_names[8:]
+            ports[key] = {
+                "observations": stats["observations"],
+                "service_names": sorted(stats["service_names"])[:8],
+                "purpose": info.get("purpose", ""),
+                "risk_note": info.get("risk_note", DEFAULT_PORT_RISK_NOTE),
+            }
+
+        self.data["procedure_training"] = {
+            "version": 1,
+            "trained_at": trained_at,
+            "examples_seen": examples_seen,
+            "actions": actions,
+            "ports": ports,
+            "policy_note": (
+                "Port/service evidence is descriptive; it does not label a device "
+                "trusted, hostile, or vulnerable."
+            ),
+        }
+        self.save()
+        return {
+            "examples_seen": examples_seen,
+            "actions": len(actions),
+            "ports": len(ports),
+        }
 
     def _load(self) -> Dict[str, Any]:
         if not self.path.exists():
@@ -385,14 +896,39 @@ class AgBeyin:
             raise RuntimeError("ag_beyin.json okunamadi: %s" % error) from error
         if not isinstance(data, dict) or data.get("schema") != 1:
             raise ValueError("ag_beyin.json semasi taninmiyor")
-        data.setdefault("tools", {})
-        data.setdefault("ports", {})
+        for name in ("tools", "ports", "protocols"):
+            if not isinstance(data.get(name), dict):
+                data[name] = {}
         data.setdefault("devices", {})
         data.setdefault("scans", [])
-        for key, value in TOOL_KNOWLEDGE.items():
-            data["tools"].setdefault(key, dict(value))
-        for key, value in PORT_KNOWLEDGE.items():
-            data["ports"].setdefault(key, dict(value))
+        _merge_catalog(data["tools"], TOOL_KNOWLEDGE)
+        _merge_catalog(data["tools"], TOOL_PROCEDURE_DETAILS)
+        _merge_catalog(data["ports"], PORT_KNOWLEDGE)
+        _merge_catalog(data["protocols"], PROTOCOL_KNOWLEDGE)
+        for key, note in PORT_RISK_NOTES.items():
+            info = data["ports"].setdefault(key, {})
+            if isinstance(info, dict):
+                info.setdefault("risk_note", note)
+        for info in data["ports"].values():
+            if isinstance(info, dict):
+                info.setdefault("risk_note", DEFAULT_PORT_RISK_NOTE)
+        if not isinstance(data.get("procedure_examples"), list):
+            data["procedure_examples"] = []
+        else:
+            data["procedure_examples"] = data["procedure_examples"][
+                -MAX_PROCEDURE_EXAMPLES:
+            ]
+        if not isinstance(data.get("command_event_ids"), list):
+            data["command_event_ids"] = []
+        else:
+            data["command_event_ids"] = data["command_event_ids"][-4096:]
+        if not isinstance(data.get("procedure_training"), dict):
+            data["procedure_training"] = {}
+        data["procedure_training"].setdefault("version", 1)
+        data["procedure_training"].setdefault("trained_at", 0.0)
+        data["procedure_training"].setdefault("examples_seen", 0)
+        data["procedure_training"].setdefault("actions", {})
+        data["procedure_training"].setdefault("ports", {})
         data.setdefault("probe_learning", {})
         data.setdefault("reference_learning", {})
         data.setdefault("skills", {})
@@ -414,12 +950,34 @@ class AgBeyin:
 
     @staticmethod
     def _fresh_data() -> Dict[str, Any]:
+        tools: Dict[str, Any] = {}
+        ports: Dict[str, Any] = {}
+        protocols: Dict[str, Any] = {}
+        _merge_catalog(tools, TOOL_KNOWLEDGE)
+        _merge_catalog(tools, TOOL_PROCEDURE_DETAILS)
+        _merge_catalog(ports, PORT_KNOWLEDGE)
+        _merge_catalog(protocols, PROTOCOL_KNOWLEDGE)
+        for key, note in PORT_RISK_NOTES.items():
+            ports.setdefault(key, {}).setdefault("risk_note", note)
+        for info in ports.values():
+            info.setdefault("risk_note", DEFAULT_PORT_RISK_NOTE)
         return {
             "schema": 1,
-            "tools": {key: dict(value) for key, value in TOOL_KNOWLEDGE.items()},
-            "ports": {key: dict(value) for key, value in PORT_KNOWLEDGE.items()},
+            "catalog_version": CATALOG_VERSION,
+            "tools": tools,
+            "ports": ports,
+            "protocols": protocols,
             "devices": {},
             "scans": [],
+            "procedure_examples": [],
+            "command_event_ids": [],
+            "procedure_training": {
+                "version": 1,
+                "trained_at": 0.0,
+                "examples_seen": 0,
+                "actions": {},
+                "ports": {},
+            },
             "probe_learning": {},
             "reference_learning": {},
             "skills": {
@@ -473,8 +1031,16 @@ class AgBeyin:
         protocol = str(conn_info.get("protocol", "tcp"))
         state = str(conn_info.get("state", "?"))
 
-        # Anahtar: protokol:yerel_port:uzak_ip:uzak_port
-        key = "%s:%s:%s:%s" % (protocol, local_port, remote_ip, remote_port)
+        # Anahtar: protokol:yerel_port:uzak_ip:uzak_port. Geçici (ephemeral, >=32768)
+        # portlar "*" olarak normalleştirilir; yoksa her yeni bağlantı "yeni cihaz"
+        # sayılıp tablo sınırsız şişiyor ve sahte merak ödülü üretiyordu.
+        def _norm(port: str, diger: str) -> str:
+            try:
+                return "*" if int(port) >= 32768 and int(diger) < 32768 else port
+            except ValueError:
+                return port
+        key = "%s:%s:%s:%s" % (protocol, _norm(local_port, remote_port),
+                               remote_ip, _norm(remote_port, local_port))
 
         devices = self.data.setdefault("devices", {})
         yeni_mi = key not in devices
@@ -507,8 +1073,25 @@ class AgBeyin:
                 d["durum"] = "bilinik"
             cikarilan = "bilinik_ag_trafigi"
 
-        self.save()
+        # Her gözlemde 3 MB'lık dosyayı yeniden yazmak yerine: yeni kayıtta hemen,
+        # bilinen trafikte en fazla 30 sn'de bir.
+        if yeni_mi or simdi - getattr(self, "_trafik_son_kayit", 0.0) >= 30.0:
+            self._trafik_budama()
+            self.save()
+            self._trafik_son_kayit = simdi
         return {"yeni_mi": yeni_mi, "cikarilan": cikarilan, "key": key}
+
+    TRAFIK_TAVAN = 2000
+
+    def _trafik_budama(self) -> None:
+        """Pasif trafik kayıtları (IP olmayan anahtarlar) TRAFIK_TAVAN'ı aşarsa en eskiler silinir."""
+        devices = self.data.get("devices", {})
+        trafik = [(v.get("son_gorunme", 0.0), k) for k, v in devices.items()
+                  if v.get("kaynak") == "pasif_gozlem"]
+        fazla = len(trafik) - self.TRAFIK_TAVAN
+        if fazla > 0:
+            for _, k in sorted(trafik)[:fazla]:
+                del devices[k]
 
     def traffic_raporu(self) -> dict:
         devices = self.data.get("devices", {})
@@ -640,6 +1223,15 @@ class AgBeyin:
         scanned_hosts = sorted(
             hosts, key=lambda value: int(ipaddress.ip_address(value))
         )
+        self._record_procedure_example({
+            "t": started_at,
+            "ok": True,
+            "probe": "nmap_host_discovery",
+            "hosts": len(scanned_hosts),
+            "ports": 0,
+            "probe_reward": float(len(scanned_hosts)),
+            "step": 1,
+        })
         warnings = []
         candidates = []
         if scanned_hosts:
@@ -783,6 +1375,13 @@ class AgBeyin:
             "probe": action,
             "probe_reward": reward,
         }
+        port_facts = {
+            ("tcp/%d" % port, self.data["ports"].get(
+                "tcp/%d" % port, {}
+            ).get("name", ""))
+            for ports in hosts.values() for port in ports
+        }
+        self._record_procedure_example(record, port_facts)
         self.data["scans"].append(record)
         self.data["scans"] = self.data["scans"][-20:]
         self.data["last_scan"] = record
@@ -877,10 +1476,11 @@ class AgBeyin:
             "mdns_services": 0,
             "warnings": [],
             "profile": SCAN_PROFILE_VERSION,
-            "probe": "nmap_tcp_ports",
+            "probe": "nmap_host_discovery",
             "probe_reward": float(len(scanned_hosts)),
             "step": 1,
         }
+        self._record_procedure_example(record)
         self.data["scans"].append(record)
         self.data["scans"] = self.data["scans"][-20:]
         self.data["last_scan"] = record
@@ -950,6 +1550,13 @@ class AgBeyin:
             "probe_reward": float(total_open),
             "step": 2,
         }
+        port_facts = {
+            ("tcp/%d" % port, self.data["ports"].get(
+                "tcp/%d" % port, {}
+            ).get("name", ""))
+            for ports in filtered.values() for port in ports
+        }
+        self._record_procedure_example(record, port_facts)
         self.data["scans"].append(record)
         self.data["scans"] = self.data["scans"][-20:]
         self.data["last_scan"] = record
@@ -992,8 +1599,11 @@ class AgBeyin:
         """Refresh local tool help and service-file facts without scanning the network."""
         observed_at = self.clock() if observed_at is None else float(observed_at)
         warnings: list[str] = []
-        changed = self._learn_local_references(observed_at)
+        changed = self.data.get("catalog_version") != CATALOG_VERSION
+        self.data["catalog_version"] = CATALOG_VERSION
+        changed = self._learn_local_references(observed_at) or changed
         tool_paths = {
+            "arp_supurme": "arp-scan",
             "nmap_tcp_ports": "nmap",
             "avahi_browse": "avahi-browse",
             "ip_neigh": "ip",
@@ -1323,6 +1933,7 @@ class AgBeyin:
             "probe": probe,
             "probe_reward": 0.0 if probe else None,
         }
+        self._record_procedure_example(record)
         self.data["scans"].append(record)
         self.data["scans"] = self.data["scans"][-20:]
         self.data["last_scan"] = record
@@ -1562,6 +2173,11 @@ class AgBeyin:
                 {"port": key, **value}
                 for key, value in sorted(self.data["ports"].items())
             ],
+            "protocol_knowledge": self.data.get("protocols", {}),
+            "procedure_training": self.data.get("procedure_training", {}),
+            "procedure_examples_count": len(
+                self.data.get("procedure_examples", [])
+            ),
             "skills": self.data.get("skills", {}),
             "reference_learning": self.data.get("reference_learning", {}),
             "last_scan": self.data.get("last_scan"),
