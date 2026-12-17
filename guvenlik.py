@@ -19,11 +19,9 @@ ROOT = Path(__file__).resolve().parent
 
 # Karar eşiği (hiperparametre, kural değil): yanlış "uygula" ölüm demek,
 # yanlış "bekle" ucuz. Simetrik 0.5 yerine asimetrik eşik.
-# NOT (test dersi): 0.9 TIKANMA yaptı — belirsiz bölgenin (marj 0-15)
-# ulaşılabilir maks puanı ~0.76; E=150 kapasitesiyle büyük şoklarda marj
-# 15 hiç görülmüyor → şok sonsuza dek askıda kaldı. 0.7: marj≤-15 bandı
-# (puan ≤0.24) yine reddedilir, belirsiz bölge kapak dolunca açılır.
-ESIK = 0.7
+# Yanlış uygulama ölümcül olabilir; eşik, güncel beden aralığındaki
+# hold-out sonuçlarında yanlış uygulamaları azaltacak şekilde seçildi.
+ESIK = 0.8
 
 # True: marj sıfır civarında 5'lik ince kova (mj=…); False: eski 15'lik kova
 # (marj=…). True yapınca modeli egit_guvenlik.py ile YENİDEN EĞİTMEN gerekir:
@@ -32,7 +30,7 @@ INCE_MARJ = True
 
 # Karar modeli sürümü. guvenlik_veri.jsonl kayıtlarına damga olarak yazılır;
 # eski kayıtlar (damgasız) = eski eşik/şema dönemi → eğitimde ayrı sayılır.
-SURUM = 2
+SURUM = 3
 
 
 def marj_ozellik(m):

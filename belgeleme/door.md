@@ -15,6 +15,10 @@ IP bazlı rate limiting ve istatistiklerle donatılmıştır.
 
 `gorev` mesajları yalnızca 500 karakterlik metin önerisi olarak kuyruğa alınır.
 Door veya organizma bu metni komut olarak çalıştırmaz.
+`shock` 0-200 arası sayısal enerji sarsıntısıdır; güvenlik modeli onaylayana
+dek bekler ve enerji sıfıra düşmeyecek şekilde uygulanır. `ac`, damak modeli
+etkinse en yüksek tahminli kutuyu bir kez açar. `feedback` yalnızca `iyi` veya
+`kotu` değerini kabul eder.
 
 ## Sınıflar (Classes)
 

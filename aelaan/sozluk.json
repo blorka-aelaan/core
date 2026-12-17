@@ -10199,6 +10199,32 @@
     "Organism.__init__",
     "Organism._beyin_saglik_guncelle"
    ]
+  },
+  "decisions": {
+   "sayi": 3,
+   "defler": [
+    "test_organism_defers_shock_until_safety_model_approves",
+    "test_organism_defers_shock_until_safety_model_approves._SafetyModel.__init__",
+    "test_organism_defers_shock_until_safety_model_approves._SafetyModel.karar_ver"
+   ]
+  },
+  "son_olcum_tik": {
+   "sayi": 4,
+   "defler": [
+    "KaliciHedefDeposu.__init__",
+    "KaliciHedefDeposu.yukle",
+    "KaliciHedefDeposu.eski_tikleri_gec",
+    "KaliciHedefDeposu.kaydet"
+   ]
+  },
+  "son_otonom_hedef_tik": {
+   "sayi": 4,
+   "defler": [
+    "KaliciHedefDeposu.__init__",
+    "KaliciHedefDeposu.yukle",
+    "KaliciHedefDeposu.eski_tikleri_gec",
+    "KaliciHedefDeposu.kaydet"
+   ]
   }
  }
 }

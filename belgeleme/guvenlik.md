@@ -15,6 +15,11 @@ parametreyle gelebilir (features(..., ek={...})).
   guv = Guvenlik(); guv.load(); guv.karar_ver(E, H, sarsinti, yemek)
 Kayıt: guvenlik.json (atomik). Yaşam verisi: guvenlik_veri.jsonl
 
+Şok kararı 0.8 güvenlik eşiğini kullanır. Şok değerlendirilirken yemek
+mevcudiyeti doğrudan kontrol edilir; yalnızca açlık durumunda yapılan yemek
+aramasıyla karıştırılmaz. Eğitim verisi değişen bu anlamı korumak için
+`SURUM=3` damgalıdır; eski sürüm karar kayıtları yeni modele alınmaz.
+
 ## Sınıflar (Classes)
 
 ### Guvenlik

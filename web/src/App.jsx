@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { getLanguage, setLanguage as saveLanguage, t } from "./i18n.js";
 import {
   al, post, Vital, Evren, Atolye, Kullan, Ag, Beyin, Uyku, Uzuv, Ders, Kapi, Akim, UstBeyn, AsmOgren, KodDurum, sure,
   YerelSurec, SurecPolitikasi, Hatalar, Neden, DisSal, Organizma,
@@ -50,16 +51,26 @@ function ServisRozet({ ad, v }) {
 export default function App() {
   const { durum, olaylar, bagli } = usePano();
   const [not, setNot] = useState(null);
+  const [language, setLanguage] = useState(getLanguage);
+
+  useEffect(() => {
+    document.documentElement.lang = language;
+  }, [language]);
+
+  function chooseLanguage(next) {
+    saveLanguage(next);
+    setLanguage(next);
+  }
 
   async function yonet(action, etiket) {
-    if (!window.confirm(`${etiket}?\n(Temiz sinyal → systemd geri getirir.)`)) {
+    if (!window.confirm(`${t(etiket)}?\n(${t("Temiz sinyal → systemd geri getirir.")})`)) {
       return;
     }
     try {
       const r = await post("/manage", { action });
-      setNot(r.ok ? `✓ ${etiket} — ${r.not}` : `HATA: ${r.cikti || r.hata}`);
+      setNot(r.ok ? `✓ ${t(etiket)} — ${r.not}` : `${t("HATA")}: ${r.cikti || r.hata}`);
     } catch (e) {
-      setNot(`HATA: ${e?.message || e}`);
+      setNot(`${t("HATA")}: ${e?.message || e}`);
     }
     setTimeout(() => setNot(null), 8000);
   }
@@ -69,47 +80,53 @@ export default function App() {
     ? sistem.uyari.join(' · ')
     : (typeof sistem?.uyari === 'string' && sistem.uyari.trim().length > 0
       ? sistem.uyari
-      : 'bilinmeyen durum');
+      : t("bilinmeyen durum"));
   return (
     <>
       {sistem && (
         <div className={"not11 " + (sistem.durum === "degraded" ? "hata" : sistem.durum === "bekleniyor" ? "soluk" : "ok")} style={{ marginBottom: 8 }}>
-          {sistem.durum === "güvenilir" && "sistem durumu: güvenilir"}
-          {sistem.durum === "bekleniyor" && "sistem durumu: bekleniyor / veri henüz oluşmadı"}
-          {sistem.durum === "degraded" && (`sistem durumu: degraded — ${uyariMetni}`)}
+          {sistem.durum === "güvenilir" && t("sistem durumu: güvenilir")}
+          {sistem.durum === "bekleniyor" && t("sistem durumu: bekleniyor / veri henüz oluşmadı")}
+          {sistem.durum === "degraded" && (`${t("sistem durumu: degraded")} — ${uyariMetni}`)}
         </div>
       )}
       <div className="baslik">
         <h1>CORE</h1>
         <span>
           <span className={"nokta " + (c?.uyariyor ? "canli" : "uyari")} />
-          {c ? (c.uyariyor ? `${c.ad} — yaşıyor` : `${c.ad} — sessiz`)
-            : "bağlanıyor…"}
+          {c ? (c.uyariyor ? `${c.ad} — ${t("yaşıyor")}` : `${c.ad} — ${t("sessiz")}`)
+            : t("bağlanıyor…")}
         </span>
         <span className="kesit">
-          {durum ? `çalışma ${sure(c?.uptime_s)}` : ""}
-          {c?.son_act_s != null ? ` · son nabız ${c.son_act_s} sn` : ""}
-          {durum ? ` · ${durum.toplam_satir} jurnal satırı` : ""}
-          {durum?.bozuk ? ` · ${durum.bozuk} bozuk` : ""}
+          {durum ? `${t("çalışma")} ${sure(c?.uptime_s)}` : ""}
+          {c?.son_act_s != null ? ` · ${t("son nabız")} ${c.son_act_s} ${t("sn")}` : ""}
+          {durum ? ` · ${durum.toplam_satir} ${t("jurnal satırı")}` : ""}
+          {durum?.bozuk ? ` · ${durum.bozuk} ${t("bozuk")}` : ""}
         </span>
         <span className="sag">
+          <div className="dil-secici" role="group" aria-label={t("Dil")}>
+            <button type="button" className={"dgm tiny" + (language === "tr" ? " secili" : "")}
+              aria-pressed={language === "tr"} onClick={() => chooseLanguage("tr")}>TR</button>
+            <button type="button" className={"dgm tiny" + (language === "en" ? " secili" : "")}
+              aria-pressed={language === "en"} onClick={() => chooseLanguage("en")}>EN</button>
+          </div>
           {s && <>
-            <ServisRozet ad="organizma" v={s.organizma} />
-            <ServisRozet ad="ag" v={s.ag} />
+            <ServisRozet ad={t("organizma")} v={s.organizma} />
+            <ServisRozet ad={t("ag")} v={s.ag} />
             <button className="dgm tiny"
-              onClick={() => yonet("restart_main",
-                "organizmayı yeniden başlat")}>↻ organizma</button>
+              onClick={() => yonet("restart_main", "organizmayı yeniden başlat")}>
+              ↻ {t("organizma")}</button>
             <button className="dgm tiny"
-              onClick={() => yonet("restart_ag",
-                "ag'yi yeniden başlat")}>↻ ag</button>
+              onClick={() => yonet("restart_ag", "ag'yi yeniden başlat")}>
+              ↻ {t("ag")}</button>
           </>}
           <span className={"rozet " + (bagli ? "ok" : "kotu")}>
-            SSE {bagli ? "●" : "○"}
+            SSE {bagli ? `● ${t("bağlı")}` : `○ ${t("kopuk")}`}
           </span>
         </span>
       </div>
       {not && (
-        <div className={"not11 " + (not.startsWith("HATA") ? "hata" : "ok")}
+        <div className={"not11 " + (/^(HATA|ERROR)/.test(not) ? "hata" : "ok")}
           style={{ marginBottom: 8 }}>{not}</div>
       )}
       <div className="izgara">

@@ -86,7 +86,7 @@ def test_kalicilik_atomik_ve_tohum_korunur():
         yol = Path(tmp) / "zeka" / "oz_hedef.json"
         z = _oz(yol)
         z.hedef_ekle("Ağı tanı", "komşuları ve cihazları ayırt etmek için", tik=5)
-        t = oh.TOHUM_BEKLEME_TIK + 1
+        t = oh.zaman_tiki() + oh.TOHUM_BEKLEME_TIK + 1
         z.hedef_degistir("tohum_beden", "gerekce", "değiştirilmiş gerekçe metni", "deneme için gerekçe", tik=t)
         assert z.kaydet() and yol.exists() and not list(yol.parent.glob("*.tmp"))
         z2 = _oz(yol)
@@ -214,6 +214,7 @@ def test_oz_hedef_plani_bozuk_metric_yolu_reddedilir():
 
 
 def test_tamamlanan_otonom_hedefden_sonra_yeni_hedef_uretilebilir():
+    now = 1_800_000_000.0
     z = _oz()
     bilgi = {"asm": {
         "hazır": True,
@@ -224,7 +225,7 @@ def test_tamamlanan_otonom_hedefden_sonra_yeni_hedef_uretilebilir():
             "bilgilendirici_ornek_sayisi": 4,
         },
     }}
-    hid = z.otonom_kendi_hedef_uret(100, bilgi)
+    hid = z.otonom_kendi_hedef_uret(100, bilgi, now=now)
     hedef = z.kalici.hedefler[hid]
     assert hedef["baslik"] == oh.BECERI_BASLIGI
     assert len(hedef["plan"]) == 7
@@ -249,7 +250,9 @@ def test_tamamlanan_otonom_hedefden_sonra_yeni_hedef_uretilebilir():
     }, tik=102)
     assert hedef["durum"] == "tamamlandi"
 
-    yeni_hid = z.otonom_kendi_hedef_uret(200, bilgi)
+    yeni_hid = z.otonom_kendi_hedef_uret(
+        200, bilgi, now=now + oh.OTONOM_HEDEF_ARALIGI_TIK * oh.ZAMAN_TIKI_SN
+    )
     assert yeni_hid != hid
     assert z.kalici.hedefler[yeni_hid]["baslik"] == oh.BECERI_BASLIGI
     assert z.kalici.hedefler[yeni_hid]["basari_olcutu"]["target"] == 15.0
@@ -289,6 +292,94 @@ def test_hayatta_kalma_hedefi_ardisik_rahatlama_kaniti_ister():
         olaylar = z.guncelle(0, tik, {"asm": {"hazır": True, "maks_seviye": 3}})
     assert z.kalici.hedefler[hid]["durum"] == "tamamlandi"
     assert any(o.get("durum") == "tamamlandi" for o in olaylar)
+
+
+def test_asm_basari_acigi_yeni_olculebilir_hedef_uretir():
+    z = _oz()
+    bilgi = {"asm": {
+        "hazır": True,
+        "maks_seviye": 3,
+        "durum": {
+            "bilgilendirici_ornek_sayisi": 10,
+            "bilgilendirici_basari_orani": 0.4,
+        },
+    }}
+
+    hid = z.otonom_kendi_hedef_uret(1, bilgi, now=1_800_000_000.0)
+
+    hedef = z.kalici.hedefler[hid]
+    assert hedef["baslik"] == oh.ASM_BASARI_BASLIGI
+    assert hedef["basari_olcutu"] == {
+        "metric": "asm.durum.bilgilendirici_basari_orani",
+        "operator": ">=",
+        "target": 0.55,
+    }
+    assert [adim["target"] for adim in hedef["plan"]] == [0.45, 0.5, 0.55]
+    z.kalici.ilerlemeyi_guncelle({
+        "asm": {"durum": {"bilgilendirici_basari_orani": 0.50}}
+    }, tik=oh.zaman_tiki(1_800_000_030.0))
+    assert hedef["ilerleme"]["tamamlanan_adim"] == 2
+    z.kalici.ilerlemeyi_guncelle({
+        "asm": {"durum": {"bilgilendirici_basari_orani": 0.55}}
+    }, tik=oh.zaman_tiki(1_800_000_060.0))
+    assert hedef["durum"] == "tamamlandi"
+
+
+def test_asm_basari_acigi_yetersiz_kanitta_genel_beceri_hedefinde_kalir():
+    z = _oz()
+    bilgi = {"asm": {
+        "hazır": True,
+        "maks_seviye": 3,
+        "durum": {
+            "bilgilendirici_ornek_sayisi": 4,
+            "bilgilendirici_basari_orani": 0.0,
+        },
+    }}
+
+    hid = z.otonom_kendi_hedef_uret(1, bilgi, now=1_800_000_000.0)
+
+    assert z.kalici.hedefler[hid]["baslik"] == oh.BECERI_BASLIGI
+
+
+def test_guncelleme_kalici_zaman_kullanir_ve_yansima_yeni_hedefi_bayat_saymaz():
+    z = _oz()
+    now = 1_800_000_000.0
+    z.guncelle(
+        0,
+        1,
+        {"asm": {"hazır": True, "maks_seviye": 2}},
+        now=now,
+    )
+    hedef = next(
+        hedef for hedef in z.kalici.hedefler.values()
+        if hedef["kaynak"] == "kendi"
+    )
+
+    assert hedef["olusturma_tik"] == oh.zaman_tiki(now)
+    yansima = z.yansima(oh.zaman_tiki(now))
+    assert not any(
+        oneri["hedef"] == hedef["id"] and oneri["oneri"] == "kanit_yok"
+        for oneri in yansima["oneriler"]
+    )
+
+
+def test_otonom_hedef_uretme_araligi_yeniden_baslatmada_korunur():
+    with tempfile.TemporaryDirectory() as tmp:
+        path = Path(tmp) / "oz_hedef.json"
+        now = 1_800_000_000.0
+        info = {"asm": {"hazır": True, "maks_seviye": 2}}
+        first = _oz(path)
+        first_id = first.otonom_kendi_hedef_uret(1, info, now=now)
+        assert first_id is not None and first.kaydet()
+
+        restarted = _oz(path)
+        assert restarted.otonom_kendi_hedef_uret(
+            1, info, now=now + 50 * oh.ZAMAN_TIKI_SN
+        ) is None
+        next_id = restarted.otonom_kendi_hedef_uret(
+            1, info, now=now + oh.OTONOM_HEDEF_ARALIGI_TIK * oh.ZAMAN_TIKI_SN
+        )
+        assert next_id == first_id
 
 
 def test_gecici_hedef_kuyrugu_sinirli_ve_oncelikli():

@@ -186,6 +186,22 @@ def test_olc_aralik_kayit_ve_kalicilik():
     assert oh.OzHedef(None, _Drives()).olc(0) is None                # ölçer ayarlanmamışsa sessiz
 
 
+def test_olcum_araligi_yeniden_baslatmada_korunur():
+    r = kok()
+    yol = r / "zeka" / "oz_hedef.json"
+    tik = oh.zaman_tiki(NOW)
+    z = oh.OzHedef(None, _Drives(), kalici_yol=yol)
+    z.olcum_ayarla(r, olcer=_SabitOlcer({"tohum_cevre": 0.2}))
+
+    assert z.olc(tik, now=NOW) is not None
+    assert z.kaydet()
+
+    restarted = oh.OzHedef(None, _Drives(), kalici_yol=yol)
+    restarted.olcum_ayarla(r, olcer=_SabitOlcer({"tohum_cevre": 0.2}))
+    assert restarted.olc(tik + oh.OLCUM_ARALIGI_TIK // 2, now=NOW + 300) is None
+    assert restarted.olc(tik + oh.OLCUM_ARALIGI_TIK, now=NOW + 600) is not None
+
+
 def test_yansima_raporu_ve_oneri_turleri():
     r = kok()
     yol = r / "zeka" / "oz_hedef.json"

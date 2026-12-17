@@ -52,6 +52,7 @@ from lifecycle import LifecycleManager
 
 GOREV_ONERI_SINIRI = 8
 GOREV_ONERI_METIN_SINIRI = 500
+SOK_KUYRUK_SINIRI = 8
 
 
 class Organism:
@@ -247,6 +248,8 @@ class Organism:
         self._gorev_onerileri = deque(maxlen=GOREV_ONERI_SINIRI)
         self._gorev_onerileri_kilidi = threading.Lock()
         self._gorev_oneri_sayaci = 0
+        self._sok_kuyrugu = deque()
+        self._door_ac_talebi = False
 
     def _benlik_yukle(self, root: Path) -> None:
         try:
@@ -361,7 +364,7 @@ class Organism:
             try:
                 mesaj = self.door.queue.get_nowait()
             except queue.Empty:
-                return
+                break
 
             if isinstance(mesaj, dict):
                 if mesaj.get("type") == "gorev_onerisi":
@@ -374,6 +377,35 @@ class Organism:
                 fb = mesaj.split(":", 1)[1]
                 self._dis_sal_geribildirim = fb
                 self.jour.log("door_feedback_isle", deger=fb, tik=tik)
+            elif isinstance(mesaj, str) and mesaj.startswith("shock:"):
+                try:
+                    miktar = float(mesaj.split(":", 1)[1])
+                except ValueError:
+                    miktar = float("nan")
+                if not math.isfinite(miktar) or not 0 <= miktar <= 200:
+                    self.jour.log(
+                        "sok_reddedildi", miktar=str(mesaj[6:])[:40],
+                        neden="gecersiz_miktar", tik=tik,
+                    )
+                elif len(self._sok_kuyrugu) >= SOK_KUYRUK_SINIRI:
+                    self.jour.log(
+                        "sok_reddedildi", miktar=miktar,
+                        neden="kuyruk_dolu", tik=tik,
+                    )
+                else:
+                    self._sok_kuyrugu.append({
+                        "miktar": miktar,
+                        "istendi_tik": tik,
+                        "ertelendi": False,
+                    })
+                    self.jour.log(
+                        "sok_beklede", miktar=miktar,
+                        E=round(self.drives.energy, 1),
+                        H=round(self.drives.hunger, 1), tik=tik,
+                    )
+            elif mesaj == "ac":
+                self._door_ac_talebi = True
+                self.jour.log("door_ac_alindi", tik=tik)
             elif isinstance(mesaj, str) and mesaj.startswith("gorev:"):
                 self._gorev_onerisi_ekle(
                     mesaj[len("gorev:"):], tik, "gorev"
@@ -393,6 +425,52 @@ class Organism:
                     onizleme=str(mesaj)[:100],
                     tik=tik,
                 )
+
+        self._soklari_isle(tik)
+
+    def _soklari_isle(self, tik: int) -> None:
+        while self._sok_kuyrugu:
+            sok = self._sok_kuyrugu[0]
+            karar_puani = None
+            karar = "bekle"
+            yemek_var = None
+            if self.guv is not None:
+                yemek_var = bool(self.bod.find_food())
+                karar, karar_puani = self.guv.karar_ver(
+                    self.drives.energy,
+                    self.drives.hunger,
+                    sok["miktar"],
+                    yemek_var,
+                )
+
+            if karar != "uygula":
+                if not sok["ertelendi"]:
+                    self.jour.log(
+                        "sok_ertelendi", miktar=sok["miktar"],
+                        puan=(round(karar_puani, 4)
+                              if karar_puani is not None else None),
+                        yemek=yemek_var,
+                        neden=("guvenlik_modeli_yok" if self.guv is None
+                               else "guvenlik_modeli_bekle_dedi"),
+                        tik=tik,
+                    )
+                    sok["ertelendi"] = True
+                break
+
+            once = float(self.drives.energy)
+            uygulanacak = min(sok["miktar"], max(0.0, once - 1.0))
+            if sok["miktar"] > 0 and uygulanacak <= 0:
+                break
+            self.drives.energy = max(0.0, once - uygulanacak)
+            self._sok_kuyrugu.popleft()
+            self.jour.log(
+                "sok_uygulandi", miktar=uygulanacak,
+                istenen_miktar=sok["miktar"],
+                E_once=round(once, 1), E=round(self.drives.energy, 1),
+                puan=(round(karar_puani, 4)
+                      if karar_puani is not None else None),
+                bekleme_tik=tik - sok["istendi_tik"], tik=tik,
+            )
 
     def _saglik_snapshot_yaz(self, tik: int) -> None:
         from collections import Counter
@@ -511,6 +589,17 @@ class Organism:
         except Exception:
             pass
         feasible = self._hesapla_feasible()
+        door_ac_requested = self._door_ac_talebi
+        kutu_ac_adaylari = []
+        if door_ac_requested:
+            kutu_ac_adaylari = self.bod.kutu_listesi()
+            if kutu_ac_adaylari:
+                if "eat" not in feasible:
+                    feasible.append("eat")
+            else:
+                self._door_ac_talebi = False
+                door_ac_requested = False
+                self.jour.log("door_ac_bos", tik=tik)
         # (4) Düşünme tahmini ile eyleme yönlü ödül iyileştirme
         dusun_bonus = 0.0
         dusun_act = None
@@ -596,6 +685,8 @@ class Organism:
                     )
 
         feasible, act = self._beslenmeyi_sinirla(stim, feasible, act)
+        if door_ac_requested:
+            act = "eat"
 
         # ---------- 4. Çalışma belleği ----------
         if self.mind is not None:
@@ -612,16 +703,31 @@ class Organism:
         veto: float = 0.0
 
         if act == "eat":
-            food = self.bod.find_food()
+            food = (
+                kutu_ac_adaylari
+                if door_ac_requested
+                else self.bod.find_food()
+            )
             if food:
                 kcfg = self.cfg.get("kurallar") or self.cfg
-                damak_ok = getattr(self.dam, "ok", True)
+                damak_ok = (
+                    self.dam is not None and getattr(self.dam, "ok", False)
+                )
+                epsilon = 0.0 if door_ac_requested else 0.15
                 path = (
-                    self.dam.sec(food, kcfg, epsilon=0.15)
+                    self.dam.sec(
+                        food,
+                        kcfg,
+                        epsilon=epsilon,
+                        energy_room=max(
+                            0.0,
+                            self.drives.energy_cap - self.drives.energy,
+                        ),
+                    )
                     if damak_ok
                     else __import__("random").choice(food)
                 )
-                if path and self.bod.kutu_yolu(path):
+                if path and self.bod.kutu_yolu(path) and self.dam is not None:
                     pred = self.dam.tahmin(
                         damak_mod.ozellikler(path.split("/")[-1], kcfg, path=path)
                     )
@@ -717,6 +823,12 @@ class Organism:
             }
 
         self.state["last"] = act
+        if door_ac_requested:
+            self._door_ac_talebi = False
+            self.jour.log(
+                "door_ac_sonuc", ok=bool(res.get("kutu")),
+                dosya=path, obs=str(res.get("obs", ""))[:180], tik=tik,
+            )
 
         # --- Yeni dizin zorlama: explore:<ad> eylemlerini takip et ---
         if isinstance(act, str) and act.startswith("explore:"):
@@ -963,14 +1075,13 @@ class Organism:
         for cmd in res.get("unlock", []):
             self.jour.log("organ_unlock", organ=cmd)
         if res.get("kutu") and path:
-            kcfg = self.cfg.get("kurallar") or self.cfg
-            feats = damak_mod.ozellikler(path.split("/")[-1], kcfg, path=path)
             self.jour.log(
                 "tahmin",
                 dosya=path,
                 tahmin=(round(pred, 1) if pred is not None else None),
                 gercek=res["gain"],
             )
+            self._damak_yemek_sonucunu_ogren(path, res, pred)
         # ---------- 7. Ödül hesaplama (merkezi) ----------
         # ---------- Yeni: Beden duyuları ödül bileşenleri (Aşama 2) ----------
         _disk_baski = max(0.0, (self.drives.disk_yuzde - 80.0) / 20.0)
@@ -2053,6 +2164,26 @@ class Organism:
             act = self.mind.decide(stim, feasible) if feasible else "rest"
         return feasible, act
 
+    def _damak_yemek_sonucunu_ogren(self, path, res, pred):
+        if not path or not res.get("kutu") or self.dam is None:
+            return False
+        kcfg = self.cfg.get("kurallar") or self.cfg
+        feats = damak_mod.ozellikler(
+            path.split("/")[-1], kcfg, path=path
+        )
+        actual = float(res["gain"])
+        tahmin = float(pred) if pred is not None else self.dam.tahmin(feats)
+        self.dam.ogren(feats, actual)
+        self.jour.log(
+            "damak_ogren",
+            dosya=path,
+            tahmin=round(tahmin, 3),
+            gercek=actual,
+            hata=round(actual - tahmin, 3),
+            samples=self.dam.samples,
+        )
+        return True
+
 
 
 
@@ -2101,6 +2232,11 @@ class Organism:
         _debian_paket_norm = min(1.0, float(self.sistem_bedeni.get("kurulu_paket", 0)) / 5000.0)
         _debian_servis_norm = min(1.0, float(len(self.sistem_bedeni.get("servisler", []))) / 100.0)
         _debian_port_norm = min(1.0, float(len(self.sistem_bedeni.get("dinleyen_portlar", []))) / 30.0)
+        sok_bekliyor = bool(self._sok_kuyrugu)
+        sok_miktari = max(
+            (float(sok["miktar"]) for sok in self._sok_kuyrugu),
+            default=0.0,
+        )
 
         s_t = ust_beyn_mod.topla_sinyalleri(
             drives=self.drives,
@@ -2114,7 +2250,7 @@ class Organism:
             feats_damak=feats_damak,
             E=self.drives.energy,
             H=self.drives.hunger,
-            sarsinti=0.0,
+            sarsinti=sok_miktari,
             yemek_var=self._yemek_var_ust,
             gorev_aktif=bool(self.hedef_tip),
             surpriz=self._surpriz_ust(),
@@ -2124,8 +2260,11 @@ class Organism:
             proses_norm=_proses.get("proses_norm", 0.0),
             disk_yuzde_norm=self.drives.disk_yuzde / 100.0,
             mesaj_var=(
-                1.0 if door_msgs or self._gorev_onerisi_var() else 0.0
+                1.0 if door_msgs or self._gorev_onerisi_var()
+                or sok_bekliyor else 0.0
             ),
+            shock_pending=1.0 if sok_bekliyor else 0.0,
+            shock_miktar=min(1.0, sok_miktari / 200.0),
             bellek_yuzde_norm=self.drives.bellek_yuzde / 100.0,
             usb_cihaz_norm=min(1.0, self.drives.usb_cihaz_sayisi / 50.0),
             usb_keşif_bonusu=self.drives.usb_keşif_bonusu,

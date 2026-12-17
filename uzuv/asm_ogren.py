@@ -22,7 +22,7 @@ Mimari
 Kullanım (``uzuv/`` dizininde)::
 
     python3 asm_ogren.py --dakika 5      # öğren
-    python3 asm_ogren.py --kiyas 40      # öğrenilmiş ağırlık vs düz arama
+    python3 asm_ogren.py --kiyas 40      # düz, ağırlık ve tam-öğrenme karşılaştırması
     python3 asm_ogren.py --rapor         # rapor yazdır
     python3 asm_ogren.py --coz-json gorev.json  # örneklerden program ara
 """
@@ -30,6 +30,8 @@ Kullanım (``uzuv/`` dizininde)::
 from __future__ import annotations
 
 import argparse
+import copy
+import itertools
 import json
 import logging
 import math
@@ -153,20 +155,76 @@ def _mov_imm(dest: str, value: int) -> Callable[[Dict[str, Any]], None]:
     return fn
 
 
+def _update_alu_flags(
+    state: Dict[str, Any],
+    mnemonic: str,
+    left: int,
+    right: int,
+    result: int,
+) -> None:
+    sign_bit = 1 << 63
+    result &= MASK
+    if mnemonic == "add":
+        state["CF"] = int(left + right > MASK)
+        state["OF"] = int(bool((~(left ^ right) & (left ^ result)) & sign_bit))
+    elif mnemonic == "sub":
+        state["CF"] = int(left < right)
+        state["OF"] = int(bool(((left ^ right) & (left ^ result)) & sign_bit))
+    elif mnemonic == "imul":
+        signed_left = left - (1 << 64) if left & sign_bit else left
+        signed_right = right - (1 << 64) if right & sign_bit else right
+        product = signed_left * signed_right
+        overflow = not (-(1 << 63) <= product < (1 << 63))
+        state["CF"] = state["OF"] = int(overflow)
+        return
+    elif mnemonic in ("and", "or", "xor"):
+        state["CF"] = 0
+        state["OF"] = 0
+    else:
+        return
+    state["ZF"] = int(result == 0)
+
+
 def _binary_op(dest: str, src: str,
+               mnemonic: str,
                op: Callable[[int, int], int]) -> Callable[[Dict[str, Any]], None]:
     def fn(state: Dict[str, Any]) -> None:
         if dest != "rsp":
-            state[dest] = op(state.get(dest, 0), state.get(src, 0))
+            left = state.get(dest, 0) & MASK
+            right = state.get(src, 0) & MASK
+            result = op(left, right) & MASK
+            state[dest] = result
+            _update_alu_flags(state, mnemonic, left, right, result)
 
     return fn
 
 
-def _binary_imm(dest: str, value: int,
+def _binary_imm(dest: str, value: int, mnemonic: str,
                 op: Callable[[int, int], int]) -> Callable[[Dict[str, Any]], None]:
     def fn(state: Dict[str, Any]) -> None:
         if dest != "rsp":
-            state[dest] = op(state.get(dest, 0), value)
+            left = state.get(dest, 0) & MASK
+            right = value & MASK
+            result = op(left, right) & MASK
+            state[dest] = result
+            _update_alu_flags(state, mnemonic, left, right, result)
+
+    return fn
+
+
+def _binary_mem_read(
+    dest: str,
+    address_reg: str,
+    mnemonic: str,
+    op: Callable[[int, int], int],
+) -> Callable[[Dict[str, Any]], None]:
+    def fn(state: Dict[str, Any]) -> None:
+        if dest != "rsp":
+            left = state.get(dest, 0) & MASK
+            right = state["bellek"].read_u64(state.get(address_reg, 0))
+            result = op(left, right) & MASK
+            state[dest] = result
+            _update_alu_flags(state, mnemonic, left, right, result)
 
     return fn
 
@@ -309,7 +367,7 @@ def build_ops() -> List[OP]:
             add("mov:rr", f"mov {dest}, {src}", _mov_reg(dest, src))
             for mnemonic, op in BINARY_OPS.items():
                 add(f"{mnemonic}:rr", f"{mnemonic} {dest}, {src}",
-                    _binary_op(dest, src, op))
+                    _binary_op(dest, src, mnemonic, op))
             for scale in (1, 2, 4, 8):
                 add("lea:r", f"lea {dest}, [{src} + {src}*{scale}]",
                     _lea(dest, src, scale))
@@ -317,7 +375,7 @@ def build_ops() -> List[OP]:
             add("mov:ri", f"mov {dest}, {value}", _mov_imm(dest, value))
             for mnemonic, op in BINARY_OPS.items():
                 add(f"{mnemonic}:ri", f"{mnemonic} {dest}, {value}",
-                    _binary_imm(dest, value, op))
+                    _binary_imm(dest, value, mnemonic, op))
         for src in REGISTERS:
             if dest != src and dest != "rsp" and src != "rsp":
                 add("xchg:rr", f"xchg {dest}, {src}", _xchg_reg(dest, src))
@@ -339,7 +397,8 @@ def build_ops() -> List[OP]:
         for rb in REGISTERS:
             add("mov:ra-[rb]", f"mov {ra}, [{rb}]", _mem_read_reg(ra, rb))
             add("mov:[ra]-rb", f"mov [{ra}], {rb}", _mem_write_reg(ra, rb))
-            add("add:ra-[rb]", f"add {ra}, [{rb}]", lambda state, ra=ra, rb=rb: state.__setitem__(ra, (state[ra] + state["bellek"].read_u64(state[rb])) & MASK) if ra != "rsp" else None)
+            add("add:ra-[rb]", f"add {ra}, [{rb}]",
+                _binary_mem_read(ra, rb, "add", BINARY_OPS["add"]))
 
     # --- Bayrak işlemleri (yazmacı değiştirmez, sadece ZF/CF/OF) ---
     def _cmp(state: Dict[str, Any], ra: str, rb: str) -> None:
@@ -1081,12 +1140,10 @@ class SymbolicFlowPruner:
         expected_flags: dict[str, Any] | None = None,
         is_complete: bool = False,
     ) -> tuple[bool, str | None]:
-        """Tamamlanmış adayın kanıtlanabilir bayrak çelişkisini döndürür.
+        """Prune complete candidates with provable flag contradictions.
 
-        Tam modda (mode == "tam" ve target_flow_id mevcut) akış dışındaki
-        op'ları da budar: eğer path_ops içinde akıştan gelen op kümesinde
-        bulunmayan bir op varsa, bu dalı keser. Bu sayede tam mod,
-        ağırlık modunun önüne geçer.
+        A flow id is a ranking hint, not a correctness constraint: equivalent
+        programs can use operations outside the recorded flow.
         """
         if level < 2 and mode.lower() != "tam":
             return False, None
@@ -1096,15 +1153,7 @@ class SymbolicFlowPruner:
         if not upper_ops:
             return False, None
 
-        # --- Akış deseni eşleşmesi (tam modda kesin kural) ---
-        # target_flow_id yoksa (ör. düz görev) tam modda tüm akış op'larını kullan.
-        if mode.lower() == "tam":
-            flow_ops = self.flow_ops(target_flow_id) if target_flow_id else self._all_flow_ops
-            if flow_ops:
-                for op in upper_ops:
-                    if op not in flow_ops:
-                        return True, f"flow_mismatch:{op}"
-
+        # Flow operations are prioritized by the solver but never hard-pruned.
         if is_complete and current_flags and expected_flags:
             for flag, exp_val in expected_flags.items():
                 if exp_val is not None and flag in current_flags:
@@ -1649,16 +1698,8 @@ class Emulator:
         initial: Dict[str, int],
         degisen_yazmaclar: Set[str],
     ) -> float:
-        """Hamming benzerliği tabanlı puanlama (v1).
-
-        Sadece gerçekten değişen yazmaçlarda (64 - bit_farki) / 64.0 hesaplar.
-        Değişmesi gereken ama değişmeyen yazmaçlara -0.25 ceza verir.
-        Değişmeyen yazmaçlar (rsp dahil) dışarıda bırakılır — eski davranışta
-        bunlar bedava ~0.44 taban puanı veriyordu.
-        """
-        if not degisen_yazmaclar:
-            return 0.0
-        puan = 0.0
+        """Return partial similarity over changed registers, flags, and memory."""
+        yazmac_puanlari = []
         for reg in degisen_yazmaclar:
             if reg not in expected or reg not in res:
                 continue
@@ -1667,12 +1708,42 @@ class Emulator:
             init_val = initial.get(reg, 0) & MASK
             # Değişmesi gereken ama değişmeyen yazmaç: ceza
             if exp_val != init_val and act_val == init_val:
-                puan -= 0.25
+                yazmac_puanlari.append(-0.25)
                 continue
-            # Hamming benzerliği: (64 - bit_farki) / 64.0
             bit_farki = bin(exp_val ^ act_val).count("1")
-            puan += (64 - bit_farki) / 64.0
-        return puan / max(1, len(degisen_yazmaclar))
+            yazmac_puanlari.append((64 - bit_farki) / 64.0)
+        yazmac_puani = (
+            sum(yazmac_puanlari) / len(yazmac_puanlari)
+            if yazmac_puanlari else None
+        )
+
+        ek_puanlar: List[float] = []
+        bayraklar = [flag for flag in ("ZF", "CF", "OF") if flag in expected]
+        if bayraklar and yazmac_puani is None:
+            ek_puanlar.append(
+                sum(res.get(flag) == expected[flag] for flag in bayraklar)
+                / len(bayraklar)
+            )
+
+        expected_memory = expected.get("bellek")
+        actual_memory = res.get("bellek")
+        if isinstance(expected_memory, dict) and isinstance(actual_memory, dict):
+            addresses = set(expected_memory) | set(actual_memory)
+            if addresses:
+                memory_scores = []
+                for address in addresses:
+                    if address not in expected_memory or address not in actual_memory:
+                        memory_scores.append(0.0)
+                        continue
+                    expected_byte = expected_memory[address] & 0xFF
+                    actual_byte = actual_memory[address] & 0xFF
+                    bit_difference = bin(expected_byte ^ actual_byte).count("1")
+                    memory_scores.append((8 - bit_difference) / 8.0)
+                ek_puanlar.append(sum(memory_scores) / len(memory_scores))
+
+        if yazmac_puani is None:
+            return sum(ek_puanlar) / len(ek_puanlar) if ek_puanlar else 0.0
+        return yazmac_puani + 0.5 * sum(ek_puanlar)
 
 
 # --------------------------------------------------------------------------- Görev üretimi
@@ -1740,7 +1811,11 @@ class TaskGenerator:
         if mnemonic == "mov":
             return ("mov:ri", norm_line, _mov_imm(dest, val))
         if mnemonic in BINARY_OPS:
-            return (f"{mnemonic}:ri", norm_line, _binary_imm(dest, val, BINARY_OPS[mnemonic]))
+            return (
+                f"{mnemonic}:ri",
+                norm_line,
+                _binary_imm(dest, val, mnemonic, BINARY_OPS[mnemonic]),
+            )
         if mnemonic in ("shl", "shr"):
             return (f"{mnemonic}:ri", norm_line, _shift_imm(dest, val & 63, mnemonic == "shl"))
         if mnemonic == "sar":
@@ -2061,6 +2136,201 @@ def score_yogun(
 
 
 # --------------------------------------------------------------------------- Çözücü (beam search)
+
+
+def _cached_program_mutations(
+    programs: Sequence[Sequence[str]],
+    training: Sequence[Dict[str, Any]],
+    registers: Sequence[str],
+    max_per_program: int = 64,
+) -> List[List[str]]:
+    """Create bounded immediate-constant variants from every cached program."""
+    immediate_candidates: List[int] = []
+    seen_immediates: Set[int] = set()
+
+    def add_immediate(value: int) -> None:
+        if value not in seen_immediates:
+            seen_immediates.add(value)
+            immediate_candidates.append(value)
+
+    for example in training:
+        outputs = example.get("cikti", {})
+        for register in registers:
+            if register not in outputs:
+                continue
+            output = int(outputs[register]) & MASK
+            initial = int(example.get(register, 0)) & MASK
+            difference = (output - initial) & MASK
+            for value in (difference, output, initial):
+                add_immediate(value if value < (1 << 63) else value - (MASK + 1))
+    for value in INPUT_POOL:
+        add_immediate(value)
+    immediate_candidates = immediate_candidates[:16]
+
+    mutations: List[List[str]] = []
+    seen_mutations: Set[Tuple[str, ...]] = set()
+    for codes in programs:
+        if max_per_program <= 0:
+            break
+        immediate_positions: List[Tuple[int, str, str]] = []
+        for index, code in enumerate(codes):
+            parts = code.split()
+            if len(parts) < 3:
+                continue
+            immediate = parts[-1].rstrip(",")
+            if immediate.lstrip("-").isdigit() or immediate.lower().startswith("0x"):
+                immediate_positions.append((index, code, immediate))
+        if not immediate_positions:
+            continue
+
+        per_program = 0
+        for index, code, old_immediate in immediate_positions:
+            for value in immediate_candidates:
+                if str(value) == old_immediate:
+                    continue
+                parts = code.split()
+                parts[-1] = str(value)
+                mutated = list(codes)
+                mutated[index] = " ".join(parts)
+                key = tuple(mutated)
+                if key in seen_mutations:
+                    continue
+                seen_mutations.add(key)
+                mutations.append(mutated)
+                per_program += 1
+                if per_program >= max_per_program:
+                    break
+            if per_program >= max_per_program:
+                break
+
+        if len(immediate_positions) > 1 and per_program < max_per_program:
+            for values in itertools.product(
+                immediate_candidates, repeat=len(immediate_positions)
+            ):
+                mutated = list(codes)
+                for (index, code, _old), value in zip(immediate_positions, values):
+                    parts = code.split()
+                    parts[-1] = str(value)
+                    mutated[index] = " ".join(parts)
+                key = tuple(mutated)
+                if key in seen_mutations:
+                    continue
+                seen_mutations.add(key)
+                mutations.append(mutated)
+                per_program += 1
+                if per_program >= max_per_program:
+                    break
+
+    return mutations
+
+
+def _limit_diverse_beam(
+    candidates: List[Tuple[List[OP], float]],
+    limit: int,
+) -> List[Tuple[List[OP], float]]:
+    if limit <= 0 or not candidates:
+        return []
+    ranked = sorted(candidates, key=lambda item: -item[1])
+    if len(ranked) <= limit:
+        return ranked
+
+    def signature(program: Sequence[OP]) -> Tuple[Tuple[str, str, str], ...]:
+        result = []
+        for prefix, code, _fn in program:
+            parts = code.split(maxsplit=1)
+            operands = (
+                [operand.strip() for operand in parts[1].split(",")]
+                if len(parts) > 1 else []
+            )
+            target = operands[0] if operands else ""
+            source = operands[1] if len(operands) > 1 else ""
+            if source and source not in REGISTERS and not source.startswith("["):
+                is_immediate = (
+                    source.lstrip("-").isdigit()
+                    or source.lower().startswith("0x")
+                )
+                if is_immediate:
+                    source = "imm"
+            result.append((prefix, target, source))
+        return tuple(result)
+
+    selected: List[Tuple[List[OP], float]] = []
+    selected_ids: Set[int] = set()
+    seen_signatures: Set[Tuple[Tuple[str, str, str], ...]] = set()
+
+    if all(len(program) > 1 for program, _score in ranked):
+        best_by_first_op: Dict[str, Tuple[List[OP], float]] = {}
+        for candidate in ranked:
+            first_code = candidate[0][0][1]
+            best_by_first_op.setdefault(first_code, candidate)
+        for candidate in sorted(best_by_first_op.values(), key=lambda item: -item[1]):
+            selected.append(candidate)
+            selected_ids.add(id(candidate))
+            seen_signatures.add(signature(candidate[0]))
+            if len(selected) == limit:
+                return selected
+
+    for candidate in ranked:
+        key = signature(candidate[0])
+        if key in seen_signatures:
+            continue
+        seen_signatures.add(key)
+        selected.append(candidate)
+        selected_ids.add(id(candidate))
+        if len(selected) == limit:
+            return selected
+    for candidate in ranked:
+        if id(candidate) not in selected_ids:
+            selected.append(candidate)
+            if len(selected) == limit:
+                break
+    return selected
+
+
+def _select_beam_ops(
+    ops: Sequence[OP],
+    scores: Dict[str, float],
+    target_registers: Set[str],
+    registers: Sequence[str],
+    memory_required: bool,
+    flags_required: bool,
+) -> List[OP]:
+    if not target_registers:
+        return list(ops)
+
+    scratch_registers = set(registers) - target_registers - {"rsp"}
+    buckets: Dict[Tuple[str, str], List[OP]] = {}
+    selected_codes: Set[str] = set()
+    limits: Dict[Tuple[str, str], int] = {}
+
+    for op in ops:
+        code = op[1]
+        parts = code.split()
+        if not parts:
+            continue
+        mnemonic = parts[0]
+        if flags_required and mnemonic in ("cmp", "test"):
+            selected_codes.add(code)
+            continue
+
+        target = parts[1].rstrip(",") if len(parts) > 1 else ""
+        if target in target_registers:
+            key = (target, op[0])
+            limits[key] = 4
+        elif target.startswith("[") and memory_required:
+            key = (target, op[0])
+            limits[key] = 4
+        elif target in scratch_registers:
+            key = (target, op[0])
+            limits[key] = 2
+        else:
+            continue
+        buckets.setdefault(key, []).append(op)
+
+    for key, candidates in buckets.items():
+        ranked = sorted(candidates, key=lambda op: -scores.get(op[1], 0.0))
+        selected_codes.update(op[1] for op in ranked[:limits[key]])
+    return [op for op in ops if op[1] in selected_codes]
 
 
 class BeamSearchSolver:
@@ -2417,6 +2687,8 @@ class BeamSearchSolver:
                     scratch_ops.append(op)
             selected_ops = filtered_ops + scratch_ops
         search_max_length = self.curriculum[level].max_instructions
+        if task.program:
+            search_max_length = min(search_max_length, len(task.program))
         if max_length is not None:
             search_max_length = min(search_max_length, max(1, int(max_length)))
 
@@ -2511,15 +2783,40 @@ class BeamSearchSolver:
                 len(rejected),
             )
         ordered = ordered_candidates
+        beam_ops: List[OP] = ordered
+
+        def beam_capacity(depth: int) -> int:
+            levels = list(range(depth, search_max_length))
+            if not levels:
+                return BEAM_WIDTH
+            level_weights = [2 if current == 1 else 1 for current in levels]
+            current_weight = 2 if depth == 1 else 1
+            remaining_budget = max(1, budget - explored[0])
+            return min(
+                BEAM_WIDTH,
+                max(
+                    1,
+                    remaining_budget * current_weight
+                    // (max(1, len(beam_ops)) * sum(level_weights)),
+                ),
+            )
 
         # SymbolicFlowPruner — 03_x64_flows_symbolic.jsonl tabanlı erken budama
-        mode = "tam" if level >= 4 else "normal"
+        # Tam koşulu (state is not None) tüm seviyelerde mode="tam" yapar:
+        # seviyeler 1-2'de de akış op'ları ağırlık üzerinden önce alınır.
+        mode = "tam" if (level >= 4 or state is not None) else "normal"
         target_flow_id = None
         if task and getattr(task, "flow_id", None):
             target_flow_id = task.flow_id
         pruner = self.pruner or SymbolicFlowPruner(_ds_adapter.get_flows())
         self.pruner = pruner
-        flow_ops = pruner.flow_ops(target_flow_id)
+        # target_flow_id yoksa (ör. düz görev) tam modda tüm akış op'larını kullan.
+        if target_flow_id:
+            flow_ops = pruner.flow_ops(target_flow_id)
+        elif mode == "tam":
+            flow_ops = pruner._all_flow_ops
+        else:
+            flow_ops = set()
 
         # Tam modda akış op'ları ağırlık üzerinden önce alınır — ağırlık modu ikinci plana atılır.
         # Normal modda akış op'larına yalnızca hafif öncelik verilir.
@@ -2610,6 +2907,80 @@ class BeamSearchSolver:
                     return SolveResult(True, list(codes), attempts, 0,
                                        attempts_detail, successful_detail)
 
+        # ====================================================================
+        # Önbellek Şablon Uyarlaması (Immediate Template Mutation)
+        # Kayıtlı program şablonlarının sabit sayılarını (IMM) görev ile ilgili
+        # değerlerle değiştirerek yeni çözüm adayları üretir.
+        # Bütçe dostu: en fazla 12 şablon * 64 varyasyon = 768 deneme,
+        # düşük bütçede min(250, int(budget * 0.15)) ile sınırlandırılır.
+        # ====================================================================
+        solution: Optional[List[str]] = None
+        if (solution is None and state is not None
+                and search_max_length >= 1 and not exhausted()):
+            known_for_mutation: List[List[str]] = []
+            seen_programs: Set[Tuple[str, ...]] = set()
+            for context in reuse_contexts:
+                for program in state.programs.get(context, [])[:12]:
+                    tup = tuple(program)
+                    if tup not in seen_programs:
+                        seen_programs.add(tup)
+                        known_for_mutation.append(program)
+                    if len(known_for_mutation) >= 12:
+                        break
+                if len(known_for_mutation) >= 12:
+                    break
+
+            if known_for_mutation:
+                mutation_budget = min(250, max(1, int(budget * 0.15)))
+                mutation_attempts = 0
+
+                # Her şablonun türevlerini dene; son şablon öncekilerin adaylarını ezmez.
+                for var_codes in _cached_program_mutations(
+                    known_for_mutation, egitim, registers
+                ):
+                    if solution is not None or mutation_attempts >= mutation_budget or exhausted():
+                        break
+
+                    key = tuple(var_codes)
+                    if key in already_checked:
+                        continue
+                    already_checked.add(key)
+
+                    candidate = [operation_by_code.get(code) for code in var_codes]
+                    if any(op is None for op in candidate):
+                        continue
+                    program = [op for op in candidate if op is not None]
+
+                    mutation_attempts += 1
+                    explored[0] += 1
+                    attempts += 1
+                    for prefix, _code, _fn in program:
+                        attempts_detail[prefix] = attempts_detail.get(prefix, 0) + 1
+
+                    if not self.emulator.matches(program, egitim, registers):
+                        continue
+                    for prefix, _code, _fn in program:
+                        successful_detail[prefix] = successful_detail.get(prefix, 0) + 1
+
+                    kod_str = "\n".join(var_codes)
+                    if (self._verify_real_all(
+                            asm, kod_str, egitim, registers, cache, deadline,
+                            record_evidence=record_to_brain,
+                        )
+                        and self._verify_real_all(
+                            asm, kod_str, sakli, registers, cache, deadline,
+                            record_evidence=record_to_brain,
+                        )
+                        and (
+                            not task.program
+                            or self._verify_independent(
+                                asm, var_codes, registers, egitim + sakli,
+                                cache, deadline, record_to_brain, level,
+                            )
+                        )):
+                        solution = var_codes
+                        break
+
         def try_candidate(program: List[OP],
                           families: List[str]) -> Optional[List[str]]:
             nonlocal attempts, emulator_mismatch
@@ -2626,9 +2997,10 @@ class BeamSearchSolver:
                 successful_detail[aile] = successful_detail.get(aile, 0) + 1
             return [k for _, k, _ in program]
 
-        solution: Optional[List[str]] = None
         # Uzunluk 1: ağırlık sırasıyla tam tarama (başarısızlık önbelleği korumalı)
         for prefix, code, fn in ordered:
+            if solution is not None:
+                break
             # DÜZELTME 2: Daha önce bu bağlamda başarısız olmuş tekli komutları atla
             if state is not None and (code,) in failure_cache:
                 continue
@@ -3030,7 +3402,8 @@ class BeamSearchSolver:
 
         # Uzunluk >= 2: beam search — her seviyede en iyi BEAM_WIDTH adayı tutar.
         if solution is None:
-            beam: List[Tuple[List[OP], int]] = []
+            beam: List[Tuple[List[OP], float]] = []
+            initial_scores: Dict[str, float] = {}
             # Davranışsal tekrar budaması: aynı ara durumu üreten dalları elenir.
             dedup_seen: Set[Tuple] = set()
             for prefix, code, fn in ordered:
@@ -3054,6 +3427,7 @@ class BeamSearchSolver:
                     res = self.emulator.run(
                         [(prefix, code, fn)], initial,
                         include_flags=any(flag in expected for flag in ("ZF", "CF", "OF")),
+                        initial_memory=ex.get("bellek_girdi"),
                         include_memory="bellek" in expected,
                     )
                     if res is None:
@@ -3068,30 +3442,45 @@ class BeamSearchSolver:
                 # Etiketlere keşif bonusu ver ki ilk adımda elenmesin
                 if code.endswith(":"):
                     puan += 0.5
+                initial_scores[code] = puan
                 beam.append(([(prefix, code, fn)], puan))
-                # Etiketlere keşif bonusu ver ki ilk adımda elenmesin
-                if code.endswith(":"):
-                    puan += 0.5
-                beam.append(([(prefix, code, fn)], puan))
+
+            if (
+                level == 2
+                and not getattr(task, "flow_id", None)
+                and not atlama_var
+                and not yigin_var
+                and degisen_yazmaclar
+            ):
+                beam_ops = _select_beam_ops(
+                    ordered,
+                    initial_scores,
+                    degisen_yazmaclar,
+                    registers,
+                    bellek_gerekli,
+                    bayrak_var,
+                )
+                if not beam_ops:
+                    beam_ops = ordered
+                beam_codes = {op[1] for op in beam_ops}
+                beam = [
+                    (program, score)
+                    for program, score in beam
+                    if program[0][1] in beam_codes
+                ]
+
             beam.sort(key=lambda item: -item[1])
-            # Eğer tek komutla hiçbir örnekte tam eşleşme yoksa, tüm
-            # komutları beam'de tut. Scratch register kullanımı (ör.
-            # mov rbx, rax) gibi ileriye yönelik işlemleri kaçırmamak
-            # için beam genişliği kırpmasını atla.
-            if beam and max(p for _, p in beam) < 1.0:
-                pass  # Tüm komutları beam'de bırak
-            else:
-                beam = beam[:BEAM_WIDTH]
+            beam = _limit_diverse_beam(beam, beam_capacity(1))
 
             mevcut_uzunluk = 1
             while (mevcut_uzunluk < self.curriculum[level].max_instructions
                    and mevcut_uzunluk < search_max_length
                    and beam and solution is None
                    and not exhausted()):
-                yeni_beam: List[Tuple[List[OP], int]] = []
+                yeni_beam: List[Tuple[List[OP], float]] = []
                 for program, _ in beam:
                     etiket_var = any(k.endswith(":") for _, k, _ in program)
-                    for prefix, code, fn in ordered:
+                    for prefix, code, fn in beam_ops:
                         # Etiket yoksa dongu hedefli jump komutlarını atla
                         if not etiket_var and code.endswith("dongu"):
                             continue
@@ -3209,19 +3598,31 @@ class BeamSearchSolver:
                 normals = [x for x in yeni_beam if not any(k.endswith(":") for _, k, _ in x[0])]
                 etiketliler.sort(key=lambda item: -item[1])
                 normals.sort(key=lambda item: -item[1])
-                # Hiçbir aday puan almadığında tüm yeni_beam'i tut: scratch register
-                # kullanan iki adımlı programlar (ör. mov rbx, rax; dec rbx)
-                # ilk adımda puan 0 alır ama ikinci adımda çözüm yoluna
-                # girebilir. Beam kırpması bu programları eler.
+                sonraki_derinlik = mevcut_uzunluk + 1
+                sonraki_limit = (
+                    beam_capacity(sonraki_derinlik)
+                    if sonraki_derinlik < search_max_length
+                    else BEAM_WIDTH
+                )
+                # Skor 0 olduğunda da farklı komut yollarından temsilciler tut;
+                # tüm adayları korumak aramayı bütçe bitmeden derinleştirmeyi engeller.
                 if all(p == 0 for _, p in yeni_beam):
-                    beam = etiketliler + normals  # Hepsini tut, kırpma yok
+                    beam = _limit_diverse_beam(
+                        etiketliler + normals, sonraki_limit
+                    )
                 else:
-                    # Bazıları puan aldığında: en iyi BEAM_WIDTH'i al, ama
-                    # skor-0 olanlardan da bazılarına yer ver (state change
-                    # yapanlardan). Bu, scrath register kullanan programların
+                    # Pozitif ve sıfır puanlı adaylardan ayrı kontenjan ayır.
                     puanli = [x for x in yeni_beam if x[1] > 0]
                     puansiz = [x for x in yeni_beam if x[1] == 0]
-                    beam = puanli[:BEAM_WIDTH] + puansiz[:BEAM_WIDTH // 2]
+                    puanli_limit = (
+                        sonraki_limit
+                        if not puansiz
+                        else max(1, sonraki_limit * 2 // 3)
+                    )
+                    puansiz_limit = max(0, sonraki_limit - puanli_limit)
+                    beam = _limit_diverse_beam(
+                        puanli, puanli_limit
+                    ) + _limit_diverse_beam(puansiz, puansiz_limit)
                 mevcut_uzunluk += 1
 
                 for program, puan in beam:
@@ -3929,9 +4330,10 @@ class AssemblyLearner:
 
 def compare(asm: AsmUzuv, state: LearningState, count: int,
             seed: int = 7) -> None:
-    """Aynı görevlerde düz arama (ağırlık hep 1) ile öğrenilmiş ağırlığı karşılaştırır.
+    """Compare plain search, learned weights, and full learned state on same tasks.
 
-    Öğrenmez, kaydetmez.
+    The plain and weight-only conditions have no cache; full state also uses
+    cached programs and primitives. Each task gets a fresh state snapshot.
     """
     duz = {aile: 1.0 for aile in AILELER}
     emulator = Emulator()
@@ -3939,7 +4341,11 @@ def compare(asm: AsmUzuv, state: LearningState, count: int,
     generator = TaskGenerator(emulator, OPS, CURRICULUM, adapter=adapter)
     solver = BeamSearchSolver(emulator, OPS, CURRICULUM, adapter=adapter)
     rng = random.Random(seed)
-    sonuc: Dict[str, List[Tuple[int, SolveResult]]] = {"düz": [], "öğrenilmiş": []}
+    sonuc: Dict[str, List[Tuple[int, SolveResult]]] = {
+        "düz": [],
+        "ağırlık": [],
+        "tam": [],
+    }
 
     for i in range(count):
         level = min(state.max_level, CURRICULUM_MAX_LEVEL)
@@ -3949,10 +4355,16 @@ def compare(asm: AsmUzuv, state: LearningState, count: int,
         if task is None:
             continue
         ctx_fine, ctx_coarse = context_key(task.training, level)
-        for label, weights in (("düz", duz),
-                               ("öğrenilmiş", state.weights.weights(ctx_fine, AILELER, ctx_coarse))): # type: ignore
+        learned_weights = state.weights.weights(ctx_fine, AILELER, ctx_coarse)
+        conditions = (
+            ("düz", duz, False),
+            ("ağırlık", learned_weights, False),
+            ("tam", learned_weights, True),
+        )
+        for label, weights, use_memory in conditions:
             task_rng = random.Random(seed * 1000 + i)
-            res = solver.solve(asm, task, weights, task_rng, level, state,
+            memory_state = copy.deepcopy(state) if use_memory else None
+            res = solver.solve(asm, task, weights, task_rng, level, memory_state,
                                record_to_brain=False)
             sonuc[label].append((length, res))
 
@@ -3961,8 +4373,32 @@ def compare(asm: AsmUzuv, state: LearningState, count: int,
         ort = (sum(r.attempts for r in cozulen) / len(cozulen) if cozulen else 0)
         ortanca = (sorted(r.attempts for r in cozulen)[len(cozulen) // 2]
                    if cozulen else 0)
+        basarisiz = [
+            (index + 1, length, result.attempts)
+            for index, (length, result) in enumerate(liste)
+            if not result.solved
+        ]
         print(f"{label:11}: {len(cozulen)}/{len(liste)} çözüldü | "
               f"çözülenlerde ort. deneme {ort:.0f}, ortanca {ortanca}")
+        print(f"  başarısız görevler (id, uzunluk, deneme): {basarisiz}")
+
+    print("eşleştirilmiş başarı farkı (yeni çözüm / kayıp çözüm):")
+    for baseline, candidate in (("düz", "ağırlık"), ("ağırlık", "tam"), ("düz", "tam")):
+        base_rows, candidate_rows = sonuc[baseline], sonuc[candidate]
+        kazanilan = [
+            index + 1 for index, ((_, base), (_, trial)) in
+            enumerate(zip(base_rows, candidate_rows))
+            if not base.solved and trial.solved
+        ]
+        kaybedilen = [
+            index + 1 for index, ((_, base), (_, trial)) in
+            enumerate(zip(base_rows, candidate_rows))
+            if base.solved and not trial.solved
+        ]
+        print(
+            f"  {candidate} vs {baseline}: +{len(kazanilan)} / -{len(kaybedilen)}"
+            f" | kazandı={kazanilan} kaybetti={kaybedilen}"
+        )
 
 
 # --------------------------------------------------------------------------- CLI
@@ -4002,7 +4438,7 @@ def build_parser() -> argparse.ArgumentParser:
     ap.add_argument("--dakika", type=float, default=0,
                     help="Öğrenme süresi (dakika)")
     ap.add_argument("--kiyas", type=int, default=0,
-                    help="N görev üzerinde düz vs öğrenilmiş ağırlık karşılaştırması")
+                    help="N görevde düz arama, ağırlık ve tam öğrenme karşılaştırması")
     ap.add_argument("--rapor", action="store_true",
                     help="Öğrenme raporu yazdır")
     ap.add_argument("--seed", type=int, default=None,

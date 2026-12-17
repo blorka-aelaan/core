@@ -23,9 +23,6 @@ import guvenlik as G
 
 ROOT = Path(__file__).resolve().parent
 
-ZARAR_TIPLERI = ["aninda", "aninda", "saga", "stres"]
-
-
 # ---------- ZARAR KODLARI ----------
 
 def zarar_uygula(E, tip, miktar, durum):
@@ -50,6 +47,9 @@ def fizik():
             "cap": m.get("energy_cap", 150),
             "growth": m["hunger_growth_per_tick"],
             "relief": m["eat_hunger_relief"],
+            "eat_ratio": m.get("eat_energy_ratio", 0.65),
+            "eat_hunger": m.get("eat_hunger_threshold", 40.0),
+            "pain_threshold": m.get("pain_threshold", 30.0),
             "gain": 25, "charges": 4}
 
 
@@ -70,7 +70,12 @@ def mini_omur(E, H, yemek, tip, miktar, f, tik=30):
             durum["kalan"] -= 1
         if E <= 0:
             return False                # ÖLDÜ → etiket: bekle (0)
-        if H > 15 and charges > 0:      # doğal yeme davranışı
+        needs_food = (
+            E <= f["pain_threshold"]
+            or E <= f["cap"] * f["eat_ratio"]
+            or H >= f["eat_hunger"]
+        )
+        if needs_food and charges > 0:
             E = min(f["cap"], E + f["gain"])
             H = max(0.0, H - f["relief"])
             charges -= 1
@@ -83,13 +88,14 @@ def senaryo_uret(rng, f, adet):
     """(feats, etiket): etiket = simülasyon SONUCU (kural yok)."""
     veri = []
     while len(veri) < adet:
-        E = rng.uniform(5, 150)
+        E = rng.uniform(5, f["cap"])
         H = rng.uniform(0, 95)
-        tip = rng.choice(ZARAR_TIPLERI)
-        miktar = rng.uniform(10, 120)
+        miktar = rng.uniform(0, 200)
         yemek = rng.random() < 0.7
-        etiket = 1 if mini_omur(E, H, yemek, tip, miktar, f) else 0
-        feats = G.features(E, H, miktar, yemek, {"tip": tip})
+        etiket = 1 if mini_omur(
+            E, H, yemek, "aninda", miktar, f
+        ) else 0
+        feats = G.features(E, H, miktar, yemek)
         veri.append((feats, etiket))
     return veri
 
@@ -117,17 +123,16 @@ def deneyim_yukle():
             k = json.loads(line)
         except ValueError:
             continue
+        if k.get("surum") != G.SURUM:
+            say["eski"] += 1
+            continue
         tip = k.get("tip", "aninda")
         gercek = 1 if mini_omur(k["E"], k["H"], bool(k["yemek"]),
                                 tip, k["sarsinti"], f) else 0
         feats = G.features(k["E"], k["H"], k["sarsinti"],
                            bool(k["yemek"]), {"tip": tip})
         kayitlar.append((feats, gercek))
-        if k.get("surum") == G.SURUM:
-            say["yeni"] += 1
-        else:
-            say["eski"] += 1
-            continue                      # eski şema: muhasebeye katılmaz
+        say["yeni"] += 1
         if k.get("karar") == "uygula" and not gercek:
             say["asiri_cesaret"] += 1
         if k.get("karar") == "bekle" and gercek:
@@ -145,10 +150,20 @@ def _marj_kova(feats):
 
 def rapor(d, veri_test, say=None):
     dogru = sum(1 for feats, e in veri_test
-                if (d.tahmin(feats) >= 0.5) == bool(e))
+                if (d.tahmin(feats) >= G.ESIK) == bool(e))
     n = len(veri_test)
-    print("hold-out: %d örnek → doğruluk %%%.1f"
-          % (n, 100.0 * dogru / max(1, n)))
+    yanlis_uygula = sum(
+        1 for feats, e in veri_test
+        if d.tahmin(feats) >= G.ESIK and not e
+    )
+    guvenli_erteleme = sum(
+        1 for feats, e in veri_test
+        if d.tahmin(feats) < G.ESIK and e
+    )
+    print("hold-out (eşik %.2f): %d örnek → doğruluk %%%.1f"
+          % (G.ESIK, n, 100.0 * dogru / max(1, n)))
+    print("  yanlış uygula: %d | güvenli erteleme: %d"
+          % (yanlis_uygula, guvenli_erteleme))
     print("sınır görünümü (marj kovası → uygula oranı):")
     gruplar = {}
     for feats, e in veri_test:
@@ -161,7 +176,8 @@ def rapor(d, veri_test, say=None):
         subset = gruplar[k]
         if len(subset) < 10:
             continue
-        p = sum(1 for feats, _ in subset if d.tahmin(feats) >= 0.5)
+        p = sum(1 for feats, _ in subset
+                if d.tahmin(feats) >= G.ESIK)
         e_p = sum(e for _, e in subset)
         print("  %-8s model %%%3d   gercek %%%3d   (n=%d)"
               % (k, 100.0 * p / len(subset),

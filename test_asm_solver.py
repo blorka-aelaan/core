@@ -9,12 +9,14 @@ import tempfile
 import time
 from pathlib import Path
 
+from uzuv import asm_ogren as asm_ogren_module
 from uzuv.asm_ogren import (
     AssemblyLearner,
     BeamSearchSolver,
     CURRICULUM,
     Emulator,
     LearningState,
+    MASK,
     MAX_MEMORY_BYTES,
     OPS,
     SolveResult,
@@ -22,12 +24,280 @@ from uzuv.asm_ogren import (
     Task,
     TaskGenerator,
     WeightTable,
+    _cached_program_mutations,
+    _limit_diverse_beam,
     _normalize_memory_mapping,
+    _select_beam_ops,
     context_key,
     main,
 )
 from uzuv.asm_uzuv import AsmUzuv
 from uzuv.esdeger_genel import Problem
+
+
+def test_beam_limit_is_bounded_and_preserves_distinct_register_sources():
+    def op(prefix, code):
+        return (prefix, code, lambda _state: None)
+
+    candidates = [
+        ([op("add:ri", f"add rax, {value}")], float(value))
+        for value in range(150)
+    ]
+    candidates.extend(
+        ([op("mov:rr", f"mov rbx, {source}")], -1.0)
+        for source in ("rax", "rcx", "rdx")
+    )
+
+    selected = _limit_diverse_beam(candidates, 4)
+
+    assert len(selected) == 4
+    assert {program[0][1] for program, _score in selected} == {
+        "add rax, 149",
+        "mov rbx, rax",
+        "mov rbx, rcx",
+        "mov rbx, rdx",
+    }
+
+
+def test_beam_ops_prioritize_outputs_and_keep_flag_memory_and_scratch_paths():
+    def op(prefix, code):
+        return (prefix, code, lambda _state: None)
+
+    candidates = [
+        op("add:ri", f"add rax, {value}") for value in range(6)
+    ] + [
+        op("mov:rr", f"mov rcx, {source}")
+        for source in ("rax", "rbx", "rdx", "rsi")
+    ] + [
+        op("mov:[ra]-rb", "mov [rcx], rbx"),
+        op("test:rr", "test rax, rbx"),
+    ]
+    scores = {
+        f"add rax, {value}": float(value)
+        for value in range(6)
+    }
+
+    selected = _select_beam_ops(
+        candidates,
+        scores,
+        {"rax"},
+        ["rax", "rcx", "rbx"],
+        memory_required=True,
+        flags_required=True,
+    )
+    selected_codes = {code for _prefix, code, _fn in selected}
+
+    assert {f"add rax, {value}" for value in (2, 3, 4, 5)} <= selected_codes
+    assert "add rax, 0" not in selected_codes
+    assert "add rax, 1" not in selected_codes
+    assert "mov [rcx], rbx" in selected_codes
+    assert "test rax, rbx" in selected_codes
+    assert len([code for code in selected_codes if code.startswith("mov rcx,")]) == 2
+
+
+def test_partial_score_uses_flags_and_memory_outputs():
+    emulator = Emulator()
+
+    score = emulator._hamming_puani(
+        {"ZF": 1, "bellek": {0x100: 0x0F}},
+        {"ZF": 1, "bellek": {0x100: 0xFF}},
+        {},
+        set(),
+    )
+
+    assert score == 0.75
+
+
+def test_cached_program_mutations_visit_each_template_and_keep_zero():
+    training = [
+        {"rax": 1, "cikti": {"rax": 6}},
+        {"rax": 2, "cikti": {"rax": 7}},
+    ]
+    mutations = _cached_program_mutations(
+        [["add rax, 2"], ["sub rax, 2"]],
+        training,
+        ["rax"],
+    )
+    assert ["add rax, 5"] in mutations
+    assert ["sub rax, 5"] in mutations
+
+    zero_mutations = _cached_program_mutations(
+        [["mov rax, 3"]],
+        [{"rax": 4, "cikti": {"rax": 0}}],
+        ["rax"],
+    )
+    assert ["mov rax, 0"] in zero_mutations
+
+
+def test_solver_reuses_a_mutation_from_an_earlier_cached_template():
+    training = [
+        {"rax": 1, "cikti": {"rax": 6}},
+        {"rax": 2, "cikti": {"rax": 7}},
+    ]
+    task = Task(
+        level=1,
+        length=1,
+        program=[],
+        code="",
+        training=training,
+        secret=[{"rax": 3, "cikti": {"rax": 8}}],
+    )
+    with tempfile.TemporaryDirectory() as temp_dir:
+        root = Path(temp_dir)
+        asm = AsmUzuv(root=root)
+        state = LearningState(root / "asm_ogren.json")
+        fine_context, _ = context_key(training, 1)
+        state.programs[fine_context] = [
+            ["add rax, 2"],
+            ["sub rax, 2"],
+        ]
+        mutation_codes = {
+            "add rax, 2", "sub rax, 2", "add rax, 5", "sub rax, 5",
+        }
+        mutation_ops = [op for op in OPS if op[1] in mutation_codes]
+        solver = BeamSearchSolver(Emulator(), mutation_ops, CURRICULUM)
+
+        result = solver.solve(
+            asm,
+            task,
+            {},
+            random.Random(1),
+            1,
+            state,
+            record_to_brain=False,
+            budget=3,
+            max_length=1,
+        )
+
+    assert result.solved
+    assert result.program == ["add rax, 5"]
+    assert result.attempts == 3
+
+
+def test_emulator_alu_flags_match_carry_and_overflow_examples():
+    emulator = Emulator()
+    ops_by_code = {op[1]: op for op in OPS}
+
+    carry = emulator.run(
+        [ops_by_code["add rax, rbx"]],
+        {"rax": MASK, "rbx": 1},
+        include_flags=True,
+    )
+    assert carry is not None
+    assert carry["rax"] == 0
+    assert (carry["ZF"], carry["CF"], carry["OF"]) == (1, 1, 0)
+
+    signed_overflow = emulator.run(
+        [ops_by_code["add rax, 1"]],
+        {"rax": (1 << 63) - 1},
+        include_flags=True,
+    )
+    assert signed_overflow is not None
+    assert signed_overflow["rax"] == 1 << 63
+    assert (signed_overflow["ZF"], signed_overflow["CF"], signed_overflow["OF"]) == (
+        0, 0, 1,
+    )
+
+    borrow = emulator.run(
+        [ops_by_code["sub rax, rbx"]],
+        {"rax": 0, "rbx": 1},
+        include_flags=True,
+    )
+    assert borrow is not None
+    assert borrow["rax"] == MASK
+    assert (borrow["ZF"], borrow["CF"], borrow["OF"]) == (0, 1, 0)
+
+    flow_generator = TaskGenerator(emulator, OPS, CURRICULUM)
+    carry_task = flow_generator._flow_task_to_task(
+        {
+            "flow_id": "carry-boundary",
+            "reference_seq": ["add rax, rbx"],
+            "init": {"rax": MASK, "rbx": 1},
+            "target": {"rax": 0, "CF": 1, "ZF": 1, "OF": 0},
+        },
+        [ops_by_code["add rax, rbx"]],
+        CURRICULUM[2].registers,
+        level=2,
+    )
+    assert carry_task is not None
+    assert emulator.matches(
+        carry_task.program,
+        carry_task.training,
+        CURRICULUM[2].registers,
+    )
+
+
+def test_compare_separates_and_isolates_full_memory(monkeypatch, capsys, tmp_path):
+    training = [
+        {"rax": 1, "cikti": {"rax": 2}},
+        {"rax": 3, "cikti": {"rax": 4}},
+    ]
+    tasks = []
+    calls = []
+
+    class FakeAsm:
+        dataset_adapter = None
+
+    class FakeGenerator:
+        def __init__(self, *_args, **_kwargs):
+            pass
+
+        def generate(self, _asm, _rng, level, length):
+            task = Task(
+                level=level,
+                length=length,
+                program=[],
+                code="",
+                training=training,
+                secret=[],
+            )
+            tasks.append(task)
+            return task
+
+    class FakeSolver:
+        def __init__(self, *_args, **_kwargs):
+            pass
+
+        def solve(self, _asm, task, weights, _rng, _level, state,
+                  record_to_brain):
+            calls.append((
+                task,
+                weights,
+                state,
+                record_to_brain,
+                bool(state and state.programs.get("comparison-only")),
+            ))
+            if state is not None:
+                state.remember_program(("comparison-only",), ["inc rax"])
+            return SolveResult(True, ["inc rax"], 1, 0, {}, {})
+
+    monkeypatch.setattr(asm_ogren_module, "TaskGenerator", FakeGenerator)
+    monkeypatch.setattr(asm_ogren_module, "BeamSearchSolver", FakeSolver)
+    state = LearningState(tmp_path / "asm_ogren.json")
+    state.max_level = 1
+    state.programs["existing"] = [["add rax, 1"]]
+
+    asm_ogren_module.compare(FakeAsm(), state, 2, seed=5)
+
+    assert len(tasks) == 2
+    assert len(calls) == 6
+    assert [call[0] for call in calls] == [
+        tasks[0], tasks[0], tasks[0], tasks[1], tasks[1], tasks[1],
+    ]
+    assert [call[2] for call in calls] == [
+        None, None, calls[2][2], None, None, calls[5][2],
+    ]
+    assert calls[2][2] is not state and calls[5][2] is not state
+    assert calls[2][2] is not calls[5][2]
+    assert calls[2][2].programs["existing"] == [["add rax, 1"]]
+    assert calls[5][2].programs["existing"] == [["add rax, 1"]]
+    assert calls[2][4] is False and calls[5][4] is False
+    assert all(call[3] is False for call in calls)
+    assert "comparison-only" not in state.programs
+    output = capsys.readouterr().out
+    assert "düz" in output and "ağırlık" in output and "tam" in output
+    assert "eşleştirilmiş başarı farkı" in output
+    assert "başarısız görevler" in output
 
 
 with tempfile.TemporaryDirectory() as temp_dir:
@@ -202,6 +472,12 @@ with tempfile.TemporaryDirectory() as temp_dir:
     assert flow_pruner.should_prune(
         ["xor rax, rax", "sub rbx, 1"],
         level=2,
+        target_flow_id=flow_id,
+    ) == (False, None)
+    assert flow_pruner.should_prune(
+        ["add rax, 1", "inc rbx"],
+        level=2,
+        mode="tam",
         target_flow_id=flow_id,
     ) == (False, None)
     flag_mismatch = {

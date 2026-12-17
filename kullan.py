@@ -359,7 +359,12 @@ class Kullan:
             kok = next((k for k in GUVENLI_KOKLER
                         if yol.startswith(k + "/")), None)
             if kok and not ad.startswith("-"):
-                return {"tip": "DOSYA_BUL", "ad": ad, "kok": kok}
+                return {
+                    "tip": "DOSYA_BUL",
+                    "ad": ad,
+                    "kok": kok,
+                    "_yargic_yolu": yol,
+                }
         return None
 
     def _h_paket_sor(self):
@@ -1740,15 +1745,26 @@ class Kullan:
 
         if tip == "DOSYA_BUL":
             ad, kok = h["ad"], h["kok"]
-            yol = os.path.join(kok, ad)
-            if not os.path.isfile(yol):
+            kok = os.path.abspath(kok)
+            yol = os.path.abspath(
+                h.get("_yargic_yolu") or os.path.join(kok, ad)
+            )
+            try:
+                if os.path.commonpath((kok, yol)) != kok:
+                    return False
+            except ValueError:
+                return False
+            if not os.path.isfile(yol) or os.path.islink(yol):
                 return False
             yol_deseni = re.compile(
                 r"(?<!\S)%s(?=$|[\s,:;])" % re.escape(yol)
             )
             for satir in cikti.splitlines():
                 satir = satir.strip()
-                if satir == ad or yol_deseni.search(satir):
+                if (
+                    (yol == os.path.join(kok, ad) and satir == ad)
+                    or yol_deseni.search(satir)
+                ):
                     return True
             return False
 

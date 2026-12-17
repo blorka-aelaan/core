@@ -47,7 +47,7 @@ ROOT = Path(__file__).resolve().parent
 
 # egitim hatlari: ad -> (komut, dayanik_saniye)
 HATLAR = {
-    "guvenlik": (["python3", "egit_guvenlik.py", "--ornek", "20000",
+    "guvenlik": (["python3", "egit_guvenlik.py", "--ornek", "40000",
                   "--deneyim"], 120),
     "dizin": (["python3", "egit_dizin.py"], 300),
     "dizin_kaynak": (["python3", "egit_dizin.py", "--kaynak"], 300),

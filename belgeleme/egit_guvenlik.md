@@ -15,6 +15,12 @@ fiziği (metabolizma) ve zarar kodları.
                                             # (guvenlik_veri.jsonl) sonuç
                                             # etiketleyip eğitim verisine kat
 
+Sentetik eğitim, bedenin `energy_cap` değerinin tamamını ve kapının kabul
+ettiği 0–200 şok aralığını kapsar. Yaşam simülasyonundaki yemek kararı da
+bedenin enerji/açlık eşikleriyle eşleşir. `--deneyim` yalnızca güncel
+`SURUM` damgalı kayıtları kullanır; eski yemek/enerji özellikleri yeni
+modeli yanlılaştırmaz.
+
 İleride: cpu/ram/disk kaynak düşüşleri bu dosyaya yeni zarar kodı olarak
 eklenir; özellik uzayı guvenlik.features(..., ek={...}) ile genişler.
 

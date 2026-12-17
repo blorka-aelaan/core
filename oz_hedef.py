@@ -51,11 +51,24 @@ ESKI_TIK_SINIRI = 10_000_000  # bunun altındaki tik değerleri eski (sıfırlan
 TOHUM_BEKLEME_TIK = 20160     # tohum hedef değişikliği arasındaki asgari süre (7 gün)
 YANSIMA_ARALIGI_TIK = 360     # yansıma döngüsü aralığı (3 saat)
 OLCUM_ARALIGI_TIK = 20        # ilerleme ölçümü aralığı (10 dakika)
+OTONOM_HEDEF_ARALIGI_TIK = 100  # yeni otonom hedefler arasındaki aralık
 
 
 def zaman_tiki(now=None):
     """Gerçek saate bağlı, yeniden başlatmada sıfırlanmayan tik (30 sn'lik birim)."""
     return int((time.time() if now is None else float(now)) // ZAMAN_TIKI_SN)
+
+
+def _tik_yukle(deger):
+    if isinstance(deger, bool) or not isinstance(deger, (int, float)) or deger < 0:
+        return None
+    try:
+        sayi = float(deger)
+    except OverflowError:
+        return None
+    return int(sayi) if math.isfinite(sayi) else None
+
+
 MAX_KENDI_HEDEF = 50          # kendi hedeflerinde üst sınır (kontrolsüz çoğalma yok)
 MAX_KAYIT = 20                # hedef başına tutulan değerlendirme sayısı
 MAX_DEGISIKLIK = 50           # hedef başına tutulan değişiklik kaydı
@@ -69,6 +82,7 @@ PLAN_ADIM_ID = re.compile(r"^[a-z0-9_]{1,40}$")
 
 HAYATTA_KALMA_BASLIGI = "Hayatta kalma becerilerini güvenli biçimde artır"
 ASM_BASLIGI = "Assembly öğrenmesini seviye 3e taşı"
+ASM_BASARI_BASLIGI = "ASM yeni görevlerde başarı oranını artır"
 BECERI_BASLIGI = "Güvenli yeni becerileri keşfet"
 
 TOHUMLAR = (
@@ -102,9 +116,12 @@ class KaliciHedefDeposu:
         self.hedefler: Dict[str, Dict[str, Any]] = {}
         self.son_yansima_tik: int = 0
         self.son_yansima: Optional[Dict[str, Any]] = None
+        self.son_otonom_hedef_tik: Optional[int] = None
+        self.son_olcum_tik: Optional[int] = None
         self.ayarlar: Dict[str, Any] = {}    # kullanıcı ayarları (ör. {"kopru": {"acik": false}})
         if self.yol is not None:
             self.yukle()
+            self.eski_tikleri_gec(zaman_tiki())
         else:
             self._tohumlari_ekle()
 
@@ -166,7 +183,15 @@ class KaliciHedefDeposu:
                         if not isinstance(h.get("ilerleme"), dict):
                             h["ilerleme"] = {}
                         self.hedefler[h["id"]] = h
-                self.son_yansima_tik = int(ham.get("son_yansima_tik", 0))
+                self.son_yansima_tik = _tik_yukle(
+                    ham.get("son_yansima_tik", 0)
+                ) or 0
+                self.son_otonom_hedef_tik = _tik_yukle(
+                    ham.get("son_otonom_hedef_tik")
+                )
+                self.son_olcum_tik = _tik_yukle(
+                    ham.get("son_olcum_tik")
+                )
                 ayar = ham.get("ayarlar")
                 self.ayarlar = dict(ayar) if isinstance(ayar, dict) else {}
             except Exception:
@@ -190,9 +215,27 @@ class KaliciHedefDeposu:
         """
         n = 0
         for h in self.hedefler.values():
+            olusturma_tik = _tik_yukle(h.get("olusturma_tik"))
+            if olusturma_tik is None or olusturma_tik < ESKI_TIK_SINIRI:
+                olusturma_zaman = h.get("olusturma_zaman")
+                if (isinstance(olusturma_zaman, (int, float))
+                        and not isinstance(olusturma_zaman, bool)
+                        and math.isfinite(float(olusturma_zaman))
+                        and olusturma_zaman >= 0):
+                    h["olusturma_tik"] = zaman_tiki(olusturma_zaman)
+                else:
+                    h["olusturma_tik"] = int(tik_simdi)
+                n += 1
             if h["kaynak"] == "tohum" and int(h.get("degistirilebilir_tik", 0)) < ESKI_TIK_SINIRI:
                 h["degistirilebilir_tik"] = int(tik_simdi) + TOHUM_BEKLEME_TIK
                 n += 1
+        if (self.son_otonom_hedef_tik is not None
+                and self.son_otonom_hedef_tik < ESKI_TIK_SINIRI):
+            self.son_otonom_hedef_tik = None
+            n += 1
+        if self.son_olcum_tik is not None and self.son_olcum_tik < ESKI_TIK_SINIRI:
+            self.son_olcum_tik = None
+            n += 1
         return n
 
     def kaydet(self) -> bool:
@@ -203,6 +246,8 @@ class KaliciHedefDeposu:
             self.yol.parent.mkdir(parents=True, exist_ok=True)
             tmp = self.yol.with_name(self.yol.name + ".tmp")
             veri = {"surum": 1, "son_yansima_tik": self.son_yansima_tik,
+                    "son_otonom_hedef_tik": self.son_otonom_hedef_tik,
+                    "son_olcum_tik": self.son_olcum_tik,
                     "ayarlar": self.ayarlar, "hedefler": list(self.hedefler.values())}
             tmp.write_text(json.dumps(veri, ensure_ascii=False, indent=1),
                            encoding="utf-8")
@@ -598,16 +643,14 @@ class OzHedef:
         # Kalıcı, gerekçeli hedefler (tohum + kendi). Kısa ömürlü hedef_deposu'ndan ayrıdır.
         self.kalici = KaliciHedefDeposu(kalici_yol)
         self._olcer = None
-        self._son_olcum_tik = -10 ** 9
 
         # Bağlam geçmişi
         self.son_baglam = "rahatlama"
         self.baglam_trend = {b: 0.0 for b in ["tehlike", "aclik", "rahatlama"]}
         self._rng = random.Random(getattr(brain, "rng", None).randrange(2**31) if getattr(brain, "rng", None) is not None else None)
-        self._son_otonom_hedef_tik = -1000
         self._stabil_gozlem = 0
 
-    def guncelle(self, odul, tick, bilgiler=None):
+    def guncelle(self, odul, tick, bilgiler=None, now=None):
         """
         Her tikte çağrılır: ödülü kaydeder, keşif skorunu günceller.
 
@@ -621,9 +664,10 @@ class OzHedef:
         self.odul_gecmisi.append(float(odul))
         self._hesapla_baglam()
         self._hesapla_keşif_skoru()
+        kalici_tik = zaman_tiki(now)
         if bilgiler is not None:
-            self.otonom_kendi_hedef_uret(int(tick), bilgiler)
-            self._eski_otonom_planlarini_hazirla(bilgiler, int(tick))
+            self.otonom_kendi_hedef_uret(int(tick), bilgiler, now=now)
+            self._eski_otonom_planlarini_hazirla(bilgiler, kalici_tik)
         if self.son_baglam == "rahatlama":
             self._stabil_gozlem = min(10, self._stabil_gozlem + 1)
         else:
@@ -632,7 +676,7 @@ class OzHedef:
         beden = dict(baglam.get("beden") or {})
         beden["stabil_gozlem"] = self._stabil_gozlem
         baglam["beden"] = beden
-        olaylar = self.kalici.ilerlemeyi_guncelle(baglam, int(tick))
+        olaylar = self.kalici.ilerlemeyi_guncelle(baglam, kalici_tik)
         if olaylar:
             self.kaydet()
         self._yeni_hedef_uret()
@@ -686,15 +730,29 @@ class OzHedef:
             # Kararlı → orta seviye keşif (sennaliyet)
             self.keşif_skoru = 0.3
 
-    def otonom_kendi_hedef_uret(self, tick, bilgiler=None):
-        """Kendi hedefi bedensel kanıta göre üretir; 100 tickte en az bir."""
-        tick = int(tick)
-        if tick - self._son_otonom_hedef_tik < 100:
+    def otonom_kendi_hedef_uret(self, tick, bilgiler=None, now=None):
+        """Ölçülen ihtiyaca göre hedef üretir; tick argümanı eski çağrılar içindir."""
+        kalici_tik = zaman_tiki(now)
+        son_tik = self.kalici.son_otonom_hedef_tik
+        if (son_tik is not None
+                and kalici_tik - son_tik < OTONOM_HEDEF_ARALIGI_TIK):
             return None
         bilgi = bilgiler or {}
         asm = bilgi.get("asm") or {}
         asm_hazir = asm.get("hazır", False)
         asm_seviye = int(asm.get("maks_seviye", 1) or 1)
+        durum = asm.get("durum") or {}
+        bilgilendirici_sayi = durum.get("bilgilendirici_ornek_sayisi")
+        bilgilendirici_basari = durum.get("bilgilendirici_basari_orani")
+        asm_basari_dusuk = (
+            isinstance(bilgilendirici_sayi, int)
+            and not isinstance(bilgilendirici_sayi, bool)
+            and bilgilendirici_sayi >= 5
+            and isinstance(bilgilendirici_basari, (int, float))
+            and not isinstance(bilgilendirici_basari, bool)
+            and math.isfinite(float(bilgilendirici_basari))
+            and 0.0 <= float(bilgilendirici_basari) < 0.60
+        )
 
         if self.son_baglam == "tehlike":
             baslik = HAYATTA_KALMA_BASLIGI
@@ -704,19 +762,25 @@ class OzHedef:
             baslik = ASM_BASLIGI
             gerekce = "ASM bedeni tanımak ve kendi kodunu güvenli biçimde değiştirebilmek için seviye 3 yetkinliğine ulaşmak istiyorum."
             seviye = "UZUN"
+        elif asm_hazir and asm_basari_dusuk:
+            baslik = ASM_BASARI_BASLIGI
+            gerekce = (
+                "Ölçülen bilgilendirici ASM görevlerindeki çözüm oranı düşük; "
+                "yeni görevlerde doğrulanmış başarıyı artırmak istiyorum."
+            )
+            seviye = "ORTA"
         else:
             baslik = BECERI_BASLIGI
             gerekce = "Bedeni ve çevreyi daha iyi tanımak için düşük riskli yeni komutları gözlemleyip güvenle öğrenmek istiyorum."
             seviye = "ORTA"
 
         try:
-            hid = self.hedef_ekle(baslik, gerekce, tick, seviye)
-            self._otonom_hedefi_planla(hid, baslik, bilgi, tick)
-            self._son_otonom_hedef_tik = tick
+            hid = self.hedef_ekle(baslik, gerekce, kalici_tik, seviye)
+            self._otonom_hedefi_planla(hid, baslik, bilgi, kalici_tik)
+            self.kalici.son_otonom_hedef_tik = kalici_tik
             self.kaydet()
             return hid
         except (ValueError, KeyError, TypeError):
-            self._son_otonom_hedef_tik = tick
             return None
 
     def _otonom_hedefi_planla(self, hid, baslik, bilgiler, tik):
@@ -749,6 +813,40 @@ class OzHedef:
                 "target": level,
                 "komut": "asm_ogren",
             } for level in (1, 2, 3)]
+        elif baslik == ASM_BASARI_BASLIGI:
+            durum = asm.get("durum") or {}
+            baseline = durum.get("bilgilendirici_basari_orani")
+            sayi = durum.get("bilgilendirici_ornek_sayisi")
+            if (isinstance(baseline, bool)
+                    or not isinstance(baseline, (int, float))
+                    or not math.isfinite(float(baseline))
+                    or not 0.0 <= float(baseline) < 0.60
+                    or isinstance(sayi, bool)
+                    or not isinstance(sayi, int)
+                    or sayi < 5):
+                return False
+            baseline = float(baseline)
+            target = min(0.75, math.ceil((baseline + 0.15) * 20) / 20)
+            if target <= baseline:
+                return False
+            step_targets = sorted({
+                min(target, math.ceil((baseline + delta) * 20) / 20)
+                for delta in (0.05, 0.10, 0.15)
+            })
+            criterion = {
+                "metric": "asm.durum.bilgilendirici_basari_orani",
+                "operator": ">=",
+                "target": target,
+            }
+            steps = [{
+                "id": "asm_basari_%d" % index,
+                "baslik": "Bilgilendirici ASM başarı oranını %%%d yap"
+                    % round(step_target * 100),
+                "metric": "asm.durum.bilgilendirici_basari_orani",
+                "operator": ">=",
+                "target": step_target,
+                "komut": "asm_ogren",
+            } for index, step_target in enumerate(step_targets, 1)]
         elif baslik == BECERI_BASLIGI:
             primtik = asm.get("primtik")
             if (isinstance(primtik, bool)
@@ -931,9 +1029,10 @@ class OzHedef:
         if self._olcer is None:
             return None
         tik = int(tik)
-        if tik - self._son_olcum_tik < aralik:
+        son_tik = self.kalici.son_olcum_tik
+        if son_tik is not None and tik - son_tik < aralik:
             return None
-        self._son_olcum_tik = tik
+        self.kalici.son_olcum_tik = tik
         sonuc = self._olcer.hepsi(now)
         ozet = {}
         zaman = time.time() if now is None else float(now)

@@ -207,49 +207,62 @@ function processPolicyWrite(policy) {
 }
 
 // ---------- kapı (door.py TCP protokolü) ----------
-function kapiGonder(mesaj) {
+export function kapiGonder(zarf) {
   return new Promise((resolve) => {
-    const s = net.connect(DOOR, () => s.write(mesaj + "\n"));
+    const s = net.connect(DOOR, () => s.write(JSON.stringify(zarf) + "\n"));
     let cevap = "";
     let bitti = false;
+    let zamanlayici;
     const bitir = (sonuc) => {
       if (bitti) return;
       bitti = true;
+      clearTimeout(zamanlayici);
       try { s.destroy(); } catch { /* yoksay */ }
       resolve(sonuc);
     };
-    setTimeout(() => bitir({ ok: false, cevap: "kapı zaman aşımı" }), 4000);
+    zamanlayici = setTimeout(
+      () => bitir({ ok: false, hata: "kapı zaman aşımı" }), 4000,
+    );
     s.on("data", (c) => {
       cevap += c;
       if (cevap.includes("\n")) {
         try {
-          bitir({ ok: true, durum: JSON.parse(cevap) });
+          const durum = JSON.parse(cevap.split("\n", 1)[0]);
+          if (durum?.type === "error") {
+            bitir({ ok: false, hata: durum.error || "kapı isteği reddetti",
+              durum });
+          } else {
+            bitir({ ok: true, durum });
+          }
         } catch {
-          bitir({ ok: true, cevap: cevap.trim() });
+          bitir({ ok: false, hata: "kapı geçersiz JSON yanıtı verdi",
+            cevap: cevap.trim().slice(0, 200) });
         }
       }
     });
-    s.on("error", (e) => bitir({ ok: false, cevap: e.message }));
-    s.on("close", () => bitir({ ok: !!cevap,
-      cevap: cevap.trim() || "kapı kapandı (yanıt yok)" }));
+    s.on("error", (e) => bitir({ ok: false, hata: e.message }));
+    s.on("close", () => bitir({ ok: false,
+      hata: cevap.trim() || "kapı kapandı (yanıt yok)" }));
   });
 }
 
-function kapiDogrula(msg) {
+export function kapiDogrula(msg) {
   if (typeof msg !== "string" || !msg.trim() || msg.length > 300) return null;
   if (/[\r\n]/.test(msg)) return null;
   if (msg.startsWith("shock:")) {
-    const n = parseFloat(msg.slice(6).replace(",", "."));
+    const value = msg.slice(6).trim().replace(",", ".");
+    if (!/^(?:\d+(?:\.\d*)?|\.\d+)$/.test(value)) return null;
+    const n = Number(value);
     if (!Number.isFinite(n) || n < 0 || n > 200) return null;
-    return "shock:" + n;
+    return { type: "shock", payload: n };
   }
   if (msg.startsWith("gorev:")) {
     const yol = msg.slice(6).trim();
     if (!/^[A-Za-z0-9._/\- ]{1,200}$/.test(yol)) return null;
-    return "gorev:" + yol;
+    return { type: "gorev", payload: yol };
   }
-  if (msg === "ac") return "ac";
-  return msg.trim();  // serbest tık (door_inbox + kıvılcım)
+  if (msg === "ac") return { type: "ac" };
+  return { type: "raw", payload: msg.trim() };
 }
 
 // ---------- yönetim: temiz yeniden başlatma ----------
@@ -386,15 +399,20 @@ async function rota(req, res) {
     return json(res, 200, { ok: true, ...validated.politika });
   }
 
+  if (mt === "GET" && y === "/door/status") {
+    const cevap = await kapiGonder({ type: "status" });
+    return json(res, cevap.ok ? 200 : 503, cevap);
+  }
+
   if (mt === "POST" && y === "/door") {
     if (!yetkiVar(req)) return yetkisiz(res);
     const b = await govde(req);
-    const mesaj = kapiDogrula(b?.msg ?? "");
-    if (!mesaj) {
+    const zarf = kapiDogrula(b?.msg ?? "");
+    if (!zarf) {
       return json(res, 400, { hata: "geçersiz kapı mesajı (boş/uzun/şüpheli)" });
     }
-    const cevap = await kapiGonder(mesaj);
-    return json(res, 200, cevap);
+    const cevap = await kapiGonder(zarf);
+    return json(res, cevap.ok ? 200 : 503, cevap);
   }
 
   if (mt === "POST" && y === "/manage") {

@@ -92,6 +92,8 @@ td.sag, th.sag { text-align: right; }
 .dgm:hover { border-color: var(--mavi); color: #fff; }
 .dgm.tehlike { border-color: #5c2a2a; color: var(--kirmizi); }
 .dgm.tiny { padding: 2px 8px; font-size: 11px; }
+.dgm.secili { border-color: var(--mavi); color: #fff; background: #24406b; }
+.dil-secici { display: flex; gap: 3px; }
 input {
   background: #0c111b; color: var(--yazi); border: 1px solid var(--cizgi);
   border-radius: 6px; padding: 6px 8px; font-family: inherit; font-size: 12px;

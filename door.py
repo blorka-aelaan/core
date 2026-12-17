@@ -211,6 +211,15 @@ class Door:
                                               "payload": self.status_fn()}))
             return
         if mtype == "shock":
+            if (isinstance(payload, bool)
+                    or not isinstance(payload, (int, float))
+                    or not 0 <= payload <= 200):
+                self._send_line(conn, json.dumps({
+                    "type": "error",
+                    "error": "invalid_shock",
+                    "expected": "number between 0 and 200",
+                }))
+                return
             self.queue.put("shock:" + str(payload))
             self.journal.log("door_shock", payload=payload)
             self._send_line(conn, json.dumps({"type": "ok", "ack": "shock"}))
@@ -493,9 +502,14 @@ if __name__ == "__main__":
             tok = sys.argv[i + 1]
         print(send("127.0.0.1", 5777, msg, token=tok))
     elif len(sys.argv) > 1 and sys.argv[1] == "shock":
-        # laboratuvar aleti: anlık enerji düşüşü (kriz sınavı)
-        n = sys.argv[2] if len(sys.argv) > 2 else "50"
-        print(send("127.0.0.1", 5777, "shock:" + n))
+        # laboratuvar aleti: güvenlik beyni onaylarsa enerji düşür
+        try:
+            n = float(sys.argv[2]) if len(sys.argv) > 2 else 50.0
+        except ValueError:
+            raise SystemExit("şok miktarı 0-200 arasında sayı olmalı")
+        print(send("127.0.0.1", 5777, json.dumps({
+            "type": "shock", "payload": n,
+        })))
     elif len(sys.argv) > 1 and sys.argv[1] == "gorev":
         # Dış görevler artık yalnızca öneri olarak inbox'a girer.
         print(send("127.0.0.1", 5777,
@@ -505,11 +519,14 @@ if __name__ == "__main__":
                    }, ensure_ascii=False)))
     elif len(sys.argv) > 1 and sys.argv[1] == "ac":
         # sınav: "bir kutu aç"
-        print(send("127.0.0.1", 5777, "ac"))
+        print(send("127.0.0.1", 5777,
+                   json.dumps({"type": "ac"})))
     elif len(sys.argv) > 1 and sys.argv[1] == "feedback":
         # Dışsal geri bildirim: "iyi" veya "kotu"
         fb = sys.argv[2] if len(sys.argv) > 2 else "iyi"
-        print(send("127.0.0.1", 5777, "feedback:" + fb))
+        print(send("127.0.0.1", 5777, json.dumps({
+            "type": "feedback", "payload": fb,
+        })))
     elif len(sys.argv) > 1 and sys.argv[1] == "watch":
         try:
             watch("journal.jsonl")

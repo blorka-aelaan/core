@@ -57,6 +57,10 @@ class Damak:
         self.samples = 0
         self._disk_mtime = None      # yükleme anındaki dosya zamanı
 
+    @property
+    def ok(self):
+        return self.global_n > 0 or bool(self.n)
+
     def ogren(self, feats, odul):
         pred = self.tahmin(feats)
         err = float(odul) - pred
@@ -83,27 +87,35 @@ class Damak:
             return base
         return base + sum(deltas) / len(deltas)
 
-    def sec(self, isimler, cfg, epsilon=0.0):
-        """Adaylar arasından en yüksek tahminli (keşif payı ile) seç.
+    def sec(self, isimler, cfg, epsilon=0.0, energy_room=None):
+        """Adaylar arasından en yüksek beklenen enerji değerini seç.
 
         Adaylar düz isim YA DA tam yol olabilir. Yol gelirse isim olarak
         son parça kullanılır ve derinlik (d=) özelliği de katılır; böylece
         seçim, öğrenmede (ogren) kullanılan özelliklerle birebir aynıdır.
         (Eski sürüm tam yolu isim sanıyordu → 'karisik' kovası → hiçbir
         öğrenilmiş özellik eşleşmiyor, tüm adaylar eşit çıkıyordu.)
+        Enerji kapasitesi dolmaya yakınsa fazla kazanç puanı kırpılır.
+        Keşif, yalnızca zararlı olacağı tahmin edilmeyen adaylar arasındadır.
         Eşitlikte ilk eleman değil, rastgele biri seçilir.
         """
         if not isimler:
             return None
-        if random.random() < epsilon:
-            return random.choice(isimler)
+        room = None if energy_room is None else max(0.0, float(energy_room))
 
         def puan(n):
             ad = n.rsplit("/", 1)[-1]
-            return self.tahmin(
+            tahmin = self.tahmin(
                 ozellikler(ad, cfg, path=n if "/" in n else None))
+            if room is not None and tahmin > room:
+                return room
+            return tahmin
 
         skorlar = [(puan(n), n) for n in isimler]
+        if random.random() < epsilon:
+            guvenli = [n for p, n in skorlar if p >= 0.0]
+            if guvenli:
+                return random.choice(guvenli)
         en = max(p for p, _ in skorlar)
         return random.choice([n for p, n in skorlar if p == en])
 

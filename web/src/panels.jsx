@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { getLanguage, t } from "./i18n.js";
 
 // API token'ı sunucu tarafında vite.config.js → define ile enjekte edilir.
 // Yazma uçları (post) bu token'ı "Authorization: Bearer" başlığıyla gönderir.
@@ -24,24 +25,26 @@ export function sure(sn) {
   if (sn == null) return "—";
   const g = Math.floor(sn / 86400), s = Math.floor((sn % 86400) / 3600),
     dk = Math.floor((sn % 3600) / 60), s2 = Math.floor(sn % 60);
-  if (g) return g + "g " + s + "sa";
-  if (s) return s + "sa " + dk + "dk";
-  if (dk) return dk + "dk " + s2 + "sn";
-  return s2 + "sn";
+  if (g) return g + t("g") + " " + s + t("sa");
+  if (s) return s + t("sa") + " " + dk + t("dk");
+  if (dk) return dk + t("dk") + " " + s2 + t("sn");
+  return s2 + t("sn");
 }
 
-export function saat(t) {
-  if (!t || t < 1000000000) return "—";
-  return new Date(t * 1000).toLocaleTimeString("tr-TR", { hour12: false });
+export function saat(timestamp) {
+  if (!timestamp || timestamp < 1000000000) return "—";
+  return new Date(timestamp * 1000).toLocaleTimeString(
+    getLanguage() === "en" ? "en-US" : "tr-TR", { hour12: false },
+  );
 }
 
-export function onceki(t) {
-  if (!t) return "—";
-  const sn = Math.max(0, Date.now() / 1000 - t);
-  if (sn < 90) return Math.round(sn) + " sn önce";
-  if (sn < 5400) return Math.round(sn / 60) + " dk önce";
-  if (sn < 172800) return Math.round(sn / 3600) + " sa önce";
-  return Math.round(sn / 86400) + " gün önce";
+export function onceki(timestamp) {
+  if (!timestamp) return "—";
+  const sn = Math.max(0, Date.now() / 1000 - timestamp);
+  if (sn < 90) return Math.round(sn) + " " + t("sn önce");
+  if (sn < 5400) return Math.round(sn / 60) + " " + t("dk önce");
+  if (sn < 172800) return Math.round(sn / 3600) + " " + t("sa önce");
+  return Math.round(sn / 86400) + " " + t("gün önce");
 }
 
 export function Cubuk({ etiket, deger, maks, renk, sag }) {
@@ -58,7 +61,7 @@ export function Cubuk({ etiket, deger, maks, renk, sag }) {
 
 export function Spark({ ad, seri, renk }) {
   if (!seri || seri.length < 2) {
-    return <div className="spark-bas"><span>{ad}</span><span>veri yok</span></div>;
+    return <div className="spark-bas"><span>{ad}</span><span>{t("veri yok")}</span></div>;
   }
   const vler = seri.map(([, v]) => v);
   const min = Math.min(...vler), max = Math.max(...vler);
@@ -81,8 +84,8 @@ export function Spark({ ad, seri, renk }) {
 // ---------- vital ----------
 export function Vital({ d }) {
   if (!d) {
-    return <div className="kart"><h2>Vital</h2>
-      <div className="not11 soluk">yükleniyor…</div></div>;
+    return <div className="kart"><h2>{t("Vital")}</h2>
+      <div className="not11 soluk">{t("yükleniyor…")}</div></div>;
   }
   const c = d.canli, a = c.act || {};
   const e = a.E ?? 0, h = a.H ?? 0, s = c.sikilma ?? 0;
@@ -91,44 +94,44 @@ export function Vital({ d }) {
   const m = c.mood || {};
   return (
     <div className="kart">
-      <h2>Vital<span className="yan">
-        {c.uyariyor ? "yaşıyor" : "sessiz"}</span></h2>
+      <h2>{t("Vital")}<span className="yan">
+        {c.uyariyor ? t("yaşıyor") : t("sessiz")}</span></h2>
       <div className="istat">
         <div><div className="sayi">{sure(c.uptime_s)}</div>
-          <div className="alt">ÇALIŞMA SÜRESİ</div></div>
+          <div className="alt">{t("ÇALIŞMA SÜRESİ")}</div></div>
         <div><div className="sayi">{a.E ?? "—"}</div>
-          <div className="alt">ENERJİ</div></div>
+          <div className="alt">{t("ENERJİ")}</div></div>
         <div><div className="sayi">{a.H ?? "—"}</div>
-          <div className="alt">AÇLIK</div></div>
+          <div className="alt">{t("AÇLIK")}</div></div>
         <div><div className="sayi">{a.R ?? "—"}</div>
-          <div className="alt">SON ÖDÜL</div></div>
+          <div className="alt">{t("SON ÖDÜL")}</div></div>
         {a.R_dis != null && (
           <div><div className="sayi">{a.R_dis > 0 ? "+" : ""}{a.R_dis}</div>
-            <div className="alt">Dış Geri</div></div>
+            <div className="alt">{t("Dış Geri")}</div></div>
         )}
         <div><div className="sayi">{s.toFixed(2)}</div>
-          <div className="alt">SIKILMA (S)</div></div>
+          <div className="alt">{t("SIKILMA (S)")}</div></div>
       </div>
-      <Cubuk etiket="enerji" deger={e} maks={450}
+      <Cubuk etiket={t("enerji")} deger={e} maks={450}
         renk={e < 30 ? "var(--kirmizi)" : "var(--yesil)"}
         sag={e + " / 450"} />
-      <Cubuk etiket="açlık" deger={h} maks={100} renk="var(--turuncu)"
+      <Cubuk etiket={t("açlık")} deger={h} maks={100} renk="var(--turuncu)"
         sag={h + " / 100"} />
-      <Cubuk etiket="sıkılma" deger={s} maks={1}
+      <Cubuk etiket={t("sıkılma")} deger={s} maks={1}
         renk={s >= 0.66 ? "var(--kirmizi)" : "var(--mor)"}
         sag={s.toFixed(2)} />
       {b.disk_yuzde != null && b.bellek_yuzde != null && (
         <>
           <div className="not11 soluk">
-            insan: {b.insan_var ? "var" : "yok"} ·
-            sistem: {b.sistem_saati ? Math.round(b.sistem_saati) + "s" : "—"} ·
-            disk: {b.disk_yuzde}% ·
-            bellek: {b.bellek_yuzde}%
+            {t("insan")}: {b.insan_var ? t("var") : t("yok")} ·
+            {t("sistem")}: {b.sistem_saati ? Math.round(b.sistem_saati) + "s" : "—"} ·
+            {t("disk")}: {b.disk_yuzde}% ·
+            {t("bellek")}: {b.bellek_yuzde}%
           </div>
-          <Cubuk etiket="disk" deger={b.disk_yuzde} maks={100}
+          <Cubuk etiket={t("disk")} deger={b.disk_yuzde} maks={100}
             renk={b.disk_yuzde > 80 ? "var(--kirmizi)" : "var(--yesil)"}
             sag={b.disk_yuzde + " %"} />
-          <Cubuk etiket="bellek" deger={b.bellek_yuzde} maks={100}
+          <Cubuk etiket={t("bellek")} deger={b.bellek_yuzde} maks={100}
             renk={b.bellek_yuzde > 80 ? "var(--kirmizi)" : "var(--yesil)"}
             sag={b.bellek_yuzde + " %"} />
         </>
@@ -136,36 +139,36 @@ export function Vital({ d }) {
       {u.cihaz_sayisi != null && (
         <>
           <div className="not11 soluk">
-            usb cihaz: {u.cihaz_sayisi} · usb node: {u.node_sayisi}
+            {t("usb cihaz")}: {u.cihaz_sayisi} · {t("usb node")}: {u.node_sayisi}
           </div>
         </>
       )}
       {m.dominant != null && (
         <>
           <div className="not11 soluk">
-            ruh: {m.dominant} ·
-            mutluluk: {Math.round(m.mutluluk * 100)}% ·
-            korku: {Math.round(m.korku * 100)}% ·
-            güven: {Math.round(m.guven * 100)}% ·
-            merak: {Math.round(m.merak * 100)}%
+            {t("ruh")}: {m.dominant} ·
+            {t("mutluluk")}: {Math.round(m.mutluluk * 100)}% ·
+            {t("korku")}: {Math.round(m.korku * 100)}% ·
+            {t("güven")}: {Math.round(m.guven * 100)}% ·
+            {t("merak")}: {Math.round(m.merak * 100)}%
           </div>
-          <Cubuk etiket="mutluluk" deger={Math.round(m.mutluluk * 100)} maks={100}
+          <Cubuk etiket={t("mutluluk")} deger={Math.round(m.mutluluk * 100)} maks={100}
             renk="var(--yesil)"
             sag={Math.round(m.mutluluk * 100) + " %"} />
-          <Cubuk etiket="korku" deger={Math.round(m.korku * 100)} maks={100}
+          <Cubuk etiket={t("korku")} deger={Math.round(m.korku * 100)} maks={100}
             renk={m.korku > 0.6 ? "var(--kirmizi)" : "var(--mor)"}
             sag={Math.round(m.korku * 100) + " %"} />
-          <Cubuk etiket="güven" deger={Math.round(m.guven * 100)} maks={100}
+          <Cubuk etiket={t("güven")} deger={Math.round(m.guven * 100)} maks={100}
             renk="var(--mavi)"
             sag={Math.round(m.guven * 100) + " %"} />
-          <Cubuk etiket="merak" deger={Math.round(m.merak * 100)} maks={100}
+          <Cubuk etiket={t("merak")} deger={Math.round(m.merak * 100)} maks={100}
             renk="var(--turuncu)"
             sag={Math.round(m.merak * 100) + " %"} />
         </>
       )}
       {(c.nn_usb || c.nn_ag || c.nn_ana) && (
         <div className="not11 soluk" style={{ marginTop: 8, borderTop: '1px solid rgba(255,255,255,0.1)', paddingTop: 8 }}>
-          <div style={{ fontWeight: 'bold', marginBottom: 4 }}>NÖRAL BEYİNLER</div>
+          <div style={{ fontWeight: 'bold', marginBottom: 4 }}>{t("NÖRAL BEYİNLER")}</div>
           {c.nn_usb && (
             <div style={{ fontSize: '0.85rem', marginBottom: 2 }}>
               USB Beyn: katmanlar [{c.nn_usb.katmanlar?.join(',')}] · lr: {c.nn_usb.lr} · MSE: {(c.nn_usb.son_mse ?? 0).toFixed(4)} · öğrenme: {c.nn_usb.öğrenme_sayısı ?? 0}
@@ -184,18 +187,18 @@ export function Vital({ d }) {
         </div>
       )}
       <div className="not11 soluk">
-        son eylem ({saat(a.t)}): <b>{a.action}</b> —
+        {t("son eylem")} ({saat(a.t)}): <b>{a.action}</b> —
         {" "}{String(a.obs || "").slice(0, 90)}
       </div>
       <div className="not11 soluk">
-        son nabız: {c.son_act_s ?? "—"} sn önce
-        {c.ticks_s ? ` · tik ≈ ${c.ticks_s} sn` : ""}
-        {d.beyin?.baglanti ? ` · beyin: ${d.beyin.baglanti} bağlantı` : ""}
+        {t("son nabız:")} {c.son_act_s ?? "—"} {t("sn önce")}
+        {c.ticks_s ? ` · ${t("tik")} ≈ ${c.ticks_s} ${t("sn")}` : ""}
+        {d.beyin?.baglanti ? ` · ${t("beyin")}: ${d.beyin.baglanti} ${t("bağlantı")}` : ""}
       </div>
       {(d.hatalar || []).filter(h => h.tur === "tekrar_basarısızlık").length > 0 && (
         <div className="not11 hata" style={{ marginTop: 6 }}>
           ⚠ {(d.hatalar || []).filter(h => h.tur === "tekrar_basarısızlık").length}
-          tekrarlayan başarisizlik (son 20 hata)
+          {t("tekrarlayan başarisizlik (son 20 hata)")}
         </div>
       )}
     </div>
@@ -210,8 +213,8 @@ export function Organizma({ d }) {
   if (!saglik) {
     return (
       <div className="kart">
-        <h2>Organizma durumu</h2>
-        <div className="not11 soluk">ilk sağlık nabzı bekleniyor</div>
+        <h2>{t("Organizma durumu")}</h2>
+        <div className="not11 soluk">{t("ilk sağlık nabzı bekleniyor")}</div>
       </div>
     );
   }
@@ -219,42 +222,44 @@ export function Organizma({ d }) {
   const modul = saglik.moduller || {};
   const zaman = Number(saglik.zaman);
   const guncelleme = Number.isFinite(zaman)
-    ? new Date(zaman * 1000).toLocaleTimeString("tr-TR") : "—";
+    ? new Date(zaman * 1000).toLocaleTimeString(
+      getLanguage() === "en" ? "en-US" : "tr-TR",
+    ) : "—";
   const modulEtiketleri = Object.entries(modul);
   const alternatifler = Array.isArray(karar?.alternatifler)
     ? karar.alternatifler.slice(0, 4) : [];
 
   return (
     <div className="kart">
-      <h2>Organizma durumu
-        <span className="yan">nabız {guncelleme}</span>
+      <h2>{t("Organizma durumu")}
+        <span className="yan">{t("nabız")} {guncelleme}</span>
       </h2>
       <div className="istat">
         <div><div className="sayi">{saglik.tik ?? "—"}</div>
-          <div className="alt">SON TİK</div></div>
+          <div className="alt">{t("SON TİK")}</div></div>
         <div><div className="sayi">{saglik.son_eylem || "—"}</div>
-          <div className="alt">SON EYLEM</div></div>
+          <div className="alt">{t("SON EYLEM")}</div></div>
         <div><div className="sayi">{saglik.tekrar_sayaci ?? 0}</div>
-          <div className="alt">EYLEM TEKRARI</div></div>
-        <div><div className="sayi">{saglik.agir_is || "boş"}</div>
-          <div className="alt">AĞIR İŞ</div></div>
+          <div className="alt">{t("EYLEM TEKRARI")}</div></div>
+        <div><div className="sayi">{saglik.agir_is || t("boş")}</div>
+          <div className="alt">{t("AĞIR İŞ")}</div></div>
       </div>
       <div className="chips">
         {modulEtiketleri.map(([ad, aktif]) => (
           <span key={ad} className={"rozet " + (aktif ? "ok" : "uyari")}>
-            {ad}: {aktif ? "hazır" : "yok"}
+            {ad}: {aktif ? t("hazır") : t("yok")}
           </span>
         ))}
       </div>
       {karar && (
         <div className="not11 soluk">
-          son karar: {karar.eylem || karar.komut || "—"} ·
-          güven {Number.isFinite(karar.guven)
+          {t("son karar:")} {karar.eylem || karar.komut || "—"} ·
+          {t("güven")} {Number.isFinite(karar.guven)
             ? `${Math.round(karar.guven * 100)}%` : "—"} ·
-          {karar.basarili ? " başarılı" : " sonuçsuz"}
+          {karar.basarili ? ` ${t("başarılı")}` : ` ${t("sonuçsuz")}`}
           {alternatifler.length > 0 && (
             <div style={{ marginTop: 4 }}>
-              alternatifler: {alternatifler.map((a) =>
+              {t("alternatifler:")} {alternatifler.map((a) =>
                 `${a.eylem} (${a.puan})`).join(" · ")}
             </div>
           )}
@@ -269,8 +274,8 @@ export function Evren({ d }) {
   if (!world) {
     return (
       <div className="kart">
-        <h2>Evren</h2>
-        <div className="not11 soluk">henüz çevre gözlemi yok</div>
+        <h2>{t("Evren")}</h2>
+        <div className="not11 soluk">{t("henüz çevre gözlemi yok")}</div>
       </div>
     );
   }
@@ -278,29 +283,28 @@ export function Evren({ d }) {
   const internet = world.internet || [];
   return (
     <div className="kart">
-      <h2>Evren
-        <span className="yan">ev: bu bilgisayar · dış dünya: internet</span>
+      <h2>{t("Evren")}
+        <span className="yan">{t("ev: bu bilgisayar · dış dünya: internet")}</span>
       </h2>
       <div className="chips">
-        <span className="rozet">{world.tokens?.[0] || "yerel gözlem"}</span>
+        <span className="rozet">{world.tokens?.[0] || t("yerel gözlem")}</span>
         <span className="rozet">
-          CPU {local.cpu ?? "?"} · disk {local.disk || "?"} · bellek
-          {" "}{local.memory || "?"} · arayüz {local.interfaces || "?"}
+          CPU {local.cpu ?? "?"} · {t("disk")} {local.disk || "?"} · {t("bellek")}
+          {" "}{local.memory || "?"} · {t("arayüz")} {local.interfaces || "?"}
         </span>
       </div>
       <div className="not11 soluk" style={{ marginTop: 6 }}>
-        Dış gözlem: {!world.internet_enabled
-          ? "kapalı (izin listesi yapılandırılmamış)"
+        {t("Dış gözlem:")} {!world.internet_enabled
+          ? t("kapalı (izin listesi yapılandırılmamış)")
           : internet.length
             ? internet.map((site) => site.status
               ? `${site.host}: HTTP ${site.status}`
               : `${site.host}: erişilemedi (${site.error || "bekleniyor"})`)
               .join(" · ")
-            : "izinli adreslerden yanıt bekleniyor"}
+            : t("izinli adreslerden yanıt bekleniyor")}
       </div>
       <div className="not11 soluk">
-        Yalnızca HTTPS yanıt başlıkları okunur; gövde içeriği okunmaz veya
-        öğrenme belleğine yazılmaz. Son gözlem {saat(world.t)}.
+        {t("Yalnızca HTTPS yanıt başlıkları okunur; gövde içeriği okunmaz veya öğrenme belleğine yazılmaz. Son gözlem")} {saat(world.t)}.
       </div>
     </div>
   );
@@ -312,10 +316,10 @@ export function YerelSurec({ d }) {
   if (!surec || !sample) {
     return (
       <div className="kart">
-        <h2>Bilgisayar işleyişi</h2>
+        <h2>{t("Bilgisayar işleyişi")}</h2>
         <div className="not11 soluk">
-          yerel süreç gözlemi bekleniyor
-          {surec?.ornek ? ` · ${surec.ornek} örnek kaydedildi` : ""}
+          {t("yerel süreç gözlemi bekleniyor")}
+          {surec?.ornek ? ` · ${surec.ornek} ${t("örnek kaydedildi")}` : ""}
         </div>
       </div>
     );
@@ -324,25 +328,24 @@ export function YerelSurec({ d }) {
   const profiles = Object.keys(surec.profiller || {}).length;
   return (
     <div className="kart">
-      <h2>Bilgisayar işleyişi
-        <span className="yan">{surec.ornek} örnek · {profiles} öğrenilen süreç profili</span>
+      <h2>{t("Bilgisayar işleyişi")}
+        <span className="yan">{surec.ornek} {t("örnek")} · {profiles} {t("öğrenilen süreç profili")}</span>
       </h2>
       <div className="chips">
         <span className="rozet">
-          süreç {sample.surec_sayisi ?? "?"} · tür {sample.surec_turu ?? "?"}
+          {t("süreç")} {sample.surec_sayisi ?? "?"} · {t("tür")} {sample.surec_turu ?? "?"}
         </span>
         <span className="rozet">
-          CPU {sample.cpu_yuzde == null ? "ölçülüyor" : `${sample.cpu_yuzde}%`}
-          {" · "}bellek {sample.bellek_yuzde == null
+          CPU {sample.cpu_yuzde == null ? t("ölçülüyor") : `${sample.cpu_yuzde}%`}
+          {" · "}{t("bellek")} {sample.bellek_yuzde == null
             ? "?" : `${sample.bellek_yuzde}%`}
         </span>
         <span className="rozet">
-          çalışan {sample.calisan ?? "?"} · bekleyen {sample.bekleyen ?? "?"}
+          {t("çalışan")} {sample.calisan ?? "?"} · {t("bekleyen")} {sample.bekleyen ?? "?"}
         </span>
       </div>
       <div className="not11 soluk" style={{ marginTop: 6 }}>
-        Örneklenen yerel süreçlerin CPU ve bellek örüntüleri zaman içinde
-        öğrenilir; PID ve komut satırı saklanmaz.
+        {t("Örneklenen yerel süreçlerin CPU ve bellek örüntüleri zaman içinde öğrenilir; PID ve komut satırı saklanmaz.")}
       </div>
       {processes.length > 0 && (
         <div className="liste">
@@ -350,7 +353,7 @@ export function YerelSurec({ d }) {
             <div className="satir" key={process.ad}>
               <b>{process.ad}</b>
               <span>
-                {process.adet} süreç · CPU {process.cpu_yuzde == null
+                {process.adet} {t("süreç")} · CPU {process.cpu_yuzde == null
                   ? "—" : `${process.cpu_yuzde}%`}
                 {" · "}{((process.bellek_kb || 0) / 1024).toFixed(1)} MB
               </span>
@@ -359,9 +362,9 @@ export function YerelSurec({ d }) {
         </div>
       )}
       <div className="not11 soluk">
-        Son örnek: {saat(sample.t)}
-        {sample.yeni?.length ? ` · yeni: ${sample.yeni.slice(0, 4).join(", ")}` : ""}
-        {sample.eksik?.length ? ` · kayıp: ${sample.eksik.slice(0, 4).join(", ")}` : ""}
+        {t("Son örnek:")} {saat(sample.t)}
+        {sample.yeni?.length ? ` · ${t("yeni:")} ${sample.yeni.slice(0, 4).join(", ")}` : ""}
+        {sample.eksik?.length ? ` · ${t("kayıp:")} ${sample.eksik.slice(0, 4).join(", ")}` : ""}
       </div>
     </div>
   );
@@ -381,7 +384,7 @@ export function SurecPolitikasi() {
       .then((result) => {
         if (!active) return;
         if (result?.hata) {
-          setNotice("HATA: " + result.hata);
+          setNotice(`${t("HATA")}: ${result.hata}`);
           return;
         }
         const allowStop = Array.isArray(result?.allow_stop)
@@ -392,7 +395,7 @@ export function SurecPolitikasi() {
         setLoaded(true);
       })
       .catch((error) => {
-        if (active) setNotice("HATA: " + (error?.message || error));
+        if (active) setNotice(`${t("HATA")}: ${error?.message || error}`);
       });
     return () => { active = false; };
   }, []);
@@ -400,7 +403,7 @@ export function SurecPolitikasi() {
   async function save() {
     const allow_stop = names.split(",").map((name) => name.trim()).filter(Boolean);
     if (enabled && !savedEnabled
-        && !window.confirm("Seçilen süreçler baskı eşiğinde SIGTERM ile durdurulabilir. Etkinleştirilsin mi?")) {
+        && !window.confirm(t("Seçilen süreçler baskı eşiğinde SIGTERM ile durdurulabilir. Etkinleştirilsin mi?"))) {
       return;
     }
     setBusy(true);
@@ -408,13 +411,13 @@ export function SurecPolitikasi() {
     try {
       const result = await post("/process-policy", { enabled, allow_stop });
       if (!result?.ok) {
-        setNotice("HATA: " + (result?.hata || "politika kaydedilemedi"));
+        setNotice(`${t("HATA")}: ${result?.hata || t("politika kaydedilemedi")}`);
         return;
       }
       setSavedEnabled(result.enabled === true);
-      setNotice("Süreç politikası kaydedildi.");
+      setNotice(t("Süreç politikası kaydedildi."));
     } catch (error) {
-      setNotice("HATA: " + (error?.message || error));
+      setNotice(`${t("HATA")}: ${error?.message || error}`);
     } finally {
       setBusy(false);
     }
@@ -422,36 +425,32 @@ export function SurecPolitikasi() {
 
   return (
     <div className="kart">
-      <h2>Süreç baskı politikası
-        <span className="yan">{enabled ? "etkin" : "kapalı"}</span>
+      <h2>{t("Süreç baskı politikası")}
+        <span className="yan">{enabled ? t("etkin") : t("kapalı")}</span>
       </h2>
       <div className="not11 soluk">
-        /proc/comm süreç adlarını (1-15 ASCII karakter) virgülle yaz.
+        {t("/proc/comm süreç adlarını (1-15 ASCII karakter) virgülle yaz.")}
       </div>
       <div className="satir" style={{ marginTop: 6 }}>
         <input value={names} onChange={(event) => setNames(event.target.value)}
-          placeholder="örn. firefox, gedit" disabled={!loaded || busy}
-          aria-label="Durdurulmasına izin verilen süreç adları" />
+          placeholder={t("örn. firefox, gedit")} disabled={!loaded || busy}
+          aria-label={t("Durdurulmasına izin verilen süreç adları")} />
       </div>
       <label className="not11" style={{ display: "flex", gap: 7, alignItems: "center" }}>
         <input type="checkbox" checked={enabled}
           onChange={(event) => setEnabled(event.target.checked)}
           disabled={!loaded || busy} style={{ width: "auto" }} />
-        Otomatik nazik durdurmayı etkinleştir
+        {t("Otomatik nazik durdurmayı etkinleştir")}
       </label>
       <div className="satir" style={{ marginTop: 7 }}>
         <button className="dgm" onClick={save} disabled={!loaded || busy}>
-          {busy ? "kaydediliyor…" : "politikayı kaydet"}
+          {busy ? t("kaydediliyor…") : t("politikayı kaydet")}
         </button>
       </div>
       <div className="not11 soluk">
-        RAM ≥%90 olduğunda veya sistem CPU’su 5 dk boyunca %100 olduğunda,
-        en çok kaynak kullanan izinli süreçlerden en fazla biri için SIGTERM
-        gönderilir; aynı kullanıcıyla sınırlıdır. Sudo, SIGKILL ve süreç
-        başlatma yoktur. Başlangıçta kapalıdır; portalı yalnızca güvendiğin
-        VLAN’dan erişilebilir tut.
+        {t("RAM ≥%90 olduğunda veya sistem CPU’su 5 dk boyunca %100 olduğunda, en çok kaynak kullanan izinli süreçlerden en fazla biri için SIGTERM gönderilir; aynı kullanıcıyla sınırlıdır. Sudo, SIGKILL ve süreç başlatma yoktur. Başlangıçta kapalıdır; portalı yalnızca güvendiğin VLAN’dan erişilebilir tut.")}
       </div>
-      {notice && <div className={"not11 " + (notice.startsWith("HATA") ? "hata" : "ok")}>
+      {notice && <div className={"not11 " + (/^(HATA|ERROR)/.test(notice) ? "hata" : "ok")}>
         {notice}
       </div>}
     </div>
@@ -461,8 +460,8 @@ export function SurecPolitikasi() {
 // ---------- öğrenme / komut kullanımı ----------
 export function Kullan({ d }) {
   if (!d || !d.kullan) {
-    return (<div className="kart"><h2>Öğrenme — komut kullanımı</h2>
-      <div className="not11 soluk">yükleniyor…</div></div>);
+    return (<div className="kart"><h2>{t("Öğrenme — komut kullanımı")}</h2>
+      <div className="not11 soluk">{t("yükleniyor…")}</div></div>);
   }
   const k = d.kullan;
   const komutHelp = d.komut_help || {};
@@ -501,19 +500,19 @@ export function Kullan({ d }) {
     .slice(0, 10);
   return (
     <div className="kart">
-      <h2>Öğrenme — komut kullanımı
-        <span className="yan">{k.n} deneme · %{yuzde(k.oran)}</span></h2>
+      <h2>{t("Öğrenme — komut kullanımı")}
+        <span className="yan">{k.n} {t("deneme")} · %{yuzde(k.oran)}</span></h2>
       <div className="istat">
         <div><div className="sayi">%{yuzde(k.oran)}</div>
-          <div className="alt">BAŞARI (tümü)</div></div>
+          <div className="alt">{t("BAŞARI (tümü)")}</div></div>
         <div><div className="sayi">%{yuzde(k.zincir?.baslatilan
           ? k.zincir.ok / k.zincir.baslatilan
           : k?.zincir_oran)}</div>
-          <div className="alt">ZİNCİR TAMAM</div></div>
+          <div className="alt">{t("ZİNCİR TAMAM")}</div></div>
         <div><div className="sayi">{k.zincir?.ilerleme ?? "—"}</div>
-          <div className="alt">ARA VERİ ADIMI</div></div>
+          <div className="alt">{t("ARA VERİ ADIMI")}</div></div>
         <div><div className="sayi">{d.birak?.n ?? "—"}</div>
-          <div className="alt">İNKÂR (bırak)</div></div>
+          <div className="alt">{t("İNKÂR (bırak)")}</div></div>
       </div>
       {["1", "2", "3"].map((x) => {
         const v = k.deneme?.[x];
@@ -521,14 +520,14 @@ export function Kullan({ d }) {
         const renk = x === "1" ? "var(--yesil)"
           : x === "2" ? "var(--sari)" : "var(--kirmizi)";
         return <Cubuk key={x}
-          etiket={"deneme " + (x === "3" ? "3+" : x)}
+          etiket={`${t("deneme")} ${x === "3" ? "3+" : x}`}
           deger={v.ok} maks={v.n} renk={renk}
           sag={`${v.ok}/${v.n} · %${yuzde(v.n ? v.ok / v.n : 0)}`} />;
       })}
       <table>
         <thead>
-          <tr><th>hedef tipi</th><th className="sag">deneme</th>
-            <th className="sag">doğru</th></tr>
+          <tr><th>{t("hedef tipi")}</th><th className="sag">{t("deneme")}</th>
+            <th className="sag">{t("doğru")}</th></tr>
         </thead>
         <tbody>
           {(k.hedefler || []).map((h) => (
@@ -542,31 +541,30 @@ export function Kullan({ d }) {
         </tbody>
       </table>
       <div className="not11 soluk" style={{ marginTop: 4 }}>
-        zincir hedefleri (SUREC_SAY, DOSYA_SAY): deneme 1 veri üretim
-        adımıdır, sayılamaz — oran = tamamlanan / başlatılan
+        {t("zincir hedefleri (SUREC_SAY, DOSYA_SAY): deneme 1 veri üretim adımıdır, sayılamaz — oran = tamamlanan / başlatılan")}
       </div>
       {(k.son || []).length > 0 && (
         <div className="not11 soluk" style={{ marginTop: 6 }}>
-          son denemeler: {(k.son || []).slice(0, 4)
+          {t("son denemeler:")} {(k.son || []).slice(0, 4)
             .map((s) => `${s.komut}${s.dogru ? " ✓" : " ✗"}`).join(" · ")}
         </div>
       )}
       {d.birak?.n > 0 && (
         <div className="not11 soluk">
-          bırak dağılımı: {Object.entries(d.birak.deneme)
-            .map(([z, n]) => `deneme${z}=${n}`).join(" · ")}
+          {t("bırak dağılımı:")} {Object.entries(d.birak.deneme)
+            .map(([z, n]) => `${t("deneme")}${z}=${n}`).join(" · ")}
         </div>
       )}
       {(komutSatirlari.length > 0) && (
         <>
           <div className="not11 soluk" style={{ marginTop: 8 }}>
-            son 10 komut keşfi ve denemesi · {Object.keys(komutHelp).length}
-            help öğrenildi · {testSatirlari.length} komut/hedef denemesi
+            {t("son 10 komut keşfi ve denemesi")} · {Object.keys(komutHelp).length}
+            {t("help öğrenildi")} · {testSatirlari.length} {t("komut/hedef denemesi")}
           </div>
           <table style={{ marginTop: 4 }}>
             <thead>
-              <tr><th>komut</th><th>help / tür</th><th>hedef</th>
-                <th>test</th><th>sonuç / çıktı</th></tr>
+              <tr><th>{t("komut")}</th><th>{t("help / tür")}</th><th>{t("hedef")}</th>
+                <th>{t("test")}</th><th>{t("sonuç / çıktı")}</th></tr>
             </thead>
             <tbody>
               {komutSatirlari.map(({ anahtar, komut, hedef, help, test }) => (
@@ -575,16 +573,16 @@ export function Kullan({ d }) {
                     <td title={help?.ikinci_satir || ""}>
                       {help
                         ? `${help.tip || "?"}: ${help.aciklama || ""}`
-                        : "help kaydı yok"}
+                        : t("help kaydı yok")}
                     </td>
                     <td>{hedef}</td>
                     <td>{test
-                      ? `${test.dogru === true ? "başarılı" : test.dogru === false ? "başarısız" : "sonuç belirsiz"} · #${test.deneme ?? "—"}`
-                      : "henüz cmd testi yok"}</td>
+                      ? `${test.dogru === true ? t("başarılı") : test.dogru === false ? t("başarısız") : t("sonuç belirsiz")} · #${test.deneme ?? "—"}`
+                      : t("henüz cmd testi yok")}</td>
                     <td style={{ fontSize: 11, maxWidth: 260,
                       whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>
                       {test
-                        ? String(test.obs || "(boş çıktı)").slice(0, 180)
+                        ? String(test.obs || t("(boş çıktı)")).slice(0, 180)
                         : "—"}
                     </td>
                   </tr>
@@ -592,8 +590,7 @@ export function Kullan({ d }) {
             </tbody>
           </table>
           <div className="not11 soluk" style={{ marginTop: 4 }}>
-            help satırları öğrenilen açıklamaları; cmd satırları komutun
-            hedefte gerçekten denenmesini ve doğrulama çıktısını gösterir.
+            {t("help satırları öğrenilen açıklamaları; cmd satırları komutun hedefte gerçekten denenmesini ve doğrulama çıktısını gösterir.")}
           </div>
         </>
       )}
@@ -633,10 +630,10 @@ export function Beyin({ d }) {
 
   return (
     <div className="kart">
-      <h2>Beyin<span className="yan">{b.baglanti} bağlantı</span></h2>
-      <Spark ad="sıkılma (S) — son ~150 learn" seri={s.S} renk="#b18cff" />
-      <Spark ad="enerji (E)" seri={s.E} renk="#3ddc84" />
-      <Spark ad="ödül (R)" seri={s.R} renk="#4ea1ff" />
+      <h2>{t("Beyin")}<span className="yan">{b.baglanti} {t("bağlantı")}</span></h2>
+      <Spark ad={t("sıkılma (S) — son ~150 learn")} seri={s.S} renk="#b18cff" />
+      <Spark ad={`${t("enerji")} (E)`} seri={s.E} renk="#3ddc84" />
+      <Spark ad={`${t("ödül")} (R)`} seri={s.R} renk="#4ea1ff" />
 
       {/* Eylem türü dağılımı */}
       <div className="istat" style={{ marginTop: 8 }}>
@@ -645,7 +642,7 @@ export function Beyin({ d }) {
             <div className="sayi" style={{ fontSize: 14 }}>
               {liste.length}
             </div>
-            <div className="alt" style={{ fontSize: 10 }}>{tur}</div>
+            <div className="alt" style={{ fontSize: 10 }}>{t(tur)}</div>
           </div>
         ))}
       </div>
@@ -654,12 +651,12 @@ export function Beyin({ d }) {
       {komutBaglantilari.length > 0 && (
         <>
           <div className="not11 soluk" style={{ marginTop: 8 }}>
-            komut bağlantıları (stim → cmd:)
+            {t("komut bağlantıları (stim → cmd:)")}
           </div>
           <table style={{ marginTop: 4 }}>
             <thead>
-              <tr><th>uyaran (stim)</th><th className="sag">komut</th>
-                <th className="sag">w</th></tr>
+              <tr><th>{t("uyaran (stim)")}</th><th className="sag">{t("komut")}</th>
+                <th className="sag">{t("w")}</th></tr>
             </thead>
             <tbody>
               {komutBaglantilari.map((g, i) => (
@@ -672,18 +669,17 @@ export function Beyin({ d }) {
             </tbody>
           </table>
           <div className="not11 soluk" style={{ marginTop: 4 }}>
-            komut bağlantıları: organizma hangi durumda hangi komutu
-            çağırmayı öğreniyor.
+            {t("komut bağlantıları: organizma hangi durumda hangi komutu çağırmayı öğreniyor.")}
           </div>
         </>
       )}
 
       {/* Genel en güçlü bağlantılar */}
       <div className="not11 soluk" style={{ marginTop: 8 }}>
-        genel en güçlü bağlantılar
+        {t("genel en güçlü bağlantılar")}
       </div>
       <table style={{ marginTop: 4 }}>
-        <thead><tr><th>uyaran → eylem</th><th className="sag">w</th></tr></thead>
+        <thead><tr><th>{t("uyaran → eylem")}</th><th className="sag">{t("w")}</th></tr></thead>
         <tbody>
           {guclu.slice(0, 8).map((g, i) => (
             <tr key={i}>
@@ -703,38 +699,38 @@ export function Uyku({ d }) {
   const hatlar = Object.entries(d.uyku_durum || {});
   return (
     <div className="kart">
-      <h2>Uyku (konsolidasyon)
-        <span className="yan">{olaylar.length} son uyku</span></h2>
+      <h2>{t("Uyku (konsolidasyon)")}
+        <span className="yan">{olaylar.length} {t("son uyku")}</span></h2>
       <table>
-        <thead><tr><th>hat</th><th className="sag">veri</th>
-          <th className="sag">süre</th><th className="sag">durum</th></tr></thead>
+        <thead><tr><th>{t("hat")}</th><th className="sag">{t("veri")}</th>
+          <th className="sag">{t("süre")}</th><th className="sag">{t("durum")}</th></tr></thead>
         <tbody>
           {olaylar.map((o, i) => (
             <tr key={i}>
               <td><b>{o.ad}</b> <span className="not11 soluk">{saat(o.t)}</span></td>
               <td className="sag">{o.veri ?? "—"}</td>
-              <td className="sag">{o.sure != null ? o.sure + " sn" : "…"}</td>
+              <td className="sag">{o.sure != null ? o.sure + " " + t("sn") : "…"}</td>
               <td className="sag">
                 {o.kod == null
-                  ? <span className="rozet uyari">uyuyor</span>
+                  ? <span className="rozet uyari">{t("uyuyor")}</span>
                   : o.kod === 0
                     ? <span className="rozet ok">
-                        tamam{o.ornek != null ? ` · ${o.ornek} örnek` : ""}</span>
-                    : <span className="rozet kotu">hata {o.kod}</span>}
+                        {t("tamam")}{o.ornek != null ? ` · ${o.ornek} ${t("örnek")}` : ""}</span>
+                    : <span className="rozet kotu">{t("hata")} {o.kod}</span>}
               </td>
             </tr>
           ))}
           {!olaylar.length && (
             <tr><td colSpan={4} className="not11 soluk">
-              henüz uyku yok (jurnalde)</td></tr>)}
+              {t("henüz uyku yok (jurnalde)")}</td></tr>)}
         </tbody>
       </table>
       <div className="not11 soluk" style={{ marginTop: 8 }}>
-        model tazeliği:
+        {t("model tazeliği:")}
         {hatlar.map(([ad, v]) => (
           <span key={ad} className="rozet"
             style={{ marginLeft: 5 }}
-            title={`son: ${new Date(v.t * 1000).toLocaleString("tr-TR")}`}>
+            title={`${t("son")}: ${new Date(v.t * 1000).toLocaleString(getLanguage() === "en" ? "en-US" : "tr-TR")}`}>
             {ad}: {onceki(v.t)}
           </span>
         ))}
@@ -751,61 +747,61 @@ export function Uzuv({ d }) {
   const toplam = m?.toplam || {};
 
   async function yukle() {
-    setSatirlar("yükleniyor…");
+    setSatirlar(t("yükleniyor…"));
     const r = await al("/uzuv/liste");
     if (r.satirlar) setSatirlar(r.satirlar);
-    else { setSatirlar([]); setNot(r.hata || r.metin || "listelenemedi"); }
+    else { setSatirlar([]); setNot(r.hata || r.metin || t("listelenemedi")); }
   }
   async function etiketle(comm, exe, sinif) {
     const metin = `${comm} ${exe} |sinif=${sinif}`;
     try {
       const r = await post("/uzuv/etiket", { metin });
       setNot(r.ok
-        ? `yazıldı: ${metin} → uyku yeniden eğitecek`
-        : `HATA: ${r.cikti || r.hata || "?"}`);
+        ? `${t("yazıldı:")} ${metin} → ${t("uyku yeniden eğitecek")}`
+        : `${t("HATA")}: ${r.cikti || r.hata || "?"}`);
       if (r.ok) yukle();
     } catch (err) {
-      setNot(`HATA: ${err?.message || err}`);
+      setNot(`${t("HATA")}: ${err?.message || err}`);
     }
   }
 
   return (
     <div className="kart">
-      <h2>Uzuv (süreç beyini — Faz 2)
+      <h2>{t("Uzuv (süreç beyini — Faz 2)")}
         <span className="yan">
-          {du ? `durum: ${du.siniflar?.guvenli ?? "?"} güvenli / `
-            + `${du.siniflar?.govde ?? "?"} gövde` : "durum yok"}
+          {du ? `${t("durum")}: ${du.siniflar?.guvenli ?? "?"} ${t("güvenli")} / `
+            + `${du.siniflar?.govde ?? "?"} ${t("gövde")}` : t("durum yok")}
         </span>
       </h2>
       <div className="istat">
         <div><div className="sayi">{m?.ornek ?? "—"}</div>
-          <div className="alt">MODEL ÖRNEĞİ</div></div>
+          <div className="alt">{t("MODEL ÖRNEĞİ")}</div></div>
         <div><div className="sayi">{toplam.guvenli ?? 0}</div>
-          <div className="alt">GÜVENLİ</div></div>
+          <div className="alt">{t("GÜVENLİ")}</div></div>
         <div><div className="sayi">{toplam.govde ?? 0}</div>
-          <div className="alt">GÖVDE</div></div>
+          <div className="alt">{t("GÖVDE")}</div></div>
         <div><div className="sayi">{toplam.bilinmeyen ?? 0}</div>
-          <div className="alt">BİLİNMEYEN</div></div>
+          <div className="alt">{t("BİLİNMEYEN")}</div></div>
         <div><div className="sayi"
           style={{ color: (du?.tehlikeli || 0) > 0 ? "var(--kirmizi)" : undefined }}>
           {du?.tehlikeli ?? 0}</div>
-          <div className="alt">TEHLİKELİ</div></div>
+          <div className="alt">{t("TEHLİKELİ")}</div></div>
       </div>
       <div className="satir">
         <button className="dgm" onClick={yukle}>
-          bilinmeyenleri listele
+          {t("bilinmeyenleri listele")}
         </button>
         <span className="not11 soluk">
-          insan etiketi → uyku anında yeniden eğitir (damga)
+          {t("insan etiketi → uyku anında yeniden eğitir (damga)")}
         </span>
       </div>
-      {satirlar === "yükleniyor…" && <div className="not11 soluk">{satirlar}</div>}
+      {satirlar === t("yükleniyor…") && <div className="not11 soluk">{satirlar}</div>}
       {Array.isArray(satirlar) && (
         satirlar.length === 0
-          ? <div className="not11 ok">bilinmeyen yok — hepsi etiketli/düşünmüş</div>
+          ? <div className="not11 ok">{t("bilinmeyen yok — hepsi etiketli/düşünmüş")}</div>
           : <table>
-              <thead><tr><th>comm</th><th>exe</th><th>tahmin</th>
-                <th className="sag">etiket</th></tr></thead>
+              <thead><tr><th>comm</th><th>exe</th><th>{t("tahmin")}</th>
+                <th className="sag">{t("etiket")}</th></tr></thead>
               <tbody>
                 {(satirlar || []).slice(0, 30).map((s, i) => (
                   <tr key={i}>
@@ -815,17 +811,17 @@ export function Uzuv({ d }) {
                     <td className="sag">
                       <button className="dgm tiny"
                         onClick={() => etiketle(s.comm, s.exe, "guvenli")}>
-                        güvenli</button>{" "}
+                        {t("güvenli")}</button>{" "}
                       <button className="dgm tiny tehlike"
                         onClick={() => etiketle(s.comm, s.exe, "tehlikeli")}>
-                        tehlikeli</button>
+                        {t("tehlikeli")}</button>
                     </td>
                   </tr>
                 ))}
               </tbody>
             </table>
       )}
-      {not && <div className={"not11 " + (not.startsWith("HATA") ? "hata" : "ok")}>
+      {not && <div className={"not11 " + (/^(HATA|ERROR)/.test(not) ? "hata" : "ok")}>
         {not}</div>}
     </div>
   );
@@ -850,38 +846,37 @@ export function Ders({ d }) {
     try {
       const r = await post("/ders", { hedef, dogrusu });
       setNot(r.ok
-        ? `işlendi: ${hedef} → ${dogrusu} (${r.islenen} satır işaretlendi)`
-        : `HATA: ${r.hata || r.cikti || "?"}`);
+        ? `${t("işlendi")}: ${hedef} → ${dogrusu} (${r.islenen} ${t("satır işaretlendi")})`
+        : `${t("HATA")}: ${r.hata || r.cikti || "?"}`);
       if (r.ok) { setHedef(""); setDogrusu(""); yukle(); }
     } catch (err) {
-      setNot(`HATA: ${err?.message || err}`);
+      setNot(`${t("HATA")}: ${err?.message || err}`);
     }
   }
 
   return (
     <div className="kart">
-      <h2>Ders (insan düzeltme defteri)
-        <span className="yan">öğretmen hiyerarşisinde insan en üstte</span></h2>
+      <h2>{t("Ders (insan düzeltme defteri)")}
+        <span className="yan">{t("öğretmen hiyerarşisinde insan en üstte")}</span></h2>
       <div className="istat">
-        <div><div className="sayi">{s.acik}</div><div className="alt">AÇIK SATIR</div></div>
-        <div><div className="sayi">{s.bekleyen}</div><div className="alt">İŞLENMEYİ BEKLİYOR</div></div>
-        <div><div className="sayi">{s.islenmis}</div><div className="alt">İŞLENDİ</div></div>
-        <div><div className="sayi">{s.toplam}</div><div className="alt">TOPLAM</div></div>
+        <div><div className="sayi">{s.acik}</div><div className="alt">{t("AÇIK SATIR")}</div></div>
+        <div><div className="sayi">{s.bekleyen}</div><div className="alt">{t("İŞLENMEYİ BEKLİYOR")}</div></div>
+        <div><div className="sayi">{s.islenmis}</div><div className="alt">{t("İŞLENDİ")}</div></div>
+        <div><div className="sayi">{s.toplam}</div><div className="alt">{t("TOPLAM")}</div></div>
       </div>
       <form onSubmit={gonder}>
         <div className="satir">
-          <input placeholder="hedef: PAKET_SOR" value={hedef}
+          <input placeholder={t("hedef: PAKET_SOR")} value={hedef}
             onChange={(e) => setHedef(e.target.value)} />
-          <input placeholder="doğrusu: cmd:dpkg,cmd:grep" value={dogrusu}
+          <input placeholder={t("doğrusu: cmd:dpkg,cmd:grep")} value={dogrusu}
             onChange={(e) => setDogrusu(e.target.value)} />
-          <button className="dgm" type="submit">toplu düzelt</button>
+          <button className="dgm" type="submit">{t("toplu düzelt")}</button>
         </div>
       </form>
       <div className="not11 soluk">
-        açık satırların TÜMÜNE yazılır; organizma 20 tikte bir okur,
-        beyne işler ve |ok=1 ile boşa alır.
+        {t("açık satırların TÜMÜNE yazılır; organizma 20 tikte bir okur, beyne işler ve |ok=1 ile boşa alır.")}
       </div>
-      {not && <div className={"not11 " + (not.startsWith("HATA") ? "hata" : "ok")}>
+      {not && <div className={"not11 " + (/^(HATA|ERROR)/.test(not) ? "hata" : "ok")}>
         {not}</div>}
       {ornek.length > 0 && <pre className="kutu">{ornek.join("\n")}</pre>}
       {d.ders_islem.length > 0 && (
@@ -902,6 +897,38 @@ export function Kapi() {
   const [serbest, setSerbest] = useState("");
   const [cevap, setCevap] = useState(null);
   const [yukleniyor, setYukleniyor] = useState(false);
+  const [kapidurum, setKapidurum] = useState(null);
+  const [kapiHata, setKapiHata] = useState(null);
+
+  useEffect(() => {
+    let mounted = true;
+    async function durumYenile() {
+      if (document.visibilityState === "hidden") return;
+      try {
+        const r = await al("/door/status");
+        if (!mounted) return;
+        if (r.ok) {
+          setKapidurum(r.durum?.payload || null);
+          setKapiHata(null);
+        } else {
+          setKapidurum(null);
+          setKapiHata(r.hata || t("kapı yanıt vermedi"));
+        }
+      } catch (e) {
+        if (!mounted) return;
+        setKapidurum(null);
+        setKapiHata(String(e));
+      }
+    }
+    durumYenile();
+    document.addEventListener("visibilitychange", durumYenile);
+    const timer = window.setInterval(durumYenile, 30000);
+    return () => {
+      mounted = false;
+      document.removeEventListener("visibilitychange", durumYenile);
+      window.clearInterval(timer);
+    };
+  }, []);
 
   async function gonder(msg) {
     setYukleniyor(true);
@@ -918,23 +945,35 @@ export function Kapi() {
 
   return (
     <div className="kart">
-      <h2>Kapı (yönetim — TCP 5777)
-        <span className="yan">mesaj = uyaran</span></h2>
+      <h2>{t("Kapı (yönetim — TCP 5777)")}
+        <span className={"rozet " + (kapidurum ? "ok" : "kotu")}>
+          {kapidurum ? t("bağlı") : t("kapalı")}
+        </span></h2>
+      {kapidurum ? (
+        <div className="not11 soluk">
+          {t("tik")} {kapidurum.ticks ?? "—"} · {t("enerji")} {kapidurum.energy ?? "—"} ·
+          {" "}{t("açlık")} {kapidurum.hunger ?? "—"} ·
+          {" "}{t("son eylem")} {kapidurum.last ?? "—"}
+        </div>
+      ) : (
+        <div className="not11 hata">{kapiHata || t("kapı durumu alınıyor…")}</div>
+      )}
       <div className="satir">
-        <input style={{ maxWidth: 90 }} value={shock}
-          onChange={(e) => setShock(e.target.value)} placeholder="şok" />
+        <input type="number" min="0" max="200" step="any"
+          style={{ maxWidth: 90 }} value={shock}
+          onChange={(e) => setShock(e.target.value)} placeholder={t("şok")} />
         <button className="dgm tehlike" disabled={yukleniyor}
-          onClick={() => gonder("shock:" + (shock || "50"))}>
-          {yukleniyor ? "…" : "şok ver"}</button>
+          onClick={() => gonder("shock:" + shock)}>
+          {yukleniyor ? "…" : t("şok ver")}</button>
         <input value={gorev} onChange={(e) => setGorev(e.target.value)}
-          placeholder="gorev: /klasor/yolu" />
-        <button className="dgm" disabled={yukleniyor}
-          onClick={() => gorev && gonder("gorev:" + gorev)}>
-          görev ver</button>
+          placeholder={t("gorev: /klasor/yolu")} />
+        <button className="dgm" disabled={yukleniyor || !gorev.trim()}
+          onClick={() => gonder("gorev:" + gorev)}>
+          {t("görev ver")}</button>
       </div>
       <div className="satir">
         <input value={serbest} onChange={(e) => setSerbest(e.target.value)}
-          placeholder="serbest kapı tokası (door_inbox + kıvılcım)"
+          placeholder={t("serbest kapı tokası (door_inbox + kıvılcım)")}
           onKeyDown={(e) => {
             if (e.key === "Enter" && serbest.trim()) {
               gonder(serbest.trim());
@@ -943,19 +982,18 @@ export function Kapi() {
           }} />
         <button className="dgm" disabled={yukleniyor} onClick={() => {
           if (serbest.trim()) { gonder(serbest.trim()); setSerbest(""); }
-        }}>çal</button>
+        }}>{t("çal")}</button>
         <button className="dgm" disabled={yukleniyor} onClick={() => gonder("ac")}>
-          kutu açtır</button>
+          {t("kutu açtır")}</button>
       </div>
       <div className="not11 soluk">
-        şok: enerji sınavı (güvenlik beyini karar verir) · görev: klasör
-        misyonu · ac: bir kutu açtır (damak ölçümü)
+        {t("şok: enerji sınavı (güvenlik beyini karar verir) · görev: klasör misyonu · ac: bir kutu açtır (damak ölçümü)")}
       </div>
       {cevap && (
         <div className={"not11 " + (cevap.ok ? "ok" : "hata")}>
           {cevap.ok
-            ? "✓ " + (typeof cevap.durum === "object" ? JSON.stringify(cevap.durum) : cevap.durum || cevap.cevap || "cevap yok")
-            : "✗ " + (cevap.hata || "bilinmeyen hata")}
+            ? "✓ " + (typeof cevap.durum === "object" ? JSON.stringify(cevap.durum) : cevap.durum || cevap.cevap || t("cevap yok"))
+            : "✗ " + (cevap.hata || t("bilinmeyen hata"))}
         </div>
       )}
     </div>
@@ -970,28 +1008,28 @@ export function Atolye({ d }) {
     .sort((x, y) => y[1] - x[1]);
   return (
     <div className="kart">
-      <h2>Atölye<span className="yan">
+      <h2>{t("Atölye")}<span className="yan">
         {a.arac ? `${a.arac} araç · ${a.kuvvet} kuvvet`
-          : "araç yok"}</span></h2>
+          : t("araç yok")}</span></h2>
       <div className="istat">
         <div><div className="sayi">{a.nesne}</div>
-          <div className="alt">NESNE</div></div>
+          <div className="alt">{t("NESNE")}</div></div>
         <div><div className="sayi" style={{ color: a.bozuk ? "var(--kirmizi)" : undefined }}>
           {a.bozuk}</div>
-          <div className="alt">BOZUK</div></div>
+          <div className="alt">{t("BOZUK")}</div></div>
         <div><div className="sayi" style={{ color: a.arac ? "var(--mor)" : undefined }}>
           {a.arac}</div>
-          <div className="alt">ARAÇ</div></div>
+          <div className="alt">{t("ARAÇ")}</div></div>
         <div><div className="sayi">{a.merak_n}</div>
-          <div className="alt">MERAK OLAYI</div></div>
+          <div className="alt">{t("MERAK OLAYI")}</div></div>
         <div><div className="sayi">{a.merak_odul}</div>
-          <div className="alt">ÖZ ÖDÜL TOPLAMI</div></div>
+          <div className="alt">{t("ÖZ ÖDÜL TOPLAMI")}</div></div>
       </div>
-      <Cubuk etiket="dünya sağlığı" deger={(a.saglik || 0) * 100} maks={100}
+      <Cubuk etiket={t("dünya sağlığı")} deger={(a.saglik || 0) * 100} maks={100}
         renk={a.saglik > 0.7 ? "var(--yesil)"
           : a.saglik > 0.4 ? "var(--sari)" : "var(--kirmizi)"}
         sag={yuzde(a.saglik) + "%"} />
-      <Spark ad="sağlık serisi (merak olayları)" seri={a.seri} renk="var(--yesil)" />
+      <Spark ad={t("sağlık serisi (merak olayları)")} seri={a.seri} renk="var(--yesil)" />
       {islemler.length > 0 && (
         <div className="chips" style={{ marginTop: 6 }}>
           {islemler.map(([is, n]) => (
@@ -1011,7 +1049,7 @@ export function Atolye({ d }) {
           </div>
         ))}
         {!(a.son || []).length &&
-          <div className="not11 soluk">merak olayı yok</div>}
+          <div className="not11 soluk">{t("merak olayı yok")}</div>}
       </div>
     </div>
   );
@@ -1041,13 +1079,18 @@ export function Ag({ d }) {
     : o > 0.5 ? "var(--sari)" : "var(--kirmizi)");
   return (
     <div className="kart">
-      <h2>Ağ keşfi
+      <h2>{t("Ağ keşfi")}
         <span className="yan">
           {a.toplam.n
-            ? `${yuzde(a.toplam.oran)}% · ${a.toplam.n} deneme`
-            : "kanıt yok"}
+            ? `${yuzde(a.toplam.oran)}% · ${a.toplam.n} ${t("deneme")}`
+            : t("kanıt yok")}
         </span>
       </h2>
+      {getLanguage() === "en" && (
+        <div className="not11 soluk">
+          Detailed network-discovery notes remain in Turkish.
+        </div>
+      )}
       <div className="not11 soluk">
         Başarı oranı yalnızca hedefe uygun ağ komutlarını içerir
         (nmap, ping, ip, traceroute, ss, curl).
@@ -1401,7 +1444,8 @@ export function UstBeyn({ d }) {
     ? (komutSatir[pasifIdx]?.secim ?? 0) / toplamHepsi : 0;
 
   // Görüntülenen sayıların hepsi tam sayı olmalı (NaN/undefined kırılmasın).
-  const say = (x) => (Number.isFinite(x) ? Math.round(x) : 0).toLocaleString("tr-TR");
+  const say = (x) => (Number.isFinite(x) ? Math.round(x) : 0)
+    .toLocaleString(getLanguage() === "en" ? "en-US" : "tr-TR");
   const ondalik = (x, b = 2) => (Number.isFinite(x) ? x.toFixed(b) : "—");
 
   const renk = (o) => (o > 0.8 ? "var(--yesil)"
@@ -1409,49 +1453,49 @@ export function UstBeyn({ d }) {
 
   return (
     <div className="kart">
-      <h2>Üst beyin
+      <h2>{t("Üst beyin")}
         <span className="yan">
-          {say(m.samples)} örnek · ε {ondalik(m.epsilon, 3)}
+          {say(m.samples)} {t("örnek")} · ε {ondalik(m.epsilon, 3)}
         </span>
       </h2>
 
       <div className="istat">
         <div><div className="sayi">{say(m.tik)}</div>
-          <div className="alt">TİK</div></div>
+          <div className="alt">{t("TİK")}</div></div>
         <div><div className="sayi">{say(m.reddedilen)}</div>
-          <div className="alt">REDDEDİLEN</div></div>
+          <div className="alt">{t("REDDEDİLEN")}</div></div>
         <div><div className="sayi">{say(c.override_toplam)}</div>
-          <div className="alt">OVERRIDE</div></div>
+          <div className="alt">{t("OVERRIDE")}</div></div>
         <div><div className="sayi">{say(c.red_toplam)}</div>
-          <div className="alt">RED (GÜNLÜK)</div></div>
+          <div className="alt">{t("RED (GÜNLÜK)")}</div></div>
         <div><div className="sayi">%{yuzde(pasifOran)}</div>
-          <div className="alt">PASİF ORAN</div></div>
+          <div className="alt">{t("PASİF ORAN")}</div></div>
       </div>
 
       <div className="chips" style={{ marginTop: 6 }}>
-        <span className="rozet">güven eşiği {guvenEsik}</span>
-        <span className="rozet">doğrulama eşiği {dogrEsik}</span>
-        <span className="rozet">override ömrü {m.sure_azami} tik</span>
-        <span className="rozet">marj ölçeği {m.marj_olcek}</span>
-        <span className="rozet">kanıt çarpanı {m.kanit_carpani}</span>
+        <span className="rozet">{t("güven eşiği")} {guvenEsik}</span>
+        <span className="rozet">{t("doğrulama eşiği")} {dogrEsik}</span>
+        <span className="rozet">{t("override ömrü")} {m.sure_azami} {t("tik")}</span>
+        <span className="rozet">{t("marj ölçeği")} {m.marj_olcek}</span>
+        <span className="rozet">{t("kanıt çarpanı")} {m.kanit_carpani}</span>
       </div>
 
       {/* ---- komut komut kanıt tablosu ---- */}
       <table style={{ marginTop: 8 }}>
-        <thead><tr><th>komut</th><th className="sag">seçim</th>
-          <th className="sag">doğrulama</th><th className="sag">durum</th></tr></thead>
+        <thead><tr><th>{t("komut")}</th><th className="sag">{t("seçim")}</th>
+          <th className="sag">{t("doğrulama")}</th><th className="sag">{t("durum")}</th></tr></thead>
         <tbody>
           {komutSatir.map((k) => (
             <tr key={k.ad}>
               <td><b>{k.ad}</b>{k.i === pasifIdx
-                ? <span className="not11 soluk"> (pasif)</span> : null}</td>
+                ? <span className="not11 soluk"> ({t("pasif")})</span> : null}</td>
               <td className="sag">{say(k.secim)}</td>
               <td className="sag">{ondalik(k.dogrulama)}</td>
               <td className="sag">
-                {k.i === pasifIdx ? <span className="rozet">varsayılan</span>
+                {k.i === pasifIdx ? <span className="rozet">{t("varsayılan")}</span>
                   : k.dogrulama >= dogrEsik
-                    ? <span className="rozet ok">onaylı</span>
-                    : <span className="rozet kotu">kanıtsız</span>}
+                    ? <span className="rozet ok">{t("onaylı")}</span>
+                    : <span className="rozet kotu">{t("kanıtsız")}</span>}
               </td>
             </tr>
           ))}
@@ -1465,12 +1509,12 @@ export function UstBeyn({ d }) {
             deger={v.n} maks={c.override_toplam}
             renk={renk(v.n / c.override_toplam)}
             sag={`${v.n} · model ${v.model} / keşif ${v.kesif}`} />
-        )) : <div className="not11 soluk">aktif günlükte override yok</div>}
+        )) : <div className="not11 soluk">{t("aktif günlükte override yok")}</div>}
       </div>
 
       {hakimiyet > 0.8 && enCok && (
         <div className="not11 hata" style={{ marginTop: 6 }}>
-          ⚠ tek komut hâkimiyeti: {enCok.ad} seçimlerin
+          ⚠ {t("tek komut hâkimiyeti:")} {enCok.ad} {t("seçimlerin")}
           {" "}%{yuzde(hakimiyet)}&apos;ini alıyor — model kilitlenmiş olabilir.
         </div>
       )}
@@ -1479,7 +1523,7 @@ export function UstBeyn({ d }) {
       {c.red.length > 0 && (
         <>
           <div className="not11 soluk" style={{ marginTop: 8 }}>
-            reddedilme gerekçeleri (aktif günlük)
+            {t("reddedilme gerekçeleri (aktif günlük)")}
           </div>
           <div className="chips">
             {c.red.map((r) => (
@@ -1495,21 +1539,21 @@ export function UstBeyn({ d }) {
 
       {/* ---- sifirla (konsolidasyon) ---- */}
       <div className="not11 soluk" style={{ marginTop: 8 }}>
-        sifirla (konsolidasyon): {say(c.sifirla.n)} kez · ortalama
-        {" "}{ondalik(c.sifirla.ort_budanan, 1)} bağlantı budandı
-        {c.sifirla.links ? ` · tablo ${say(c.sifirla.links)} bağlantı` : ""}
+        {t("sifirla (konsolidasyon):")} {say(c.sifirla.n)} {t("kez")} · {t("ortalama")}
+        {" "}{ondalik(c.sifirla.ort_budanan, 1)} {t("bağlantı budandı")}
+        {c.sifirla.links ? ` · ${t("tablo")} ${say(c.sifirla.links)} ${t("bağlantı")}` : ""}
       </div>
 
       {/* ---- bağlamsal kanıt ---- */}
       {baglamsal.length > 0 && (
         <>
           <div className="not11 soluk" style={{ marginTop: 8 }}>
-            bağlamsal doğrulama (kanıt hangi durumda toplandı)
+            {t("bağlamsal doğrulama (kanıt hangi durumda toplandı)")}
           </div>
           <div className="chips">
             {baglamsal.map((b) => (
               <span key={b.ad + b.bag} className="rozet"
-                title="doğrulama puanı">
+                title={t("doğrulama puanı")}>
                 {b.ad} @ {b.bag}: {ondalik(b.puan)}
               </span>
             ))}
@@ -1524,7 +1568,7 @@ export function UstBeyn({ d }) {
             <span className="saat">{saat(o.t)}</span>
             <span className="tur">{o.komut || "?"}</span>
             <span className="metin">
-              override · güven {o.guven} · {o.kaynak}
+              {t("override")} · {t("güven")} {o.guven} · {o.kaynak}
             </span>
           </div>
         ))}
@@ -1533,17 +1577,16 @@ export function UstBeyn({ d }) {
             <span className="saat">{saat(r.t)}</span>
             <span className="tur">{r.komut || "?"}</span>
             <span className="metin">
-              reddedildi · {r.gerekce} · güven {r.guven}
+              {t("reddedildi")} · {r.gerekce} · {t("güven")} {r.guven}
             </span>
           </div>
         ))}
         {!c.son_override.length && !c.son_red.length &&
-          <div className="not11 soluk">üst beyin olayı yok</div>}
+          <div className="not11 soluk">{t("üst beyin olayı yok")}</div>}
       </div>
 
       <div className="not11 soluk" style={{ marginTop: 6 }}>
-        kanıt puanları zeka/ust_beyn.json&apos;dan okunur (organizma kapanışta
-        yazar) · canlı sayılar aktif günlükten gelir (boyuta göre arşivlenir)
+        {t("kanıt puanları zeka/ust_beyn.json&apos;dan okunur (organizma kapanışta yazar) · canlı sayılar aktif günlükten gelir (boyuta göre arşivlenir)")}
       </div>
     </div>
   );
@@ -1566,14 +1609,14 @@ export function Akim({ olaylar, bagli }) {
   const turler = [...new Set(olaylar.map((k) => k.kind))].slice(0, 14);
   return (
     <div className="kart">
-      <h2>Canlı akış
+      <h2>{t("Canlı akış")}
         <span className="yan">
-          {bagli ? "● bağlı" : "○ kopuk"} · {olaylar.length} olay
+          {bagli ? `● ${t("bağlı")}` : `○ ${t("kopuk")}`} · {olaylar.length} {t("olay")}
         </span>
       </h2>
       <div className="chips">
         <button className={"chip" + (tur === null ? " acik" : "")}
-          onClick={() => setTur(null)}>hepsi</button>
+          onClick={() => setTur(null)}>{t("hepsi")}</button>
         {turler.map((t) => (
           <button key={t}
             className={"chip" + (tur === t ? " acik" : "")}
@@ -1588,7 +1631,7 @@ export function Akim({ olaylar, bagli }) {
             <span className="metin">{ozet(k)}</span>
           </div>
         ))}
-        {!gorunen.length && <div className="not11 soluk">olay yok</div>}
+        {!gorunen.length && <div className="not11 soluk">{t("olay yok")}</div>}
       </div>
     </div>
   );
@@ -1625,26 +1668,27 @@ export function AsmOgren({ d }) {
       if (r.ok) {
         const r2 = await al("/asm/durum");
         setDurum(r2);
-        setMesaj(`✓ ${dk} dakika öğrenme tamamlandı`);
+        setMesaj(`✓ ${dk} ${t("dakika")} ${t("öğrenme tamamlandı")}`);
       } else {
-        setMesaj("HATA: " + (r.cikti || r.hata));
+        setMesaj(`${t("HATA")}: ${r.cikti || r.hata}`);
       }
     } catch (e) {
-      setMesaj("HATA: " + (e?.message || e));
+      setMesaj(`${t("HATA")}: ${e?.message || e}`);
     } finally {
       setYukleniyor(false);
     }
   }
 
-  const say = (x) => (Number.isFinite(x) ? Math.round(x) : 0).toLocaleString("tr-TR");
+  const say = (x) => (Number.isFinite(x) ? Math.round(x) : 0)
+    .toLocaleString(getLanguage() === "en" ? "en-US" : "tr-TR");
   const yuzde2 = (x) => (Number.isFinite(x) ? (x * 100).toFixed(1) : "—");
   const renk = (o) => (o > 0.7 ? "var(--yesil)" : o > 0.4 ? "var(--sari)" : "var(--kirmizi)");
 
   if (!durum) {
     return (
       <div className="kart">
-        <h2>ASM Öğrenme<span className="yan">yükleniyor…</span></h2>
-        <div className="not11 soluk">veri bekleniyor</div>
+        <h2>{t("ASM Öğrenme")}<span className="yan">{t("yükleniyor…")}</span></h2>
+        <div className="not11 soluk">{t("veri bekleniyor")}</div>
       </div>
     );
   }
@@ -1653,32 +1697,32 @@ export function AsmOgren({ d }) {
 
   return (
     <div className="kart">
-      <h2>ASM Öğrenme
+      <h2>{t("ASM Öğrenme")}
         <span className="yan">
-          {say(durum.toplam_gorev)} görev · seviye {durum.maks_seviye}
+          {say(durum.toplam_gorev)} {t("görev")} · {t("seviye")} {durum.maks_seviye}
         </span>
       </h2>
 
       <div className="istat">
         <div><div className="sayi">{say(durum.toplam_gorev)}</div>
-          <div className="alt">TOPLAMLI GÖREV</div></div>
+          <div className="alt">{t("TOPLAMLI GÖREV")}</div></div>
         <div><div className="sayi">{say(durum.primtik)}</div>
-          <div className="alt">PRIMTİK (KALIP)</div></div>
+          <div className="alt">{t("PRIMTİK (KALIP)")}</div></div>
         <div><div className="sayi">{say(durum.basarisiz)}</div>
-          <div className="alt">BAŞARISIZ ÖNBELLEK</div></div>
+          <div className="alt">{t("BAŞARISIZ ÖNBELLEK")}</div></div>
         <div><div className="sayi">{say(durum.baglam)}</div>
-          <div className="alt">BAĞLAM</div></div>
+          <div className="alt">{t("BAĞLAM")}</div></div>
       </div>
 
       <div className="istat" style={{ marginTop: 8 }}>
         <div><div className="sayi">{yuzde2(son20.cozulme_orani)}%</div>
-          <div className="alt">SON 20 ÇÖZÜLME ORANI</div></div>
+          <div className="alt">{t("SON 20 ÇÖZÜLME ORANI")}</div></div>
         <div><div className="sayi">{say(son20.ort_deneme)}</div>
-          <div className="alt">ORT. DENEME</div></div>
+          <div className="alt">{t("ORT. DENEME")}</div></div>
       </div>
 
       <div style={{ marginTop: 8 }}>
-        <Cubuk etiket="Çözüm Oranı" deger={son20.cozulme_orani || 0}
+        <Cubuk etiket={t("Çözüm Oranı")} deger={son20.cozulme_orani || 0}
           maks={1} renk={renk(son20.cozulme_orani || 0)}
           sag={`${yuzde2(son20.cozulme_orani)}%`} />
       </div>
@@ -1687,10 +1731,10 @@ export function AsmOgren({ d }) {
         <input type="number" value={dakika} min="0.1" max="600" step="0.1"
           onChange={(e) => setDakika(e.target.value)}
           style={{ width: 70, padding: 4 }} />
-        <span className="not11 soluk">dakika</span>
+        <span className="not11 soluk">{t("dakika")}</span>
         <button className="dgm" disabled={yukleniyor}
           onClick={baslat}>
-          {yukleniyor ? "Çalışıyor…" : "Öğren Başlat"}
+          {yukleniyor ? t("Çalışıyor…") : t("Öğren Başlat")}
         </button>
         {mesaj && <span className={"not11 " + (mesaj.startsWith("✓") ? "ok" : "hata")} style={{ marginLeft: 8 }}>{mesaj}</span>}
       </div>
@@ -1724,30 +1768,30 @@ export function KodDurum({ d }) {
   if (yukleniyor) {
     return (
       <div className="kart">
-        <h2>Kod Düzenleme<span className="yan">yükleniyor…</span></h2>
-        <div className="not11 soluk">veri bekleniyor</div>
+        <h2>{t("Kod Düzenleme")}<span className="yan">{t("yükleniyor…")}</span></h2>
+        <div className="not11 soluk">{t("veri bekleniyor")}</div>
       </div>
     );
   }
 
   return (
     <div className="kart">
-      <h2>Kod Düzenleme (Aşama 4)
+      <h2>{t("Kod Düzenleme (Aşama 4)")}
         <span className="yan">
           {kayitlar.length} kayıt
         </span>
       </h2>
       {kayitlar.length === 0 ? (
-        <div className="not11 soluk">henüz kod düzenlemesi yapılmadı</div>
+        <div className="not11 soluk">{t("henüz kod düzenlemesi yapılmadı")}</div>
       ) : (
         <table className="kod-tablo">
           <thead>
             <tr>
-              <th>Zaman</th>
-              <th>Dosya</th>
-              <th>Önceki</th>
-              <th>Yeni</th>
-              <th>Durum</th>
+              <th>{t("Zaman")}</th>
+              <th>{t("Dosya")}</th>
+              <th>{t("Önceki")}</th>
+              <th>{t("Yeni")}</th>
+              <th>{t("Durum")}</th>
             </tr>
           </thead>
           <tbody>
@@ -1763,8 +1807,8 @@ export function KodDurum({ d }) {
                     style={{ color: renk(k.kind), fontWeight: "bold" }}
                   >
                     {k.kind === "kod_duzenle_gerialindi"
-                      ? "GERİ YÜKLENDİ"
-                      : k.mesaj || "başarılı"}
+                      ? t("GERİ YÜKLENDİ")
+                      : k.mesaj || t("başarılı")}
                   </span>
                   {k.hata && (
                     <span className="not11 soluk" style={{ fontSize: 10 }}>
@@ -1788,19 +1832,19 @@ export function Hatalar({ d }) {
   if (!hatalar.length) {
     return (
       <div className="kart">
-        <h2>Hata Sınıflandırması</h2>
-        <div className="not11 soluk">henüz hata kaydı yok</div>
+        <h2>{t("Hata Sınıflandırması")}</h2>
+        <div className="not11 soluk">{t("henüz hata kaydı yok")}</div>
       </div>
     );
   }
   return (
     <div className="kart">
-      <h2>Hata Sınıflandırması</h2>
+      <h2>{t("Hata Sınıflandırması")}</h2>
       <table>
         <thead>
           <tr>
-            <th>tür</th><th className="sag">odul</th>
-            <th className="sag">guven</th><th className="sag">eylem</th>
+            <th>{t("tür")}</th><th className="sag">{t("odul")}</th>
+            <th className="sag">{t("guven")}</th><th className="sag">{t("eylem")}</th>
           </tr>
         </thead>
         <tbody>
@@ -1827,19 +1871,19 @@ export function Neden({ d }) {
   if (!kayitlar.length) {
     return (
       <div className="kart">
-        <h2>Neden / Kanıt</h2>
-        <div className="not11 soluk">henüz karar kaydı yok</div>
+        <h2>{t("Neden / Kanıt")}</h2>
+        <div className="not11 soluk">{t("henüz karar kaydı yok")}</div>
       </div>
     );
   }
   return (
     <div className="kart">
-      <h2>Neden / Kanıt</h2>
+      <h2>{t("Neden / Kanıt")}</h2>
       <table>
         <thead>
           <tr>
-            <th>eylem</th><th className="sag">guven</th>
-            <th className="sag">tehlike</th><th>ozellikler</th>
+            <th>{t("eylem")}</th><th className="sag">{t("guven")}</th>
+            <th className="sag">{t("tehlike")}</th><th>{t("ozellikler")}</th>
           </tr>
         </thead>
         <tbody>
@@ -1878,8 +1922,8 @@ export function DisSal({ d }) {
   if (!kayitlar.length) {
     return (
       <div className="kart">
-        <h2>Dışsal Geri Bildirim</h2>
-        <div className="not11 soluk">henüz geri bildirim yok</div>
+        <h2>{t("Dışsal Geri Bildirim")}</h2>
+        <div className="not11 soluk">{t("henüz geri bildirim yok")}</div>
       </div>
     );
   }
@@ -1887,20 +1931,20 @@ export function DisSal({ d }) {
   const kotu = kayitlar.filter((k) => k.deger === "kotu").length;
   return (
     <div className="kart">
-      <h2>Dışsal Geri Bildirim</h2>
+      <h2>{t("Dışsal Geri Bildirim")}</h2>
       <div className="istat">
         <div>
           <div className="sayi">{iyi}</div>
-          <div className="alt">İYİ</div>
+          <div className="alt">{t("İYİ")}</div>
         </div>
         <div>
           <div className="sayi">{kotu}</div>
-          <div className="alt">KOTU</div>
+          <div className="alt">{t("KOTU")}</div>
         </div>
       </div>
       <table>
         <thead>
-          <tr><th>değer</th><th className="sag">zaman</th></tr>
+          <tr><th>{t("değer")}</th><th className="sag">{t("zaman")}</th></tr>
         </thead>
         <tbody>
           {kayitlar.slice().reverse().map((k, i) => (

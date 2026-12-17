@@ -33,6 +33,9 @@ Güvenlik:
   * desenler dosya içeriğinden, yollar dosya sisteminden gelir;
     kullanıcı girdisi asla doğrudan komuta sızmaz
   * find/grep yalnızca güvenli köklerle sınırlıdır
+  * DOSYA_BUL, alt klasördeki hedefleri de gerçek yollarıyla doğrular;
+    komut araması güvenli kök içinde kalır ve yalnızca kök düzeyindeki
+    hedeflerde yalın dosya adı kanıt sayılır
   * cwd = /tmp: göreli ad argümanları yanlışlıkla hedefi bulamaz
 
 ## Sınıflar (Classes)
