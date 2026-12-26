@@ -104,7 +104,7 @@ class _AsmLearner:
             "total_tasks": 0,
             "max_level": 1,
         })()
-    def run(self, minutes, nn_ana=None, stim_features=None):
+    def run(self, minutes, nn_ana=None, nn_asm=None, stim_features=None):
         self.run_calls.append(minutes)
 
     def durum_raporu(self):

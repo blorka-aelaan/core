@@ -10,6 +10,7 @@ Yakaladığı hatalar (gerçek journal ölçümünden):
   * kavram hafızası diske yazılmıyordu
 """
 
+import atexit
 import math
 import random
 import sys
@@ -18,6 +19,18 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import zeka  # noqa: E402
+
+# zeka.KOK/KLASOR'u geçici dizine yönlendir; oturum sonunda geri yükle.
+_ORI_KOK = zeka.KOK
+_ORI_KLASOR = zeka.KLASOR
+
+
+def _restore_zeka_sahne():
+    zeka.KOK = _ORI_KOK
+    zeka.KLASOR = _ORI_KLASOR
+
+
+atexit.register(_restore_zeka_sahne)
 
 _T = tempfile.mkdtemp(prefix="sahne_sezgi_")
 

@@ -203,12 +203,11 @@ class MetaOgrenme:
             # Volatilite: |EMA trend| yüksekse ortam kararsız → değişiklikleri yavaşlat
             self.volatilite[baglam] = abs(self.ema_trend[baglam])
 
-        # Her bağlam için trend (pencere) ve hiperparametreyi ayarla
-        for bc in self.BAĞLAMLAR:
-            penc_bc = self.odul_gecmisi[bc]
-            if len(penc_bc) < 20:
-                continue
-            self._ayarla(bc)
+        # Yalnızca aktif bağlam için hiperparametreyi ayarla.
+        # Tum baglamlari donguye almak son baglamin oncekini ezmesine neden olurdu.
+        penc_bc = self.odul_gecmisi[baglam]
+        if len(penc_bc) >= 20:
+            self._ayarla(baglam)
 
     def _ayarla(self, baglam):
         """Trend ve bağlama göre tek bir bağlamın lr/epsilon çarpanlarını Tayin eder.

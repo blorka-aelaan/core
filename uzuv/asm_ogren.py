@@ -61,11 +61,59 @@ try:
 except ImportError:  # doğrudan betik olarak çalıştırıldığında
     from x64_dataset_adapter import X64DatasetAdapter  # type: ignore
 
+# Donanim sensor kesif motoru entegrasyonu (uzuv/sensor_kesif.py).
+try:
+    from .sensor_kesif import SensorKesifMotoru, KEISF_AKISI  # type: ignore[no-redef]
+except ImportError:  # doğrudan betik olarak çalıştırıldığında
+    from sensor_kesif import SensorKesifMotoru, KEISF_AKISI  # type: ignore[no-redef,import-not-found]
+
+# Şeffaflık günlüğü — sensör keşifleri buraya yazılır.
+try:
+    from ..journal import Journal as _Journal  # type: ignore[no-redef]
+except ImportError:  # pragma: no cover - uzuv paketi dışından çalıştırıldığında
+    try:
+        from journal import Journal as _Journal  # type: ignore[no-redef,import-not-found]
+    except ImportError:  # pragma: no cover - journal yoksa sadece logger kullanılır
+        _Journal = None
+
+CORE_KOK = Path(__file__).resolve().parent.parent
+"""Depo kök dizini (uzuv paketinin ebeveyni)."""
+
+SENSOR_KEŞIF_ON_ASAMA = (
+    os.environ.get("SENSOR_KEŞIF_ON_ASAMA", "1").strip().lower()
+    not in ("0", "false", "no", "off", "")
+)
+"""Sensör keşif entegrasyonunun etkinleştirip etkinleştirmediğini denetler (varsayılan acik)."""
+
+
+def _termal_sensor_yolu() -> str:
+    """duyu_haritasi/termal.json'dan termal sensör dosya yolunu dondurur."""
+    varsayilan = "/sys/class/thermal/thermal_zone1/temp"
+    try:
+        veri = json.loads(
+            (CORE_KOK / "uzuv" / "duyu_haritasi" / "termal.json").read_text(encoding="utf-8")
+        )
+        return str(veri.get("yol", varsayilan))
+    except Exception:
+        return varsayilan
+
+
+TERMAL_SENSOR_YOLU = _termal_sensor_yolu()
+"""Adim 2 ve 3 icin kullanilacak termal sensör yolu (duyu_haritasi/termal.json)."""
+
 
 # --------------------------------------------------------------------------- Sabitler
 
 MASK: int = (1 << 64) - 1
 """64 bitlik maske: x86-64 register sıfırlama sınırı."""
+
+# esdeger_genel davranışsal-dedüplikasyon prototipi (BeamSearchSolver ön aşaması).
+# MASK tanımından sonra yerleştirildi çünkü esdeger_genel import anında ao.MASK'e
+# ihtiyaç duyar (çift yönlü import: esdeger_genel de asm_ogren'i içe aktarır).
+try:
+    from . import esdeger_genel  # type: ignore[import-not-found]
+except ImportError:  # doğrudan betik olarak çalıştırıldığında
+    import esdeger_genel  # type: ignore[no-redef,import-not-found]
 
 REGISTERS: Tuple[str, ...] = (
     "rax", "rbx", "rcx", "rdx", "rsi", "rdi", "rbp", "rsp",
@@ -81,7 +129,7 @@ INPUT_POOL: Tuple[int, ...] = (
 STACK_SIZE: int = 256
 MAX_MEMORY_BYTES: int = 2 * 1024 * 1024 * 1024
 MAX_STEPS: int = 1000
-BEAM_WIDTH: int = 128
+BEAM_WIDTH: int = 256
 CURRICULUM_MAX_LEVEL: int = 4
 SEVIYE_BUTCELERI: Dict[int, int] = {1: 15000, 2: 45000, 3: 120000, 4: 200000}
 
@@ -474,8 +522,9 @@ def build_ops() -> List[OP]:
             cnt = state.get("rdx", 0)
             if fd == 1 and cnt > 0:
                 state["_wrote"] = state.get("_wrote", 0) + cnt
-        elif no == 2:  # open
-            state["rax"] = 3  # sabit fd döndür
+        elif no == 2:  # open — gerçek CPU'da seccomp strict ile engellenir
+            state["_unsupported_syscall"] = no
+            state["rax"] = -1  # EPERM
         elif no == 0:  # read
             state["rax"] = 0  # simülasyon: okunamadı
         else:
@@ -827,8 +876,8 @@ class WeightTable:
     # İki gözlemlik bağlam ortalaması öncülü, az veride lift'i nötre çeker.
     LIFT_ONSEL = 2.0
     LIFT_ALT = 0.2
-    LIFT_UST = 5.0
-    NOTR = 0.1
+    LIFT_UST = 10.0  # Yüksek ağırlık aralığı için 5.0'dan 10.0'a çıkarıldı
+    NOTR = 1.0  # Ağırlık farklarını daha belirginleştirmek için 0.1'den 1.0'a çıkarıldı
 
     def weights(self, ctx_fine: str, families: Sequence[str],
                 ctx_coarse: Optional[str] = None) -> Dict[str, float]:
@@ -1186,7 +1235,7 @@ def build_flow_tasks(
                 "task_id": f"sym_{flow_id}_{idx}",
                 "source": "03_x64_flows_symbolic.jsonl",
                 "flow_id": flow_id,
-                "level": 2,
+                "level": int(flow.get("level", 2)),
                 "init": dict(init_state) if isinstance(init_state, dict) else init_state,
                 "target": dict(end_state) if isinstance(end_state, dict) else end_state,
                 "reference_seq": list(seq) if isinstance(seq, list) else [],
@@ -1265,7 +1314,7 @@ class NNWeightBlender:
         weight_table,
         nn_ana,
         stim_features: list[float],
-        alpha: float = 0.6,
+        alpha: float = 0.8,
     ):
         self.weight_table = weight_table
         self.nn_ana = nn_ana
@@ -1424,6 +1473,21 @@ class LearningState:
     primitives: Dict[str, List[str]] = field(default_factory=dict)
     programs: Dict[str, List[List[str]]] = field(default_factory=dict)
 
+    def __post_init__(self):
+        self._kilit = threading.RLock()
+
+    def __deepcopy__(self, memo):
+        """Kilit objesini deepcopy'den hariç tut (thread.RLock picklenemez)."""
+        cls = self.__class__
+        result = cls.__new__(cls)
+        memo[id(self)] = result
+        for k, v in self.__dict__.items():
+            if k == "_kilit":
+                continue
+            setattr(result, k, copy.deepcopy(v, memo))
+        result._kilit = threading.RLock()
+        return result
+
     def remember_program(
         self, contexts: Sequence[str], codes: Sequence[str]
     ) -> None:
@@ -1443,10 +1507,11 @@ class LearningState:
 
     def load(self) -> None:
         """Disktan durumu yükler; dosya yoksa/bozuksa sessizce geri dönülür."""
-        try:
-            data = json.loads(self.path.read_text(encoding="utf-8"))
-        except (OSError, ValueError):
-            return
+        with self._kilit:
+            try:
+                data = json.loads(self.path.read_text(encoding="utf-8"))
+            except (OSError, ValueError):
+                return
         self.max_length = data.get("max_length", 1)
         self.level_max_length = data.get("level_max_length", {1: 1, 2: 1, 3: 1, 4: 1})
         if not isinstance(self.level_max_length, dict):
@@ -1501,33 +1566,34 @@ class LearningState:
 
     def save(self, keep_history: int = 300) -> None:
         """Durumu atomik olarak diske yazar (geçmişi son ``keep_history``'ye kırpır)."""
-        for k, values in self.failures.items():
-            if len(values) > 200:
-                values = set(list(values)[-200:])
-            self.failures[k] = values
-        for k, values in self.primitives.items():
-            if len(values) > 256:
-                self.primitives[k] = list(dict.fromkeys(values))[-256:]
-        for k, values in self.programs.items():
-            if len(values) > 32:
-                self.programs[k] = [list(program) for program in values[-32:]
-                                   if isinstance(program, list)]
-        payload = {
-            "bagil": self.weights.records,
-            "gecmis": self.history[-keep_history:],
-            "max_length": self.max_length,
-            "level_max_length": self.level_max_length,
-            "level_start_idx": self.level_start_idx,
-            "max_level": self.max_level,
-            "total_tasks": self.total_tasks,
-            "failures": {k: [list(x) for x in v] for k, v in self.failures.items()},
-            "primitives": self.primitives,
-            "programs": self.programs,
-        }
-        tmp = self.path.with_suffix(".tmp")
-        tmp.write_text(json.dumps(payload, ensure_ascii=False, indent=1),
-                       encoding="utf-8")
-        os.replace(tmp, self.path)
+        with self._kilit:
+            for k, values in self.failures.items():
+                if len(values) > 200:
+                    values = set(list(values)[-200:])
+                self.failures[k] = values
+            for k, values in self.primitives.items():
+                if len(values) > 256:
+                    self.primitives[k] = list(dict.fromkeys(values))[-256:]
+            for k, values in self.programs.items():
+                if len(values) > 32:
+                    self.programs[k] = [list(program) for program in values[-32:]
+                                       if isinstance(program, list)]
+            payload = {
+                "bagil": self.weights.records,
+                "gecmis": self.history[-keep_history:],
+                "max_length": self.max_length,
+                "level_max_length": self.level_max_length,
+                "level_start_idx": self.level_start_idx,
+                "max_level": self.max_level,
+                "total_tasks": self.total_tasks,
+                "failures": {k: [list(x) for x in v] for k, v in self.failures.items()},
+                "primitives": self.primitives,
+                "programs": self.programs,
+            }
+            tmp = self.path.with_suffix(".tmp")
+            tmp.write_text(json.dumps(payload, ensure_ascii=False, indent=1),
+                           encoding="utf-8")
+            os.replace(tmp, self.path)
 
 
 # --------------------------------------------------------------------------- Emülatör
@@ -2604,6 +2670,69 @@ class BeamSearchSolver:
         return SolveResult(True, list(codes), degerlendirme, 0,
                            dict(aileler), dict(aileler), kaynak="bfs")
 
+    def solve_esdeger(self, asm: AsmUzuv, task: Task, level: int,
+                      deadline: Optional[float] = None,
+                      record_to_brain: bool = True) -> Optional[SolveResult]:
+        """esdeger_genel davranışsal-dedüplikasyon ön aşaması (Seviye <= ESDEGER_MAKS_SEVIYE).
+
+        ``esdeger_genel.coz_genel`` ile durum-tekilleştirme BFS deneyen ön aşama;
+        bulunan programı beam search ile aynı kaplıktan geçirir (gerçek makinede
+        eğitim ve gizli örnekler + bağımsız sınır girdileri). Başarılıysa
+        ``kaynak="esdeger"`` ile SolveResult döner, aksi halde None; çağıran
+        beam search'e düşer.
+        """
+        if not ESDEGER_ON_ASAMA or level > ESDEGER_MAKS_SEVIYE:
+            return None
+        egitim, sakli = task.training, task.secret
+        registers = self.curriculum[level].registers
+
+        # Bellek komutlarına ihtiyaç duyulan görevlerde Probleme de bildirilir.
+        bellek_gerekli = bool(getattr(task, "flow_id", None)) or any(
+            "bellek_girdi" in ex or "bellek" in ex.get("cikti", {})
+            for ex in egitim
+        )
+        pr = esdeger_genel.Problem(task, bellek_ops_dahil=bellek_gerekli)
+        if not pr.uygun:
+            return None
+
+        kalan = BFS_SURE
+        if deadline is not None:
+            kalan = min(kalan, deadline - time.monotonic())
+        if kalan < 0.5:
+            return None
+
+        def _kabul(p):
+            try:
+                return self.emulator.matches(p, sakli, registers)
+            except KeyError:
+                # Seviye 3'te emulator.matches() eksik register (rcx, vb.) isteyebilir;
+                # bu durumda adayı kabul etme, aramaya devam et.
+                return False
+
+        r = esdeger_genel.coz_genel(task, maks_derinlik=BFS_DERINLIK,
+                                    zaman_siniri=kalan, kabul=_kabul)
+        program = r.get("program")
+        if not program:
+            return None
+        codes = [kod for _, kod, _ in program]
+        code = "\n".join(codes)
+        cache: Dict[Tuple[Any, ...], bool] = {}
+        if not (self._verify_real_all(asm, code, egitim, registers, cache, deadline,
+                                      record_evidence=record_to_brain)
+                and self._verify_real_all(asm, code, sakli, registers, cache, deadline,
+                                          record_evidence=record_to_brain)
+                and (not task.program
+                     or self._verify_independent(asm, codes, registers, egitim + sakli,
+                                                 cache, deadline, record_to_brain, level))):
+            return None          # emülatör/gerçek uyumsuzluğu: beam search'e bırak
+        degerlendirme = int(r.get("degerlendirme", 0))
+        if record_to_brain:
+            ctx_fine, _ = context_key(egitim, level)
+            asm.program_kaydet(code, ctx_fine, deneme=degerlendirme)
+        aileler = {prefix: 1 for prefix, _kod, _fn in program}
+        return SolveResult(True, list(codes), degerlendirme, 0,
+                           dict(aileler), dict(aileler), kaynak="esdeger")
+
     def solve(self, asm: AsmUzuv, task: Task, weights: Any,
               rng: random.Random, level: int,
               state: Optional[LearningState],
@@ -2804,7 +2933,7 @@ class BeamSearchSolver:
         # SymbolicFlowPruner — 03_x64_flows_symbolic.jsonl tabanlı erken budama
         # Tam koşulu (state is not None) tüm seviyelerde mode="tam" yapar:
         # seviyeler 1-2'de de akış op'ları ağırlık üzerinden önce alınır.
-        mode = "tam" if (level >= 4 or state is not None) else "normal"
+        mode = "tam"  # Tüm seviyelerde tam mod: akış tabanlı erken budama
         target_flow_id = None
         if task and getattr(task, "flow_id", None):
             target_flow_id = task.flow_id
@@ -3358,21 +3487,30 @@ class BeamSearchSolver:
                 and op[1].split()[2].rstrip(",") == op[1].split()[1].rstrip(",")
             ]
 
+            # Ön-beam aşaması için ayrı bütçe: tüm bütçeyi tüketmesin,
+            # beam search için de yer bırak (yüzde 20'lik ayrım).
+            pre_budget = max(1, int(budget * 0.2))
+            pre_explored = 0
+
+            def pre_exhausted() -> bool:
+                return pre_explored >= pre_budget
+
             for copy in copy_ops:
-                if solution is not None or exhausted():
+                if solution is not None or exhausted() or pre_exhausted():
                     break
                 for modify in modify_ops:
-                    if solution is not None or exhausted():
+                    if solution is not None or exhausted() or pre_exhausted():
                         break
                     for combine in combine_ops:
-                        if solution is not None or exhausted():
+                        if solution is not None or exhausted() or pre_exhausted():
                             break
                         for restore in restore_ops:
-                            if solution is not None or exhausted():
+                            if solution is not None or exhausted() or pre_exhausted():
                                 break
                             candidate = [copy, modify, combine, restore]
                             codes = [op[1] for op in candidate]
                             explored[0] += 1
+                            pre_explored += 1
                             attempts += 1
                             for prefix, _code, _fn in candidate:
                                 attempts_detail[prefix] = attempts_detail.get(prefix, 0) + 1
@@ -3529,10 +3667,17 @@ class BeamSearchSolver:
                             if ex_i == 0:
                                 branch_flags = {f: res[f] for f in ("ZF", "CF", "OF") if f in res}
                             if kirli:
+                                # Bayrak değişimi de "temiz" sayar: cmp/test gibi
+                                # komutlar yazmacı değiştirmez ama bayrağı günceller.
                                 for r in registers:
                                     if r != "rsp" and res.get(r, 0) != initial.get(r, 0):
                                         kirli = False
                                         break
+                                if kirli:
+                                    for f in ("ZF", "CF", "OF"):
+                                        if f in res and res[f] != initial.get(f, 0):
+                                            kirli = False
+                                            break
                             if dedup_safe:
                                 reg_part = tuple(res[r] for r in registers if r != "rsp")
                                 flag_part = (res["ZF"], res["CF"], res["OF"])
@@ -3650,7 +3795,11 @@ class BeamSearchSolver:
                         emulator_mismatch += 1
                         if state is not None:
                             self._kayıtla_basarisizlik(state, ctx_fine, (kod,), attempts + 1)
-                            failure_cache.add((kod,))
+                            # Aynı anahtar biçimiyle eklenmeli: beam search'te
+                            # tuple(k for _, k, _ in program) şeklinde kontrol
+                            # yapılıyor, bu yüzden buradaki anahtar da aynı
+                            # biçimde olmalıdır.
+                            failure_cache.add(tuple(k for _, k, _ in program))
 
         # --- 2. Doğrulanan programları sonraki aynı-bağlam aramalarında kullan ---
         if solution is not None:
@@ -3703,6 +3852,16 @@ BFS_SURE: float = 40.0
 BFS_ATLA_BEAM: bool = os.environ.get("ASM_BFS_ATLA_BEAM", "0") != "0"
 """BFS derinlik sınırını tükettiyse ve görev nominal ≥4 ise beam search'i atla.
 Varsayılan kapalı (güvenli taraf). ASM_BFS_ATLA_BEAM=1 ile açılır."""
+
+ESDEGER_ON_ASAMA: bool = os.environ.get("ESDEGER_ON_ASAMA", "1") != "0"
+"""esdeger_genel davranışsal-dedüplikasyon ön aşaması. Varsayılan açık;
+ESDEGER_ON_ASAMA=0 ile kapatılır."""
+
+try:
+    ESDEGER_MAKS_SEVIYE: int = int(os.environ.get("ESDEGER_MAKS_SEVIYE", "3"))
+except ValueError:
+    ESDEGER_MAKS_SEVIYE: int = 3
+"""esdeger ön aşamasının en fazla çalıştığı seviye."""
 
 _BFS_COZ: Any = None
 _BFS_UYARILDI: bool = False
@@ -3889,6 +4048,27 @@ class AssemblyLearner:
         self._durum_kilidi = threading.Lock()
         self._durum_cache: Dict[str, Any] = self._durum_raporu_uret()
 
+        # Donanim sensor kesif motoru entegrasyonu.
+        self.sensor_motoru: Any = None
+        if SENSOR_KEŞIF_ON_ASAMA:
+            try:
+                self.sensor_motoru = SensorKesifMotoru()
+            except Exception:  # pragma: no cover - donanim/derleme yoksa devre disi
+                logger.warning(
+                    "SensorKesifMotoru baslatilamadi; sensor keisf devre disi",
+                    exc_info=True,
+                )
+                self.sensor_motoru = None
+        self._sensor_adim_no = 1
+        self._sensor_tamamlanan_adimlar: Set[int] = set()
+        self._sensor_budget_bonusu = 0
+        self._sensor_journal: Any = None
+        if _Journal is not None:
+            try:
+                self._sensor_journal = _Journal(CORE_KOK / "journal.jsonl")
+            except Exception:
+                self._sensor_journal = None
+
     def solve_examples(
         self,
         training: Sequence[Dict[str, Any]],
@@ -4027,11 +4207,15 @@ class AssemblyLearner:
     def run(self, minutes: float,
             solution_path: Optional[Path] = None,
             nn_ana=None,
+            nn_asm=None,
             stim_features: Optional[list[float]] = None) -> None:
         """``minutes`` dakika boyunca öğrenme döngüsünü çalıştırır.
 
         nn_ana ve stim_features verildiğinde, beam search araması
         nöral beyin tarafından yönlendirilir (hibrit öğrenme).
+        nn_asm: ASM op ailesi sınıflandırması için ayrı nöral beyin;
+                nn_ana'nın [rest, eat, wander, nest, console] çıkışlarıyla
+                çakışmamalıdır.
         """
         deadline = time.monotonic() + max(0.0, float(minutes)) * 60
         solution_path = solution_path or (self.asm.uzuv_dir / "asm_cozumler.jsonl")
@@ -4044,6 +4228,8 @@ class AssemblyLearner:
         while time.monotonic() < deadline:
             level = self.state.max_level
             cfg = self.curriculum[level]
+            # Donanim sensor keşifi: siradaki kefedilmemis adimi dene.
+            self._sensor_kesif_adim_calistir()
             # max_length'ı mevcut seviyenin geçerli aralığına sıkıştır
             # (kaydedilmiş durumdan gelen eskiler / aşırı değerler için).
             zor_taban = min(ZOR_ESIK, cfg.max_instructions)
@@ -4064,13 +4250,14 @@ class AssemblyLearner:
 
             ctx_fine, ctx_coarse = context_key(task.training, level)
 
-            # Hibrit: nn_ana varsa beam search'ı nöral beyinle yönlendir;
-            # nn_ana yoksa alpha=0 ile sadece WeightTable kullanılır.
+            # Hibrit: nn_asm varsa beam search'ı nöral beyinle yönlendir;
+            # nn_asm yoksa alpha=0 ile sadece WeightTable kullanılır.
+            # nn_ana uyku modu için ayrı tutulur (çakışma önleme).
             blend_weights = NNWeightBlender(
-                self.state.weights, nn_ana,
+                self.state.weights, nn_asm,
                 stim_features or _gorev_ozellik_vektoru(
                     task.training, level, length),
-                alpha=0.6 if nn_ana is not None else 0.0,
+                alpha=0.8 if nn_asm is not None else 0.0,
             )
             solve_weights = blend_weights
 
@@ -4086,6 +4273,12 @@ class AssemblyLearner:
                 result = None
             # BFS çözüm kaydı: gerçek öğrenme için eğitim verisi üret
             if result is not None and result.solved and result.kaynak == "bfs":
+                self._bfs_cozumunu_kaydet(task, level, length, result)
+            if result is None and hasattr(self.solver, "solve_esdeger"):
+                result = self.solver.solve_esdeger(
+                    self.asm, task, level, deadline=deadline,
+                    record_to_brain=True)
+            if result is not None and result.solved and result.kaynak == "esdeger":
                 self._bfs_cozumunu_kaydet(task, level, length, result)
             if result is None:
                 # BFS tüm derinlikleri tüketti ve çözüm bulamadı; görev zor
@@ -4104,26 +4297,33 @@ class AssemblyLearner:
                         self.asm, task, solve_weights, self.rng, level, self.state,
                         record_to_brain=True, deadline=deadline,
                         max_length=self.state.max_length,
-                        budget=SEVIYE_BUTCELERI.get(level, 60000),
+                        budget=SEVIYE_BUTCELERI.get(level, 60000)
+                        + self._sensor_budget_bonusu,
                     )
-            # Dinamik alpha: nn_ana'nın başarı/başarısızlığını kaydet
-            if nn_ana is not None and isinstance(solve_weights, NNWeightBlender):
+                    # Önbellekli programları mutasyona uğratarak dene
+                    if result is not None and not result.solved:
+                        result = self._try_cached_program_mutation(
+                            self.asm, task, level, deadline=deadline
+                        )
+            # Dinamik alpha: nn_asm'ın başarı/başarısızlığını kaydet
+            if result is not None and nn_asm is not None and isinstance(solve_weights, NNWeightBlender):
                 solve_weights.report_result(result.solved)
-            solved_families = (
-                [family for code in (result.program or [])
-                 if (family := _family_of(code)) is not None]
-                if result.solved else []
-            )
+            solved_families = []
+            if result is not None and result.solved:
+                solved_families = [
+                    family for code in (result.program or [])
+                    if (family := _family_of(code)) is not None
+                ]
             # Başarısız arama dalları güvenilir negatif örnek değildir. Yalnız
             # doğrulanmış çözümden gelen görev düzeyindeki kanıtı kaydet.
-            if result.solved:
+            if result is not None and result.solved:
                 evidence = _verified_family_evidence(result)
                 self.state.weights.record_attempts(ctx_fine, evidence)
                 self.state.weights.record_attempts(ctx_coarse, evidence)
 
-                # ---------- Geri besleme: asm_ogren başarılarını nn_ana'ya öğret ----------
+                # ---------- Geri besleme: asm_ogren başarılarını nn_asm'a öğret ----------
                 # Döngüyü kapat: "bu fiziksel durumda bu op ailesi işe yaradı"
-                if nn_ana is not None and stim_features is not None:
+                if nn_asm is not None and stim_features is not None:
                     _v = [max(0.0, min(1.0, float(x))) for x in stim_features[:48]]
                     while len(_v) < 48:
                         _v.append(0.0)
@@ -4139,10 +4339,10 @@ class AssemblyLearner:
                         _hedef[_idx] = 1.0
                     # Sönümlü momentum nedeniyle 3 tekrarlı pekiştirme daha hızlı öğretir
                     for _ in range(3):
-                        nn_ana.öğren(_v, _hedef, diske_yaz=False)
-                    self._nn_ana_teach_count = getattr(self, "_nn_ana_teach_count", 0) + 1
-                    if self._nn_ana_teach_count % 10 == 0:
-                        nn_ana.kaydet()
+                        nn_asm.öğren(_v, _hedef, diske_yaz=False)
+                    self._nn_asm_teach_count = getattr(self, "_nn_asm_teach_count", 0) + 1
+                    if self._nn_asm_teach_count % 10 == 0:
+                        nn_asm.kaydet()
             self.state.total_tasks += 1
             # Program uzunluğunu son 10 göreve göre uyarla: başarılıysa tam
             # müfredat uzunluğuna, düşük başarıysa daha kısa (ama en az 2
@@ -4159,23 +4359,24 @@ class AssemblyLearner:
             elif (basari10 < 0.3
                   and self.state.max_length > min(ZOR_ESIK, cfg.max_instructions)):
                 self.state.max_length -= 1
-            self.state.history.append({
-                "seviye": level,
-                "uzunluk": length,
-                "cozuldu": result.solved,
-                "deneme": result.attempts,
-                "emu_yanilgi": result.emulator_mismatch,
-                "cozum_uzunluk": len(result.program) if result.program else None,
-                "kaynak": getattr(result, "kaynak", "beam"),
-            })
+            if result is not None:
+                self.state.history.append({
+                    "seviye": level,
+                    "uzunluk": length,
+                    "cozuldu": result.solved,
+                    "deneme": result.attempts,
+                    "emu_yanilgi": result.emulator_mismatch,
+                    "cozum_uzunluk": len(result.program) if result.program else None,
+                    "kaynak": getattr(result, "kaynak", "beam"),
+                })
 
-            if result.solved:
-                with open(solution_path, "a", encoding="utf-8") as fh:
-                    fh.write(json.dumps({
-                        "t": time.time(), "program": result.program,
-                        "seviye": level, "uzunluk": length,
-                        "deneme": result.attempts,
-                    }, ensure_ascii=False) + "\n")
+                if result.solved:
+                    with open(solution_path, "a", encoding="utf-8") as fh:
+                        fh.write(json.dumps({
+                            "t": time.time(), "program": result.program,
+                            "seviye": level, "uzunluk": length,
+                            "deneme": result.attempts,
+                        }, ensure_ascii=False) + "\n")
 
             # Müfredat ileri / geri dönüş: düşük başarı seviyeyi düşürür,
             # yüksek başarı raisesır. Böylece orgama zor bir seviyede
@@ -4210,10 +4411,83 @@ class AssemblyLearner:
             self.asm.log("asm_ogren", gorev=self.state.total_tasks,
                          maks_seviye=self.state.max_level)
 
+    def _sensor_kesif_adim_calistir(self) -> None:
+        """Siradaki kefedilmemis sensor keisf adimini calistirir.
+
+        Bir dongude en fazla bir adim ilerler (derleme/calistirma maliyeti
+        nedeniyle). Zaten kefedilmis adimlar tekrar kefedilmez.
+        """
+        if self.sensor_motoru is None:
+            return
+        for adim in KEISF_AKISI.get("adimlar", []):
+            adim_no = int(adim["adim_no"])
+            if adim_no in self._sensor_tamamlanan_adimlar:
+                continue
+            if f"adim{adim_no}" in (self.sensor_motoru.kefedilen_sensorler or {}):
+                self._sensor_tamamlanan_adimlar.add(adim_no)
+                continue
+            sensor_yolu = (
+                "/sys/class/thermal/" if adim_no == 1 else TERMAL_SENSOR_YOLU
+            )
+            try:
+                sonuc = self.sensor_motoru.kesfet(
+                    adim_no, sensor_yolu=sensor_yolu, dogrula=True
+                )
+            except Exception:
+                logger.exception("sensor keisf adimi %d basarisiz", adim_no)
+                return
+            if sonuc.get("basarili"):
+                self._sensor_keisf_basarili_uygula(adim_no, sonuc, sensor_yolu)
+                self._sensor_tamamlanan_adimlar.add(adim_no)
+            # Siradaki adimi bir sonraki donguye birak.
+            break
+
+    def _sensor_keisf_basarili_uygula(
+        self, adim_no: int, sonuc: Dict[str, Any], sensor_yolu: str
+    ) -> None:
+        """Basarili keisf sonrasi: programi hatirla, kapasite bonusu uygula, gunluk yaz."""
+        asm_kodu = (
+            self.sensor_motoru._asm_kodu_yukle(adim_no)
+            if self.sensor_motoru is not None
+            else None
+        )
+        kod_satirlari = asm_kodu.splitlines() if asm_kodu else []
+        baglam = f"sensor_kesif_adim{adim_no}"
+        if kod_satirlari:
+            self.state.remember_program([baglam], kod_satirlari)
+
+        kapasite = sonuc.get("kapasite_artis") or {}
+        beam_bonus = int(kapasite.get("beam_width", 0) or 0)
+        budget_bonus = int(kapasite.get("budget", 0) or 0)
+        if beam_bonus:
+            self.state.max_length += beam_bonus
+        self._sensor_budget_bonusu += budget_bonus
+
+        mesaj = sonuc.get("mesaj") or f"sensor adim {adim_no} kesfedildi"
+        odul = sonuc.get("odul", 0.0)
+        logger.info(
+            "sensor_keisf: %s (adim %d, odul %s, beam_width +%s, budget +%s)",
+            mesaj, adim_no, odul, beam_bonus, budget_bonus,
+        )
+        if self._sensor_journal is not None:
+            try:
+                self._sensor_journal.log(
+                    "sensor_kesif",
+                    adim=adim_no,
+                    mesaj=mesaj,
+                    odul=odul,
+                    beam_width_bonus=beam_bonus,
+                    budget_bonus=budget_bonus,
+                    max_length=self.state.max_length,
+                    sensor_yolu=sensor_yolu,
+                )
+            except Exception:
+                logger.exception("sensor keisf gunlugu yazilamadi")
+
     def _bfs_cozumunu_kaydet(
         self, task: Task, level: int, length: int, result: SolveResult
     ) -> None:
-        if not result.solved or result.kaynak != "bfs" or not result.program:
+        if not result.solved or result.kaynak not in ("bfs", "esdeger") or not result.program:
             return
         ctx_fine, ctx_coarse = context_key(task.training, level)
         self.state.remember_program((ctx_fine, ctx_coarse), result.program)
@@ -4244,6 +4518,90 @@ class AssemblyLearner:
             )
         self.ogretim_modeli = model
         logger.info("ASM öğretim modeli güncellendi: %d örnek", len(model.samples))
+
+    def _mutate_immediate_values(self, program: List[str]) -> List[List[str]]:
+        """Programdaki sabit sayıları (immediate values) farklı değerlerle değiştirir."""
+        import re
+        mutated_programs: List[List[str]] = []
+
+        for idx, line in enumerate(program):
+            # Tüm sayıları bul
+            matches = list(re.finditer(r'\b\d+\b', line))
+
+            for match in matches:
+                original = match.group()
+                val = int(original)
+
+                for new_val in [val + 1, val - 1, val + 2, val - 2, val ^ 1,
+                                val + 5, val - 5, val * 2, val // 2]:
+                    if new_val != val and -1000 <= new_val <= 1000:
+                        new_program = list(program)
+                        new_line = line[:match.start()] + str(new_val) + line[match.end():]
+                        new_program[idx] = new_line
+                        mutated_programs.append(new_program)
+
+        return mutated_programs[:10]  # En fazla 10 varyasyon
+
+    def _try_cached_program_mutation(
+        self,
+        asm: AsmUzuv,
+        task: Task,
+        level: int,
+        deadline: Optional[float] = None,
+    ) -> Optional[SolveResult]:
+        """Önbellekteki programların sabit sayılarını mutasyona uğratarak dene."""
+        if not task or not task.training:
+            return None
+
+        # Context anahtarını bul
+        ctx_fine, ctx_coarse = context_key(task.training, level)
+
+        # Önbellekteki programları al
+        cached_programs: List[List[str]] = []
+        for ctx in [ctx_fine, ctx_coarse]:
+            if ctx in self.state.programs:
+                cached_programs.extend(self.state.programs[ctx])
+
+        if not cached_programs:
+            return None
+
+        registers = self.curriculum[level].registers
+        egitim, sakli = task.training, task.secret
+
+        # Her önbellekli programı dene
+        for program in cached_programs[:10]:  # En fazla 10 program dene
+            # Programdaki sabit sayıları mutasyona uğrat
+            mutated_programs = self._mutate_immediate_values(program)
+
+            for mutated_program in mutated_programs:
+                code = "\n".join(mutated_program)
+
+                # Gerçek makinede doğrula
+                cache: Dict[Tuple[Any, ...], bool] = {}
+                try:
+                    if self._verify_real_all(
+                        asm, code, egitim, registers, cache, deadline,
+                        record_evidence=True
+                    ) and self._verify_real_all(
+                        asm, code, sakli, registers, cache, deadline,
+                        record_evidence=True
+                    ):
+                        # Başarılı!
+                        self.state.remember_program([ctx_fine], list(mutated_program))
+
+                        aileler: Dict[str, int] = {}
+                        for code_line in mutated_program:
+                            prefix = code_line.split(":")[0] if ":" in code_line else code_line.split()[0]
+                            aileler[prefix] = aileler.get(prefix, 0) + 1
+
+                        return SolveResult(
+                            True, list(mutated_program), len(mutated_program), 0,
+                            dict(aileler), dict(aileler), kaynak="mutasyon"
+                        )
+                except Exception:
+                    continue
+
+        return None
 
     def _durum_raporu_uret(self) -> Dict[str, Any]:
         """Öğrenme işçisinin durumundan ana döngüye aktarılacak kopyayı üretir."""

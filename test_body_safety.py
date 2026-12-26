@@ -276,7 +276,8 @@ def test_command_catalog_refresh_runs_in_background(tmp_path, monkeypatch):
     assert any(item[0] == ("komut_katalog_hazir",) for item in events)
 
 
-def test_asm_host_access_verification_is_disabled():
+def test_asm_host_access_verification_is_disabled(monkeypatch):
+    monkeypatch.setenv("ASM_DOGRULA_BEDEN_DEVRE_DISI", "1")
     result = asm_dogrula_beden.dene_beden("syscall")
 
     assert not result["tamam"]

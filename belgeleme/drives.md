@@ -47,5 +47,29 @@ Hiçbir amaç dışarıdan verilmez; doymak ve hayatta kalmak yeterlidir.
 - Ruh hali enerji, açlık, acı, sıkılma ve beden baskısından her tikte yeniden hesaplanır; `act` günlüğüne yazılmadan hemen önce de tazelenir.
 - `state()` ve `mood_etki()` ruh halini hesaplar ancak keşif oranı veya USB bonus zamanlayıcısını değiştirmez.
 - Keşif oranı uyarlaması ve USB bonusunun azalması yalnızca `tick()` sırasında gerçekleşir.
-- Baskın duygu yalnızca mutluluk, korku, güven ve merak arasından seçilir.
+- Baskın duygu yalnızca mutluluk, korku, güven, merak ve yaşam_istegi arasından seçilir.
+
+## Yaşam İsteği (Will to Live)
+
+`yasam_istegi` (0..1) organizmanın devam etme arzusunu modelleştirir:
+
+- **Başlangıç:** 0.5 (nötr)
+- **Her tikte:** hafif azalma (`yasam_istegi_decay = 0.002`)
+- **Enerji yüksekse:** korunur / hafif artar
+- **Enerji kritikse:** daha hızlı azalır
+- **Hedef tamamlandığında:** +0.03 (içsel tatmin)
+- **Ölüm riski yüksekse (>0.70):** -0.02 (korku/endişe)
+- **Değerli miras varsa:** +0.01 * miras_degeri (mirası geçirmek için yaşamak)
+- **Canlanma sonrası:** geçici temkin etkisi, yaşam isteği %10 düşer
+
+**Erişim:**
+- `drives.yasam_istegi_degeri` — güncel değer (0..1)
+- `drives.yasam_istegi_kritik` — < 0.20 ise True (pasifleşme riski)
+- `drives.yasam_istegi_guncelle(delta, neden)` — dışarıdan güncelleme
+
+**Duygu üzerindeki etkisi:**
+- Yaşam isteği düşükse: korku artar, mutluluk azalır, güven düşer
+- Yaşam isteği yüksekse: tersi
+- Düşük yaşam isteği: öğrenme daha temkinli olur (lr/epsilon düşer)
+- Yüksek yaşam isteği: keşif oranı artar (epsilon yükselir)
 

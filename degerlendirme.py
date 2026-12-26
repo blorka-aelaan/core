@@ -40,10 +40,16 @@ sys.path.insert(0, str(ROOT))
 from uzuv.asm_ogren import (  # noqa: E402
     AILELER, CURRICULUM, MASK, REGISTERS, OPS, AssemblyLearner, BeamSearchSolver,
     Emulator, LearningState, NNWeightBlender, Task, TaskGenerator, context_key,
-    _iliski_turu, _gorev_ozellik_vektoru,
+    _iliski_turu, _gorev_ozellik_vektoru, SymbolicFlowPruner,
 )
 from uzuv.asm_uzuv import AsmUzuv  # noqa: E402
 import noral_beyn as noral_beyn_mod  # noqa: E402
+
+# X64DatasetAdapter — SymbolicFlowPruner için sembolik akış kalıpları
+try:
+    from uzuv.x64_dataset_adapter import X64DatasetAdapter  # type: ignore
+except ImportError:  # doğrudan betik olarak çalıştırıldığında
+    from x64_dataset_adapter import X64DatasetAdapter  # type: ignore
 
 SINAV_YOLU = ROOT / "sinav_kumesi.json"
 RAPOR_YOLU = ROOT / "degerlendirme_rapor.json"
@@ -147,7 +153,16 @@ def kosul_coz(asm: AsmUzuv, gorevler: List[Tuple[Dict[str, Any], Task]],
               saniye: float,
               nn_ana=None, stim_features: Optional[list[float]] = None,
               ) -> List[Dict[str, Any]]:
-    solver = BeamSearchSolver(Emulator(), OPS, CURRICULUM)
+    # SymbolicFlowPruner — tam koşulu için akış tabanlı erken budama.
+    # Pruner, BeamSearchSolver içinde zaten destekleniyor; burada tek seferlik
+    # oluşturup solver'a geçiyoruz. Düz/agirlik/nn koşulları pruner'ı
+    # etkilemez (sadece tam koşulu mode="tam" yapar).
+    try:
+        _ds_adapter = X64DatasetAdapter()
+        _pruner = SymbolicFlowPruner(_ds_adapter.get_flows())
+    except Exception:
+        _pruner = None
+    solver = BeamSearchSolver(Emulator(), OPS, CURRICULUM, pruner=_pruner)
     duz = {aile: 1.0 for aile in AILELER}
     satirlar: List[Dict[str, Any]] = []
     ilk_hata = True
@@ -176,8 +191,10 @@ def kosul_coz(asm: AsmUzuv, gorevler: List[Tuple[Dict[str, Any], Task]],
                 sonuc = learner.solver.solve(
                     asm, task,
                     NNWeightBlender(state.weights, nn_ana,
-                                    stim_features or _gorev_ozellik_vektoru(task),
-                                    alpha=0.6),
+                                    stim_features or _gorev_ozellik_vektoru(
+                                        task.training, task.level, task.length
+                                    ),
+                                    alpha=0.8),
                     rng, lv, None,  # state önbelleği yok, sadece NN blend ağırlıkları
                     record_to_brain=False,
                     budget=butce,

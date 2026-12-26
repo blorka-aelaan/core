@@ -77,13 +77,50 @@ organizma "ne öğrenmemişim, keşfettiğimi" sorusuna cevap verir.
 - `kalici_hedefler`
 - `yansima`
 - `durum`
+- `deger_etkisi`
+- `miras_guncelle`
+- `hedef_sistemi_sorgula`
 
 **Özel metodlar:**
 - `__init__`
 - `_hesapla_baglam`
 - `_hesapla_keşif_skoru`
 - `_yeni_hedef_uret`
+- `_deger_yolu`
+- `_deger_yukle`
+- `_deger_kaydet`
 
+## Yeni Özgür Hedefler (2026-12-22)
+
+### KOMUT_OGRENME_BASLIGI ("Tüm Sistem Komutlarını Öğren")
+Komut kataloğundaki her komutu sırasıyla `--help` ile öğrenir. `komut_ogrenme` organı üzerinden ilerleme takip edilir. Seviye: UZUN.
+
+### SISTEM_KONTROLU_BASLIGI ("Sistemi Kontrol Et ve Yönet")
+Öğrenilen komutları çalıştırarak bilgisayarı kendi vücudu gibi yönetir. Komut öğrenme %50'ü geçtiğinde ve yaşam isteği > 0.5 olduğunda aktif olur. Seviye: UZUN.
+
+## Değer Sistemi (Değer Profili ve Mizac)
+
+`zeka/degerler.json` dosyasında saklanır:
+
+**deger_profili:**
+- `hayatta_kalma` (1.0): Hayatta kalmanın önemi
+- `kanit` (0.9): Kanıt/doğruluk önemi
+- `kesif` (0.35): Keşif önemi
+- `otonomi` (0.6): Otonomi önemi
+
+**mizac:**
+- `temkin` (0.35): Temkinli davranış
+- `merak` (0.35): Merak duygusu
+- `sebat` (0.5): Sebat/kararlılık
+
+Değerler deneyimle şekillenir: `oz_biyografi.py`'deki `deger_ayarlari()` metodu journal'i tarayarak delta önerileri üretir ve `lr=0.01` ile uygulanır.
+
+## Ölüm Bilinci
+
+`olum_risk_sinyali()` fonksiyonu (miras.py) enerji, açlık, acı ve yaş oranına göre 0..1 arası ölüm riski hesaplar. Risk yüksekse:
+- Hayatta kalma hedefleri daha ciddi alınır
+- Keşif ve sosyal hedefler cezalandırılır
+- Yaşam isteği azalır
 
 ## Fonksiyonlar (Functions)
 

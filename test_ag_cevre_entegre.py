@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """ag_cevre ↔ ag_beyin ↔ noral_beyn ↔ decision entegrasyon testleri (sahte araçlarla)."""
 
+import atexit
 import json
 import os
 import random
@@ -11,8 +12,21 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import zeka  # noqa: E402
 
+# zeka.KOK/KLASOR'u geçici dizine yönlendir (gerçek zeka/ klasörüne yazılmasın)
+# Test oturumu sonunda eski değerler geri yüklenir (test izolasyonu için).
+_ORI_KOK = zeka.KOK
+_ORI_KLASOR = zeka.KLASOR
+
+
+def _restore_zeka():
+    zeka.KOK = _ORI_KOK
+    zeka.KLASOR = _ORI_KLASOR
+
+
+atexit.register(_restore_zeka)
+
 _GECICI = tempfile.mkdtemp(prefix="cevre_entegre_")
-zeka.KOK = zeka.KLASOR = Path(_GECICI)          # nn_*.json gerçek zeka/ klasörüne yazılmasın
+zeka.KOK = zeka.KLASOR = Path(_GECICI)
 Path(_GECICI).mkdir(exist_ok=True)
 
 import ag_beyin as agb  # noqa: E402

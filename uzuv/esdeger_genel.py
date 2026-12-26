@@ -20,6 +20,7 @@ BAYRAK = ("ZF", "CF", "OF")
 # indeksler; rsp seviye 3'te geçerli bir yazmaç olduğundan state'te bulunmalı (yoksa KeyError).
 RSP0 = 0x7FFF
 FLAG_AILE = ("cmp:rr", "test:rr")
+BELLEK_AILE = ("mov:[ra]-rb", "mov:[rb]-ra", "add:ra-[rb]", "add:[ra]-rb", "sub:ra-[rb]", "sub:[ra]-rb", "xor:ra-[rb]", "xor:[ra]-rb", "and:ra-[rb]", "and:[ra]-rb", "or:ra-[rb]", "or:[ra]-rb")
 
 
 def _bellek_op_mu(op) -> bool:
@@ -221,6 +222,14 @@ def _coz_faz(task, pr: Problem, maks_derinlik, bitis, kabul):
                         continue
                     gorulen.add(h)
                     p = prog + (k,)
+                    # Ara derinlikte de çözüm kontrolü: 1-2 komutla çözülebilen
+                    # görevler son katmana no-op eklenmedikçe yakalanabiliyor.
+                    if tutuyor(ns):
+                        if kabul is not None and not kabul([ops[i] for i in p]):
+                            sahte += 1
+                            continue
+                        return dict(bulundu=(derinlik, p), katman_boyut=katman_boyut + [len(yeni)],
+                                    degerlendirme=degerlendirme, sahte=sahte, zaman_asimi=False)
                     yeni.append((ns, p))
         katman_boyut.append(len(yeni) if not son else 0)
         katman = yeni

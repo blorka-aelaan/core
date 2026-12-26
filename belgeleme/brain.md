@@ -27,6 +27,17 @@ Faz 1 genişlemeleri:
 Beyin bedenin bir parçasıdır: 10 tikte bir ve kapanışta atomik olarak
 brain.json'a yazılır (tmp + rename); doğuşta oradan yüklenir.
 
+## Yaşam İsteği ve Duygu Etkisi
+
+`update_dynamic_params()` içinde `drives.mood_etki()` çağrısıyla yaşam isteği ve duygular lr/epsilon üzerinde etkilidir:
+
+- Yaşam isteği düşük (<0.3): lr %20, epsilon %15 düşer (daha temkinli)
+- Yaşam isteği yüksek (>0.7): epsilon %10 artar (daha çok keşfet)
+- Korku > 0.6: lr %25, epsilon %20 düşer
+- Mutluluk > 0.7: lr %15, epsilon %15 düşer
+- Merak > 0.6: epsilon %20 artar
+- Güven < 0.3: epsilon %15 artar
+
 ## Sınıflar (Classes)
 
 ### Brain

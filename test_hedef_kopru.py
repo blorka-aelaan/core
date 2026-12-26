@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Öz hedef → komut seçimi köprüsü testleri."""
 
+import atexit
 import json
 import sys
 import tempfile
@@ -9,6 +10,18 @@ from types import SimpleNamespace
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import zeka  # noqa: E402
+
+# zeka.KOK/KLASOR'u geçici dizine yönlendir; oturum sonunda geri yükle.
+_ORI_KOK = zeka.KOK
+_ORI_KLASOR = zeka.KLASOR
+
+
+def _restore_zeka_kopru():
+    zeka.KOK = _ORI_KOK
+    zeka.KLASOR = _ORI_KLASOR
+
+
+atexit.register(_restore_zeka_kopru)
 
 _T = Path(tempfile.mkdtemp(prefix="kopru_"))
 zeka.KOK = zeka.KLASOR = _T                    # nn_*.json gerçek zeka/ klasörüne yazılmasın
@@ -91,7 +104,10 @@ def test_kendi_plan_biasi_sadece_izinli_plan_komutlarini_destekler():
         10,
     )
 
-    assert abs(k.komut_bias("asm_ogren")["bias"] - asm_baslangic - 0.025) < 1e-5
+    # Plan bias: azami × PLAN_BIAS_ORANI × PLAN_SOGUMU_DOLDU_CARPAN
+    # 0.10 × 0.25 × 3.0 = 0.075, ancak azami (0.10) ile sınırlı
+    expected_asm = min(0.10, asm_baslangic + 0.075)
+    assert abs(k.komut_bias("asm_ogren")["bias"] - expected_asm) < 1e-5
     assert k.komut_bias("guvenli_mod")["bias"] == guvenli_baslangic
     assert k.komut_bias("shell")["bias"] == shell_baslangic == 0.0
     assert "plan:%s" % hid in k.komut_bias("asm_ogren")["etkenler"]
@@ -262,6 +278,42 @@ def test_decision_sec_bildirir_ve_gunluklar():
     assert "beden:+1.00" in ol[0]["etkenler"]
     assert k.secim_sayilari["asm_ogren"] == 1                       # soğuma başladı
     assert k.komut_bias("asm_ogren")["bias"] == 0.0 and ncek > 0
+
+
+def test_ureme_esigi_veto_cocuk_olustur():
+    # Beden seviyesi %50'nin altinda → cocuk_olustur veto alir
+    k, _, _ = kopru_kur({"tohum_beden": 0.3})
+    b = k.komut_bias("cocuk_olustur")
+    assert b["bias"] < 0.0, b
+    assert any("ureme_esigi:veto" in e for e in b["etkenler"]), b["etkenler"]
+
+    # Beden seviyesi %50'nin üstünde → veto yok
+    k2, _, _ = kopru_kur({"tohum_beden": 0.8})
+    b2 = k2.komut_bias("cocuk_olustur")
+    assert not any("ureme_esigi:veto" in e for e in b2["etkenler"]), b2["etkenler"]
+
+    # Olcum yok (bayat) → veto yok
+    k3, _, _ = kopru_kur({}, taze=False)
+    b3 = k3.komut_bias("cocuk_olustur")
+    assert not any("ureme_esigi:veto" in e for e in b3["etkenler"]), b3["etkenler"]
+
+
+def test_ureme_itici_bias_cocuk_olustur():
+    # tohum_ureme orta seviyede → aciliyet = 1 - 0.5 = 0.5 → pozitif bias
+    k, _, _ = kopru_kur({"tohum_ureme": 0.5, "tohum_beden": 0.8})
+    b = k.komut_bias("cocuk_olustur")
+    assert b["bias"] > 0.0, b
+    assert any("ureme:+0.50" in e for e in b["etkenler"]), b["etkenler"]
+
+    # tohum_ureme düşük → aciliyet daha yüksek (1-0.1=0.9) → daha yüksek bias
+    k2, _, _ = kopru_kur({"tohum_ureme": 0.1})
+    b2 = k2.komut_bias("cocuk_olustur")
+    assert b2["bias"] > b["bias"], (b2, b)
+
+    # tohum_ureme yok → bilinmeyen aciliyet (0.4) → küçük bias
+    k3, _, _ = kopru_kur({})
+    b3 = k3.komut_bias("cocuk_olustur")
+    assert abs(b3["bias"] - 0.04) < 1e-4, b3  # BILINMEYEN_ACILIYET * azami_bias = 0.4 * 0.10
 
 
 def test_decision_kopru_olmadan_ve_hatada_calisir():

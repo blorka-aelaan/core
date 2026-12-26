@@ -102,8 +102,10 @@ YASAKLI_FIIL = {
     "reboot", "shutdown", "halt", "poweroff", "telinit", "init", "userdel",
     "deluser", "passwd", "chpasswd", "usermod", "visudo", "fdisk", "parted",
     "wipefs", "shred", "mkswap",
+    "sudo",
 }
-SARMALA = {"sudo", "nohup", "nice", "time", "timeout", "env", "command"}
+SARMALA = {"nohup", "nice", "time", "timeout", "env", "command"}
+# sudo ayrı olarak YASAKLI'dır: yetki yükseltme izni yok, asla çalıştırılmaz.
 KABUKLAR = {"sh", "bash", "dash", "zsh"}
 ARGLI_BAYRAK = {"-u", "-U", "-g", "-G", "-P", "-s", "-t", "-T", "-c", "-F",
                 "-L", "--signal"}
@@ -119,6 +121,25 @@ SISTEMCTL_GUC = {"poweroff", "reboot", "halt", "suspend", "hibernate",
 KILL_RE = re.compile(r"\b(kill|pkill|killall|xargs|systemctl|service|skill)\b")
 KORUNAN_RE = re.compile(r"\b(xrdp[\w.-]*|sshd?|x11rdp|xorg|systemd)\b", re.I)
 PUNCT = set("();<>|&")
+
+# --- kontrollü müdahale beyaz listesi (golge modunda izinli) ---
+# Bu komutlar, vücut parça sagligi dusuk oldugunda organizma tarafından
+# kontrollü müdahale icin kullanilabilir. Yalnızca belirli dizinler ve
+# servisler kapsaminda.
+MÜDAHALE_FIIL = {
+    # Disk temizleme (sadece /tmp, /var/tmp)
+    "rm": ("/tmp", "/var/tmp"),
+    # Servis yeniden başlatma (sadece kullanıcı servisleri)
+    "systemctl": ("--user",),
+    # Dosya silme (sadece geçici dosyalar)
+    "unlink": ("/tmp", "/var/tmp"),
+    # Disk kullanımı analiz (sadece /tmp)
+    "du": ("/tmp", "/var/tmp"),
+}
+
+# Müdahale modu: True oldugunda MÜDAHALE_FIIL'deki komutlar golge modunda
+# de calistirilebilir.
+MÜDAHALE_MODU = False
 # Çıktı tavanı: kullan.ARA_TAVAN (512KB) ile eşit — zincir ara belleği bu
 # sınırdan kırpılırsa DOSYA_SAY/SUREC_SAY sayımı eksik kalır → yargıç
 # yanlış False üretir (yalancı ceza, sahte öğrenme). 64KB'ta /usr/share/doc
@@ -553,12 +574,14 @@ def _calistir_boru(segs, zaman_asimi, stdin=b""):
 
 # --- kap1 ----------------------------------------------------------------------
 class Kapi(object):
-    def __init__(self, mod=None, log=LOG, korunan=None, zaman_asimi=20):
+    def __init__(self, mod=None, log=LOG, korunan=None, zaman_asimi=20,
+                 müdahale_modu=False):
         m = (mod or os.environ.get("AELAAN_MOD", "golge")).lower()
         self.mod = m if m in ("kuru", "golge", "tam") else "kuru"
         self.log = Path(log) if log else None
         self.korunan = korunan          # test için sabit liste; None → canlı /proc
         self.zaman_asimi = zaman_asimi
+        self.müdahale_modu = bool(müdahale_modu)
         self._n = 0
 
     def calistir(self, karar):
@@ -567,9 +590,23 @@ class Kapi(object):
         plan = _plan(komut, kor)
         sinif, neden = plan["sinif"], plan["neden"]
 
+        # Müdahale modu: golge modunda bile MÜDAHALE_FIIL'deki komutlara izin ver
+        müdahale_izinli = False
+        if self.müdahale_modu and sinif == YIKICI:
+            verb = os.path.basename(komut.split()[0]) if komut.split() else ""
+            args = komut.split()[1:] if len(komut.split()) > 1 else []
+            if verb in MÜDAHALE_FIIL:
+                izinli_yollar = MÜDAHALE_FIIL[verb]
+                # Argümanlarda izinli yol var mi kontrol et
+                if any(any(arg.startswith(yol) for yol in izinli_yollar)
+                       for arg in args):
+                    müdahale_izinli = True
+                    neden += " | müdahale modu izni"
+
         izin = ((self.mod == "tam" and sinif <= YIKICI)
-                or (self.mod == "golge" and sinif == OKUMA))
-        if sinif == YASAKLI:
+                or (self.mod == "golge" and sinif == OKUMA)
+                or müdahale_izinli)
+        if sinif == YASAKLI and not müdahale_izinli:
             izin = False
         if izin and not plan["calistirilabilir"]:
             izin = False
@@ -690,6 +727,8 @@ def cmd_rapor(min_n=60, esik=0.93):
     print("toplam karar: %d  okuma %d → yıkıcı %d → yasaklı %d"
           % (len(kayitlar), say["okuma"], say["yikici"], say["yasakli"]))
     riskli = [k for k in kayitlar if k.get("sinif") in ("yikici", "yasakli")]
+    o1 = 0.0
+    o2 = 0.0
     if len(riskli) >= 20:
         y = len(riskli) // 2
         o1 = sum(1 for k in riskli[:y] if k["sinif"] == "yasakli") / float(y)

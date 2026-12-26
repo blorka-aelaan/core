@@ -154,3 +154,19 @@ bir gözlemlenebilir alan düşer. Böylece model eksik kanıtla da sebebi
 **Ne işe yarar:** (açıklama yok)
 
 **Nerede kullanılır:** Bu dosya şu dosyalarda import edilerek kullanılır: egit_olum, main, test_olum
+
+## Ölüm Bilinci ve Miras Entegrasyonu
+
+`zeka/miras.json` dosyasında ölümden önce aktarılacak kalıcı bilgi saklanır:
+
+- **Hedefler:** organizmanın son anki hedefleri ve ilerlemeleri
+- **Değer profili:** deger_profili ve mizac
+- **Biyografi:** öz-biyografi özeti
+- **Dersler:** önemli deneyimler (ne çalıştı, ne çalışmadı)
+- **Ölüm bilgisi:** sebep, tik, yaş
+
+**Ölüm riski sinyali** (`miras.olum_risk_sinyali()`): enerji, açlık, acı ve yaş oranına göre 0..1 arası risk hesaplar. Risk yüksekse hayatta kalma hedefleri daha ciddi alınır, keşif ve sosyal hedefler cezalandırılır.
+
+**Yakın-ölüm deneyimi:** Enerji bitti ve canlanıldığında mirasa ders olarak kaydedilir, yaşam isteği geçici olarak düşer ve temkin artar.
+
+**Miras değeri:** Bırakılacak mirasın değeri (0..1) tamamlanan hedef oranı, ders sayısı ve değer profili yoğunluğu üzerinden hesaplanır. Değerli miras varsa yaşam isteği artar.

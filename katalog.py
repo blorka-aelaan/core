@@ -21,6 +21,7 @@ import json
 import os
 import sqlite3
 import time
+from typing import Any, Dict, List, Optional, Tuple
 
 SEMA = (
     """CREATE TABLE IF NOT EXISTS klasor (
@@ -36,6 +37,11 @@ SEMA = (
     "ALTER TABLE dosya ADD COLUMN x INTEGER DEFAULT 0",
     "ALTER TABLE dosya ADD COLUMN shebang TEXT DEFAULT ''",
     "ALTER TABLE dosya ADD COLUMN tur TEXT DEFAULT ''",
+    # Faz 4: dosya silindiğinde 'silindi' işareti (katalog kör noktası önleme)
+    "ALTER TABLE dosya ADD COLUMN durum TEXT DEFAULT 'ok'",
+    # Faz 5: komut katalogu entegrasyonu (komut_tara.py'den gelen komutlar)
+    "ALTER TABLE dosya ADD COLUMN aciklama TEXT DEFAULT ''",
+    "ALTER TABLE dosya ADD COLUMN paketler TEXT DEFAULT ''",
     # Faz 3b: "0 dosya" ile "okunamadı" AYRI bilgilerdir. Erişilemeyen bir
     # dizin tarandı sayılırsa katalog kendi kör noktasının farkında olmaz.
     "ALTER TABLE klasor ADD COLUMN durum TEXT DEFAULT 'ok'",
@@ -228,6 +234,328 @@ class Katalog:
                 "OR yol LIKE '%Permission denied%'")
             self.db.commit()
         return silinen
+
+    # ---------- arama sorguları ----------
+
+    def dosya_bul(self, uzanti: Optional[str] = None,
+                  min_boyut: Optional[int] = None,
+                  max_boyut: Optional[int] = None,
+                  klasor: Optional[str] = None,
+                  durum: Optional[str] = None,
+                  limit: int = 100) -> List[Tuple[str, str, str, int, float]]:
+        """Katalogda dosya ara. Sorgular SQL'de yapılır, Python'da değil.
+
+        Döner: [(yol, ad, uzanti, boyut, mtime), ...] boyuta göre azalan.
+        """
+        sql = ("SELECT d.yol, d.ad, d.uzanti, d.boyut, d.mtime "
+               "FROM dosya d WHERE 1=1")
+        params: List[Any] = []
+        if uzanti is not None:
+            sql += " AND d.uzanti = ?"
+            params.append(uzanti)
+        if min_boyut is not None:
+            sql += " AND d.boyut >= ?"
+            params.append(min_boyut)
+        if max_boyut is not None:
+            sql += " AND d.boyut <= ?"
+            params.append(max_boyut)
+        if klasor is not None:
+            sql += " AND d.klasor = ?"
+            params.append(klasor)
+        if durum is not None:
+            sql += " AND d.tur = ?"
+            params.append(durum)
+        sql += " ORDER BY d.boyut DESC LIMIT ?"
+        params.append(limit)
+        return self.db.execute(sql, params).fetchall()
+
+    def klasor_bul(self, ad_icerir: Optional[str] = None,
+                   durum: Optional[str] = None,
+                   min_dosya: Optional[int] = None,
+                   max_derinlik: Optional[int] = None,
+                   limit: int = 100) -> List[Tuple[str, str, int, int, int, str]]:
+        """Katalogda klasör ara.
+
+        Döner: [(yol, ad, derinlik, dosya, karakter, durum), ...]
+        """
+        sql = ("SELECT k.yol, k.ad, k.derinlik, k.dosya, k.karakter, k.durum "
+               "FROM klasor k WHERE 1=1")
+        params: List[Any] = []
+        if ad_icerir is not None:
+            sql += " AND k.ad LIKE ?"
+            params.append("%" + ad_icerir + "%")
+        if durum is not None:
+            sql += " AND k.durum = ?"
+            params.append(durum)
+        if min_dosya is not None:
+            sql += " AND k.dosya >= ?"
+            params.append(min_dosya)
+        if max_derinlik is not None:
+            sql += " AND k.derinlik <= ?"
+            params.append(max_derinlik)
+        sql += " ORDER BY k.dosya DESC LIMIT ?"
+        params.append(limit)
+        return self.db.execute(sql, params).fetchall()
+
+    def son_degistirilen(self, tablo: str = "dosya", limit: int = 50
+                         ) -> List[Tuple[str, float]]:
+        """Son değiştirilen kayıtları döner.
+
+        `tablo`: "dosya" veya "klasor".
+        """
+        if tablo not in ("dosya", "klasor"):
+            raise ValueError("tablo 'dosya' veya 'klasor' olmalı")
+        sutun = "son" if tablo == "dosya" else "son"
+        return self.db.execute(
+            f"SELECT yol, {sutun} FROM {tablo} ORDER BY {sutun} DESC LIMIT ?",
+            (limit,)).fetchall()
+
+    def en_buyuk_dosyalar(self, limit: int = 10) -> List[Tuple[str, str, int]]:
+        """En büyük dosyaları döner: [(yol, ad, boyut), ...]"""
+        return self.db.execute(
+            "SELECT yol, ad, boyut FROM dosya ORDER BY boyut DESC LIMIT ?",
+            (limit,)).fetchall()
+
+    # ---------- boyut yönetimi ----------
+
+    def _boyut_kontrol_et(self, max_satir: int = 50_000) -> int:
+        """Katalog boyutunu kontrol eder, aşımda en eski kayıtları temizler.
+
+        `max_satir`: klasör + dosya toplamı için üst sınır.
+        Döner: silinen kayıt sayısı.
+        """
+        n_dosya = self.dosya_sayisi()
+        n_klasor = self.klasor_sayisi()
+        toplam = n_dosya + n_klasor
+        if toplam <= max_satir:
+            return 0
+        fazlalik = toplam - max_satir
+        silinen = 0
+        # Önce dosyalar: en az kullanılan (sayac), eşitlikte en eski (son)
+        cur = self.db.execute(
+            "SELECT yol FROM dosya ORDER BY sayac ASC, son ASC LIMIT ?",
+            (fazlalik,))
+        for (yol,) in cur.fetchall():
+            self.db.execute("DELETE FROM dosya WHERE yol=?", (yol,))
+            silinen += 1
+        self.db.commit()
+        return silinen
+
+    # ---------- tazeleme ----------
+
+    def tazele(self, klasor_yolu: Optional[str] = None,
+               max_kontrol: int = 5000) -> Dict[str, Any]:
+        """Katalogdaki kayıtları diskle karşılaştırır ve günceller.
+
+        Her dosya/klasör için:
+          * Diskte yoksa → `durum='silindi'` olarak işaretler (silmez)
+          * Diskte varsa ve mtime/boyut değiştiyse → boyut/mtime/son günceller
+          * Diskte varsa ve değişmemişse → dokunmaz
+
+        `klasor_yolu` verildiğinde yalnızca o klasör altındaki kayıtlar
+        kontrol edilir; yoksa tüm katalog taranır (max_kontrol ile sınırlı).
+
+        Döner: {"kontrol_edilen": int, "degisen": int, "silindi": int,
+                "yeni": int, "hata": int}
+        """
+        import os as _os
+
+        kontrol_edilen = 0
+        degisen = 0
+        silindi = 0
+        yeni = 0
+        hata = 0
+        simdi = self.saat()
+
+        # Kontrol edilecek dosyaları topla
+        if klasor_yolu is not None:
+            klasor_yolu = norm(klasor_yolu)
+            dosya_satir = self.db.execute(
+                "SELECT yol, boyut, mtime FROM dosya WHERE klasor = ?",
+                (klasor_yolu,)).fetchall()
+            klasor_satir = self.db.execute(
+                "SELECT yol FROM klasor WHERE yol = ? OR yol LIKE ?",
+                (klasor_yolu, klasor_yolu + "/%")).fetchall()
+        else:
+            dosya_satir = self.db.execute(
+                "SELECT yol, boyut, mtime FROM dosya LIMIT ?",
+                (max_kontrol,)).fetchall()
+            klasor_satir = self.db.execute(
+                "SELECT yol FROM klasor LIMIT ?",
+                (max_kontrol,)).fetchall()
+
+        # Dosyaları kontrol et
+        for yol, eskiboyut, eskimtime in dosya_satir:
+            kontrol_edilen += 1
+            try:
+                st = _os.stat(yol)
+            except FileNotFoundError:
+                self.db.execute(
+                    "UPDATE dosya SET durum='silindi' WHERE yol=?", (yol,))
+                silindi += 1
+                continue
+            except OSError:
+                hata += 1
+                continue
+
+            boyut = st.st_size
+            mtime = st.st_mtime
+            if boyut != eskiboyut or abs(mtime - (eskimtime or 0)) > 1.0:
+                self.db.execute(
+                    """UPDATE dosya SET boyut=?, mtime=?, son=?,
+                       durum='ok' WHERE yol=?""",
+                    (boyut, mtime, simdi, yol))
+                degisen += 1
+
+        # Klasörleri kontrol et
+        for yol in (k[0] for k in klasor_satir):
+            kontrol_edilen += 1
+            try:
+                girisler = _os.listdir(yol)
+            except FileNotFoundError:
+                self.db.execute(
+                    "UPDATE klasor SET durum='silindi' WHERE yol=?",
+                    (yol,))
+                silindi += 1
+                continue
+            except OSError:
+                hata += 1
+                continue
+
+            dosya_sayisi = 0
+            karakter = 0
+            try:
+                for ad in girisler:
+                    p = _os.path.join(yol, ad)
+                    try:
+                        if not _os.path.islink(p) and _os.path.isfile(p):
+                            dosya_sayisi += 1
+                            karakter += _os.path.getsize(p)
+                    except OSError:
+                        continue
+            except OSError:
+                hata += 1
+                continue
+
+            self.db.execute(
+                """UPDATE klasor SET dosya=?, karakter=?, son=?,
+                   durum='ok' WHERE yol=?""",
+                (dosya_sayisi, karakter, simdi, yol))
+            degisen += 1
+
+        self.db.commit()
+        return {
+            "kontrol_edilen": kontrol_edilen,
+            "degisen": degisen,
+            "silindi": silindi,
+            "yeni": yeni,
+            "hata": hata,
+        }
+
+    # ---------- komut katalogu entegrasyonu ----------
+
+    def komut_yaz(self, komut_ad: str, yol: str, aciklama: Optional[str] = None,
+                  paketler: Optional[List[str]] = None,
+                  mod: str = "", x: int = 0, shebang: str = "") -> bool:
+        """Bir komutu katalog dosya tablosuna yazar (tur='komut').
+
+        Aynı komut zaten varsa günceller. `tur='komut'` ile dosya
+        kayıtlarından ayırt edilebilir.
+
+        Döner: True (yeni eklendi) veya False (güncellendi).
+        """
+        yol = norm(yol)
+        if not yol:
+            return False
+        ad = yol.rsplit("/", 1)[-1]
+        klasor = yol.rsplit("/", 1)[0] or "/"
+        uz = uzanti(ad)
+        t = self.saat()
+        try:
+            st = os.stat(yol)
+            boyut = st.st_size
+            mtime = st.st_mtime
+        except OSError:
+            boyut = 0
+            mtime = t
+
+        once = self.dosya_sayisi()
+        self.db.execute(
+            """INSERT INTO dosya(yol,klasor,ad,uzanti,boyut,mtime,
+                                  ilk,son,sayac,mod,x,shebang,tur,durum,
+                                  aciklama,paketler)
+               VALUES(?,?,?,?,?,?,?,?,1,?,?,?,?,'ok',?,?)
+               ON CONFLICT(yol) DO UPDATE SET
+                 ad=excluded.ad, uzanti=excluded.uzanti,
+                 boyut=excluded.boyut, mtime=excluded.mtime,
+                 son=excluded.son, mod=excluded.mod, x=excluded.x,
+                 shebang=excluded.shebang, tur=excluded.tur,
+                 aciklama=excluded.aciklama,
+                 paketler=excluded.paketler""",
+            (yol, klasor, ad, uz, boyut, mtime, t, t,
+             mod or "", x, shebang, "komut",
+             aciklama or "",
+             ",".join(paketler) if paketler else ""))
+        self.db.commit()
+        return self.dosya_sayisi() > once
+
+    def komutlari_yaz(self, komutlar: Dict[str, Any]) -> Dict[str, int]:
+        """Birden fazla komutu katalog dosya tablosuna yazar.
+
+        `komutlar`: komut_tara.py'den gelen {"komut_adı": {"paths": [...],
+        "description": "...", "packages": [...]}, ...} sözlüğü.
+
+        Döner: {"yeni": int, "guncellenen": int, "toplam": int}
+        """
+        yeni = 0
+        guncellenen = 0
+        for komut_adi, bilgi in komutlar.items():
+            paths = bilgi.get("paths", [])
+            if not paths:
+                continue
+            yol = paths[0]  # İlk path'i kullan
+            aciklama = bilgi.get("description")
+            paketler = bilgi.get("packages", [])
+            once = self.dosya_sayisi()
+            eklendi = self.komut_yaz(komut_adi, yol, aciklama, paketler)
+            if eklendi:
+                yeni += 1
+            else:
+                guncellenen += 1
+        return {"yeni": yeni, "guncellenen": guncellenen,
+                "toplam": yeni + guncellenen}
+
+    def komut_bul(self, komut_adi: str) -> Optional[Tuple[Any, ...]]:
+        """Komut adına göre katalog kaydını döner."""
+        return self.db.execute(
+            "SELECT yol, ad, uzanti, boyut, mtime, mod, x, shebang, tur, "
+            "aciklama, paketler FROM dosya WHERE ad=? AND tur='komut'",
+            (komut_adi,)).fetchone()
+
+    def komutlari_listele(self, limit: int = 100) -> List[Tuple[str, str, str]]:
+        """Tüm komutları listeler: [(yol, ad, aciklama), ...]"""
+        return self.db.execute(
+            "SELECT yol, ad, aciklama FROM dosya WHERE tur='komut' "
+            "ORDER BY ad LIMIT ?", (limit,)).fetchall()
+
+    def komut_dogrula(self, komut_adi: str) -> Optional[Dict[str, Any]]:
+        """Komutun katalogda var olup yürütülebilir olup olmadığını doğrular.
+
+        Döner: {"yol": str, "x": bool, "aciklama": str, "paketler": list}
+        veya None (komut yok veya yürütülebilir değil).
+        """
+        satir = self.db.execute(
+            "SELECT yol, x, aciklama, paketler FROM dosya "
+            "WHERE ad=? AND tur='komut' AND x=1",
+            (komut_adi,)).fetchone()
+        if satir is None:
+            return None
+        return {
+            "yol": satir[0],
+            "x": bool(satir[1]),
+            "aciklama": satir[2] or "",
+            "paketler": satir[3].split(",") if satir[3] else [],
+        }
 
     def dosya_yaz(self, kayitlar, goc=False):
         """(yol, boyut[, mtime, mod]) listesi → yeni dosya sayısı.

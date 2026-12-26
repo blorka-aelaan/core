@@ -25,11 +25,11 @@ def _oz(yol=None):
 def test_tohumlar_gerekceli_ve_miras():
     z = _oz()
     h = z.kalici_hedefler()
-    assert len(h) == 5
+    assert len(h) == 6
     for g in h:
         assert g["kaynak"] == "tohum" and g["miras"] is True
         assert len(g["gerekce"]) >= oh.MIN_GEREKCE and g["durum"] == "aktif"
-    assert z.durum()["kalici"] == {"tohum": 5, "kendi": 0, "aktif": 5}
+    assert z.durum()["kalici"] == {"tohum": 6, "kendi": 0, "aktif": 6}
 
 
 def test_tohum_degisikligi_bekleme_ve_gerekce():
@@ -107,7 +107,7 @@ def test_bozuk_dosya_yedeklenir_ve_cokmez():
         yol = Path(tmp) / "oz_hedef.json"
         yol.write_text("{bozuk json", encoding="utf-8")
         z = _oz(yol)
-        assert len(z.kalici_hedefler()) == 5
+        assert len(z.kalici_hedefler()) == 6
         assert list(Path(tmp).glob("oz_hedef.json.bozuk.*")), "bozuk dosya kanıt olarak saklanmalı"
 
 
@@ -150,7 +150,7 @@ def test_otonom_kendi_hedef_uretimi():
     assert hid is not None
     hedef = next(h for h in z.kalici_hedefler() if h["id"] == hid)
     assert hedef["kaynak"] == "kendi"
-    assert "Assembly" in hedef["baslik"]
+    assert hedef["baslik"] == oh.GUCLENME_BASLIGI
     assert z.otonom_kendi_hedef_uret(150, {"asm": {"hazır": True, "maks_seviye": 2}}) is None
 
 
@@ -161,7 +161,7 @@ def test_otonom_hedef_tehlikede_hayatta_kalma_odakli():
     assert hid is not None
     hedef = next(h for h in z.kalici_hedefler() if h["id"] == hid)
     assert hedef["seviye"] == "ACIL"
-    assert "Hayatta kalma" in hedef["baslik"]
+    assert "Yaşama" in hedef["baslik"]
 
 
 def test_oz_hedef_plani_kanıtla_ilerler_ve_tamamlanir():
@@ -170,7 +170,8 @@ def test_oz_hedef_plani_kanıtla_ilerler_ve_tamamlanir():
         100, {"asm": {"hazır": True, "maks_seviye": 2}}
     )
     hedef = z.kalici.hedefler[hid]
-    assert len(hedef["plan"]) == 3
+    assert hedef["baslik"] == oh.GUCLENME_BASLIGI
+    assert len(hedef["plan"]) == 2  # komut öğrenme + asm seviye, cevre yok
 
     try:
         z.hedef_degistir(
@@ -183,16 +184,15 @@ def test_oz_hedef_plani_kanıtla_ilerler_ve_tamamlanir():
     olaylar = z.kalici.ilerlemeyi_guncelle(
         {"asm": {"maks_seviye": 2}}, tik=102
     )
-    assert len([o for o in olaylar if o.get("adim")]) == 2
     assert hedef["durum"] == "aktif"
-    assert hedef["ilerleme"]["oran"] == 66.7
 
+    # ASM seviye 3'e çıkarsa ve komut_bilinen 15'e ulaştığında tamamlanır
     olaylar = z.kalici.ilerlemeyi_guncelle(
-        {"asm": {"maks_seviye": 3}}, tik=103
+        {"asm": {"maks_seviye": 3}, "beden": {"komut_bilinen": 15, "seviye": 0.5}},
+        tik=103,
     )
     assert any(o.get("durum") == "tamamlandi" for o in olaylar)
     assert hedef["durum"] == "tamamlandi"
-    assert hedef["tamamlanma_kaniti"]["deger"] == 3.0
     assert z.durum()["planlar"][0]["ilerleme"] == 100.0
 
 
@@ -227,8 +227,8 @@ def test_tamamlanan_otonom_hedefden_sonra_yeni_hedef_uretilebilir():
     }}
     hid = z.otonom_kendi_hedef_uret(100, bilgi, now=now)
     hedef = z.kalici.hedefler[hid]
-    assert hedef["baslik"] == oh.BECERI_BASLIGI
-    assert len(hedef["plan"]) == 7
+    assert hedef["baslik"] == oh.GUCLENME_BASLIGI
+    assert len(hedef["plan"]) == 2  # komut öğrenme + asm seviye
     z.kalici.ilerlemeyi_guncelle({
         "asm": {
             "primtik": 15,
@@ -241,12 +241,14 @@ def test_tamamlanan_otonom_hedefden_sonra_yeni_hedef_uretilebilir():
     assert hedef["durum"] == "aktif"
     z.kalici.ilerlemeyi_guncelle({
         "asm": {
+            "maks_seviye": 3,
             "primtik": 15,
             "durum": {
                 "toplam_gorev": 55,
                 "bilgilendirici_ornek_sayisi": 5,
             },
-        }
+        },
+        "beden": {"komut_bilinen": 15, "seviye": 0.5},
     }, tik=102)
     assert hedef["durum"] == "tamamlandi"
 
@@ -254,8 +256,7 @@ def test_tamamlanan_otonom_hedefden_sonra_yeni_hedef_uretilebilir():
         200, bilgi, now=now + oh.OTONOM_HEDEF_ARALIGI_TIK * oh.ZAMAN_TIKI_SN
     )
     assert yeni_hid != hid
-    assert z.kalici.hedefler[yeni_hid]["baslik"] == oh.BECERI_BASLIGI
-    assert z.kalici.hedefler[yeni_hid]["basari_olcutu"]["target"] == 15.0
+    assert z.kalici.hedefler[yeni_hid]["baslik"] == oh.GUCLENME_BASLIGI
 
 
 def test_eski_asm_istatistigi_ile_hedef_plani_uyumlu_kalir():
@@ -265,7 +266,7 @@ def test_eski_asm_istatistigi_ile_hedef_plani_uyumlu_kalir():
     )
     hedef = z.kalici.hedefler[hid]
 
-    assert len(hedef["plan"]) == 5
+    assert len(hedef["plan"]) == 2  # komut öğrenme + asm seviye (cevre yok)
     assert all(
         not adim["metric"].startswith("asm.durum.")
         for adim in hedef["plan"]
@@ -308,19 +309,15 @@ def test_asm_basari_acigi_yeni_olculebilir_hedef_uretir():
     hid = z.otonom_kendi_hedef_uret(1, bilgi, now=1_800_000_000.0)
 
     hedef = z.kalici.hedefler[hid]
-    assert hedef["baslik"] == oh.ASM_BASARI_BASLIGI
-    assert hedef["basari_olcutu"] == {
-        "metric": "asm.durum.bilgilendirici_basari_orani",
-        "operator": ">=",
-        "target": 0.55,
-    }
-    assert [adim["target"] for adim in hedef["plan"]] == [0.45, 0.5, 0.55]
+    assert hedef["baslik"] == oh.GUCLENME_BASLIGI
+    # Güçlenme planı: komut öğrenme ve ASM seviye adımları içerir
+    assert len(hedef["plan"]) == 2
     z.kalici.ilerlemeyi_guncelle({
         "asm": {"durum": {"bilgilendirici_basari_orani": 0.50}}
     }, tik=oh.zaman_tiki(1_800_000_030.0))
-    assert hedef["ilerleme"]["tamamlanan_adim"] == 2
+    assert hedef["ilerleme"]["tamamlanan_adim"] == 0  # beden metrik yok, asm step de 3'e ulaşmadı
     z.kalici.ilerlemeyi_guncelle({
-        "asm": {"durum": {"bilgilendirici_basari_orani": 0.55}}
+        "asm": {"maks_seviye": 3}, "beden": {"komut_bilinen": 15, "seviye": 0.5}
     }, tik=oh.zaman_tiki(1_800_000_060.0))
     assert hedef["durum"] == "tamamlandi"
 
@@ -338,7 +335,7 @@ def test_asm_basari_acigi_yetersiz_kanitta_genel_beceri_hedefinde_kalir():
 
     hid = z.otonom_kendi_hedef_uret(1, bilgi, now=1_800_000_000.0)
 
-    assert z.kalici.hedefler[hid]["baslik"] == oh.BECERI_BASLIGI
+    assert z.kalici.hedefler[hid]["baslik"] == oh.GUCLENME_BASLIGI
 
 
 def test_guncelleme_kalici_zaman_kullanir_ve_yansima_yeni_hedefi_bayat_saymaz():
@@ -456,8 +453,184 @@ def test_benlik_recall_asm_hedefi():
     hid = z.otonom_kendi_hedef_uret(100, {"asm": {"hazır": True, "maks_seviye": 2}})
     assert hid is not None
     h = next(g for g in z.kalici_hedefler() if g["id"] == hid)
-    assert "Assembly" in h["baslik"]
+    assert h["baslik"] == oh.GUCLENME_BASLIGI
     assert z.otonom_kendi_hedef_uret(150, {"asm": {"hazır": True, "maks_seviye": 2}}) is None
+
+
+# ---------------------------------------------------------------- yeni hedef türleri
+
+def test_otonom_hedef_enerji_koruma_odakli():
+    """Düşük enerji / yüksek açlık → ENERJI_KORUMA_BASLIGI."""
+    z = _oz()
+    z.drives.energy = 30.0
+    z.drives.hunger = 80.0
+    z.son_baglam = "rahatlama"
+    hid = z.otonom_kendi_hedef_uret(100, {"asm": {"hazır": True, "maks_seviye": 2}})
+    assert hid is not None
+    hedef = next(h for h in z.kalici_hedefler() if h["id"] == hid)
+    assert hedef["baslik"] == oh.ENERJI_KORUMA_BASLIGI
+    assert hedef["seviye"] == "KISA"
+
+
+def test_otonom_hedef_odelim_iyilestirme():
+    """Negatif ödül trendi → ODELIM_IYILESTIRME_BASLIGI."""
+    z = _oz()
+    z.son_baglam = "rahatlama"
+    z.drives.energy = 70.0
+    z.drives.hunger = 20.0
+    z.odul_gecmisi.clear()
+    z.odul_gecmisi.extend([-0.5, -0.5, -0.5])
+    bilgi = {
+        "asm": {"hazır": True, "maks_seviye": 3},
+        "beden": {"komut_kapsam": 0.8, "seviye": 0.5},
+        "cevre": {"derin_tarama_orani": 0.9},
+    }
+    hid = z.otonom_kendi_hedef_uret(100, bilgi)
+    assert hid is not None
+    hedef = next(h for h in z.kalici_hedefler() if h["id"] == hid)
+    assert hedef["baslik"] == oh.ODELIM_IYILESTIRME_BASLIGI
+    assert hedef["seviye"] == "ORTA"
+
+
+def test_otonom_hedef_kecef_merak():
+    """Yüksek keşif skoru + rahatlama → KESEF_MERAK_BASLIGI."""
+    z = _oz()
+    z.son_baglam = "rahatlama"
+    z.drives.energy = 70.0
+    z.drives.hunger = 20.0
+    z.odul_gecmisi.clear()
+    z.odul_gecmisi.extend([0.1, 0.1, 0.1])
+    z.keşif_skoru = 0.8
+    bilgi = {
+        "asm": {"hazır": True, "maks_seviye": 3},
+        "beden": {"komut_kapsam": 0.8, "komut_bilinen": 3},
+        "cevre": {"derin_tarama_orani": 0.9},
+    }
+    hid = z.otonom_kendi_hedef_uret(100, bilgi)
+    assert hid is not None
+    hedef = next(h for h in z.kalici_hedefler() if h["id"] == hid)
+    assert hedef["baslik"] == oh.KESEF_MERAK_BASLIGI
+    assert hedef["seviye"] == "ORTA"
+
+
+def test_otonom_hedef_sosyal_iletisim():
+    """Rahatlama + yeterli yetkinlik → SOSYAL_ILETISIM_BASLIGI."""
+    z = _oz()
+    z.son_baglam = "rahatlama"
+    z.drives.energy = 70.0
+    z.drives.hunger = 20.0
+    z.odul_gecmisi.clear()
+    z.odul_gecmisi.extend([0.1, 0.1, 0.1])
+    z.keşif_skoru = 0.3
+    bilgi = {
+        "asm": {"hazır": True, "maks_seviye": 3},
+        "beden": {"komut_kapsam": 0.8, "seviye": 0.8},
+        "cevre": {"derin_tarama_orani": 0.9},
+    }
+    hid = z.otonom_kendi_hedef_uret(100, bilgi)
+    assert hid is not None
+    hedef = next(h for h in z.kalici_hedefler() if h["id"] == hid)
+    assert hedef["baslik"] == oh.SOSYAL_ILETISIM_BASLIGI
+    assert hedef["seviye"] == "ORTA"
+
+
+def test_enerji_koruma_plani_kanıtla_ilerler_ve_tamamlanir():
+    """ENERJI_KORUMA_BASLIGI planı 5 stabil ölçümle tamamlanır."""
+    z = _oz()
+    z.drives.energy = 30.0
+    z.drives.hunger = 80.0
+    z.son_baglam = "rahatlama"
+    hid = z.otonom_kendi_hedef_uret(100, {"asm": {"hazır": True, "maks_seviye": 2}})
+    hedef = z.kalici.hedefler[hid]
+    assert hedef["baslik"] == oh.ENERJI_KORUMA_BASLIGI
+    assert len(hedef["plan"]) == 1
+    assert hedef["plan"][0]["komut"] == "guvenli_mod"
+    assert hedef["plan"][0]["target"] == 5
+
+    # 5 stabil ölçüm
+    olaylar = z.kalici.ilerlemeyi_guncelle(
+        {"beden": {"stabil_gozlem": 5}}, tik=101
+    )
+    assert hedef["durum"] == "tamamlandi"
+    assert any(o.get("durum") == "tamamlandi" for o in olaylar)
+
+
+def test_odelim_iyilestirme_plani_kanıtla_ilerler():
+    """ODELIM_IYILESTIRME_BASLIGI planı beden seviyesi artışıyla tamamlanır."""
+    z = _oz()
+    z.son_baglam = "rahatlama"
+    z.drives.energy = 70.0
+    z.drives.hunger = 20.0
+    z.odul_gecmisi.clear()
+    z.odul_gecmisi.extend([-0.5, -0.5, -0.5])
+    bilgi = {
+        "asm": {"hazır": True, "maks_seviye": 3},
+        "beden": {"komut_kapsam": 0.8, "seviye": 0.5},
+        "cevre": {"derin_tarama_orani": 0.9},
+    }
+    hid = z.otonom_kendi_hedef_uret(100, bilgi)
+    hedef = z.kalici.hedefler[hid]
+    assert hedef["baslik"] == oh.ODELIM_IYILESTIRME_BASLIGI
+    assert len(hedef["plan"]) == 1
+
+    hedef_seviye = hedef["plan"][0]["target"]
+    olaylar = z.kalici.ilerlemeyi_guncelle(
+        {"beden": {"seviye": hedef_seviye}}, tik=101
+    )
+    assert hedef["durum"] == "tamamlandi"
+
+
+def test_kecef_merak_plani_kanıtla_ilerler():
+    """KESEF_MERAK_BASLIGI planı komut sayısı artışıyla tamamlanır."""
+    z = _oz()
+    z.son_baglam = "rahatlama"
+    z.drives.energy = 70.0
+    z.drives.hunger = 20.0
+    z.odul_gecmisi.clear()
+    z.odul_gecmisi.extend([0.1, 0.1, 0.1])
+    z.keşif_skoru = 0.8
+    bilgi = {
+        "asm": {"hazır": True, "maks_seviye": 3},
+        "beden": {"komut_kapsam": 0.8, "komut_bilinen": 3},
+        "cevre": {"derin_tarama_orani": 0.9},
+    }
+    hid = z.otonom_kendi_hedef_uret(100, bilgi)
+    hedef = z.kalici.hedefler[hid]
+    assert hedef["baslik"] == oh.KESEF_MERAK_BASLIGI
+    assert len(hedef["plan"]) == 1
+    assert hedef["plan"][0]["target"] == 8  # 3 + 5
+
+    olaylar = z.kalici.ilerlemeyi_guncelle(
+        {"beden": {"komut_bilinen": 8}}, tik=101
+    )
+    assert hedef["durum"] == "tamamlandi"
+
+
+def test_sosyal_iletisim_plani_kanıtla_ilerler():
+    """SOSYAL_ILETISIM_BASLIGI planı derin tarama oranıyla tamamlanır."""
+    z = _oz()
+    z.son_baglam = "rahatlama"
+    z.drives.energy = 70.0
+    z.drives.hunger = 20.0
+    z.odul_gecmisi.clear()
+    z.odul_gecmisi.extend([0.1, 0.1, 0.1])
+    z.keşif_skoru = 0.3
+    bilgi = {
+        "asm": {"hazır": True, "maks_seviye": 3},
+        "beden": {"komut_kapsam": 0.8, "seviye": 0.8},
+        "cevre": {"derin_tarama_orani": 0.6},
+    }
+    hid = z.otonom_kendi_hedef_uret(100, bilgi)
+    hedef = z.kalici.hedefler[hid]
+    assert hedef["baslik"] == oh.SOSYAL_ILETISIM_BASLIGI
+    assert len(hedef["plan"]) == 1
+    assert hedef["plan"][0]["komut"] == "ag_tara"
+    assert hedef["plan"][0]["target"] == 0.40
+
+    olaylar = z.kalici.ilerlemeyi_guncelle(
+        {"cevre": {"derin_tarama_orani": 0.6}}, tik=101
+    )
+    assert hedef["durum"] == "tamamlandi"
 
 
 if __name__ == "__main__":

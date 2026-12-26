@@ -64,8 +64,45 @@ try:
 except ImportError:  # doğrudan betik olarak çalıştırıldığında
     from x64_dataset_adapter import X64DatasetAdapter  # type: ignore
 
+# ASM öğrenme bileşenleri — SymbolicFlowPruner ve NNWeightBlender entegrasyonu
+try:
+    from uzuv.asm_ogren import (
+        AssemblyLearner,
+        BeamSearchSolver,
+        Emulator,
+        LearningState,
+        NNWeightBlender,
+        OPS,
+        SymbolicFlowPruner,
+        build_ops,
+        ops_for_level,
+    )
+    from uzuv.asm_uzuv import AsmUzuv
+except ImportError:  # doğrudan betik olarak çalıştırıldığında
+    from asm_ogren import (
+        AssemblyLearner,
+        BeamSearchSolver,
+        Emulator,
+        LearningState,
+        NNWeightBlender,
+        OPS,
+        SymbolicFlowPruner,
+        build_ops,
+        ops_for_level,
+    )
+    from asm_uzuv import AsmUzuv
+
+# Nöral beyin (nn_ana) — nn koşulu için
+try:
+    from noral_beyn import NöralUstBeyn, KOMUTLAR, KOMUT_INDEKSI, SINYAL_BOYUT
+except ImportError:  # pragma: no cover
+    NöralUstBeyn = None  # type: ignore
+
 OLCUM_YOLU = ROOT / "gunluk_olcum.jsonl"
-KOSULLAR = ("duz", "agirlik", "tam")
+KOSULLAR = ("duz", "agirlik", "tam", "nn")
+
+# nn_ana ağırlık dosyası (NöralUstBeyn'in kaydettiği MLP ağırlıkları)
+NN_ANA_YOLU = ROOT / "zeka" / "nn_ana.json"
 
 # Sembolik akış kalıp önbelleği (get_flows() sonucu)
 _FLOWS_CACHE: list[dict] | None = None
@@ -276,6 +313,19 @@ def ol_bir(
     if "duz" not in kosullar:
         kosullar.insert(0, "duz")          # eşleştirme tabanı
 
+    # nn_ana ağırlıklarını yükle (nn koşulu için)
+    nn_ana = None
+    if "nn" in kosullar:
+        try:
+            from noral_beyn import NöralBeyn as _NöralBeyn
+            if NN_ANA_YOLU.exists():
+                nn_ana = _NöralBeyn("nn_ana", [48, 16, 12], seed=7)
+                nn_ana._yükle()
+        except Exception:
+            nn_ana = None
+
+    stim_features_nn = [0.0] * 48  # nöral beyin stimülü (varsayılan nötr)
+
     with tempfile.TemporaryDirectory() as tmp:
         kopya = Path(tmp) / "asm_ogren.json"
         shutil.copy2(kaynak, kopya)         # canlı state'e yazılmasın
@@ -409,7 +459,12 @@ def ol_bir(
         satir_anahtar: List[str] = []
         for kosul in kosullar:
             t0 = time.monotonic()
-            satirlar = D.kosul_coz(asm, gorevler, kosul, state, butce, a.saniye)
+            nn_kwargs: Dict[str, Any] = {}
+            if kosul == "nn" and nn_ana is not None:
+                nn_kwargs = {"nn_ana": nn_ana, "stim_features": stim_features_nn}
+            satirlar = D.kosul_coz(
+                asm, gorevler, kosul, state, butce, a.saniye, **nn_kwargs
+            )
             ham[kosul] = bitler(satirlar)
             if satirlar and not satir_anahtar:
                 satir_anahtar = sorted(satirlar[0].keys())

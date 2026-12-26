@@ -21,6 +21,7 @@ import re
 import time
 from pathlib import Path
 from collections import defaultdict
+from typing import Optional
 
 # X64DatasetAdapter entegrasyonu — merkezi veri paketi adaptörü
 try:
@@ -78,6 +79,19 @@ class AsmUzuv:
                    "rol": "Genel Amaçlı Ek Yazmaçlar",
                    "ai_rol": "Fonksiyon parametreleri (x64)"},
     }
+
+    # Tüm x86-64 genel amaçlı yazmaç isimleri (küçük harf, _operand_form için)
+    _REGISTER_SET: set[str] = set()
+    for _reg, _info in REGISTERLER.items():
+        _REGISTER_SET.add(_reg.lower())
+        for _key in ("32", "16", "8"):
+            if _info.get(_key):
+                _REGISTER_SET.add(_info[_key].lower())
+    for _i in range(8, 16):
+        _REGISTER_SET.add(f"r{_i}")
+        _REGISTER_SET.add(f"r{_i}d")
+        _REGISTER_SET.add(f"r{_i}w")
+        _REGISTER_SET.add(f"r{_i}b")
 
     KOMUTLAR = {
         "MOV": {"operanlar": "dest, src", "bayraklar": "Yok",
@@ -438,14 +452,54 @@ class AsmUzuv:
             self.log("güncelle_yok", not_="yeni hata kaydı bulmadı")
     # ---------------------------------------------------------------- Yardımcılar
     @staticmethod
+    def _genelleştir_mesaj(mesaj: str) -> str:
+        """Özel değerleri yer tutucu ile değiştirerek hata mesajını genelleştirir.
+
+        Aynı pattern için farklı değerler (örn. 'rax beklenen=1 gerçek=0' vs
+        'rax beklenen=2 gerçek=0') tek bir şablona düşürülür, böylece ders
+        havuzu çok fazla tekil mesajla şişmez.
+        """
+        if not isinstance(mesaj, str):
+            return mesaj
+        m = mesaj.strip()
+        # Register isimlerini değiştir (rax, rbx, rcx, rdx, rsi, rdi, rbp, rsp,
+        # r8-r15, eax, ebx, ... al, bl, ... dil, spl, bpl, sil)
+        m = re.sub(
+            r'\b(r(?:8|9|1[0-5])[dwb]?|[er]?[a-d][b-dx]?[x]?|[er]?[sb][p]|[er]?[sd][il])\b',
+            '{REG}', m, flags=re.I
+        )
+        # 4 haneden büyük sayıları değiştir (64-bit değerler, adresler)
+        m = re.sub(r'\b\d{4,}\b', '{VAL}', m)
+        # 1-3 haneli sayıları değiştir (küçük immediate değerler)
+        m = re.sub(r'\b\d{1,3}\b', '{N}', m)
+        return m
+
+    @staticmethod
     def _gecerli_mesaj(m):
-        """Log hatasından gelen çöp mesajları ('hata', 'rax True') ders sayma."""
+        """Log hatasından gelen çöp mesajları ('hata', 'rax True') ders sayma.
+
+        Genişletilmiş filtreler:
+        * 10 karakterden kısa → reddet
+        * Sadece 'True'/'False'/'None' → reddet
+        * 4+ haneli sayı veya 3+ register içeren çok spesifik mesaj → reddet
+        """
         if not isinstance(m, str):
             return False
         m = m.strip()
         if len(m) < 10:
             return False
-        return not ({"True", "False", "None"} & set(m.split()))
+        if {"True", "False", "None"} & set(m.split()):
+            return False
+        # Çok spesifik değerler içeren mesajları azalt
+        if re.search(r'\b\d{4,}\b', m):
+            return False
+        reg_count = len(re.findall(
+            r'\b(r(?:8|9|1[0-5])[dwb]?|[er]?[a-d][b-dx]?[x]?|[er]?[sb][p]|[er]?[sd][il])\b',
+            m, flags=re.I
+        ))
+        if reg_count > 2:
+            return False
+        return True
 
     @staticmethod
     def _komutlar(kod):
@@ -459,6 +513,40 @@ class AsmUzuv:
             sonuc.append(satir.split()[0].upper())
         return sonuc
 
+    @staticmethod
+    def _operand_form(operand_text: str) -> Optional[str]:
+        """Ham operand metnini soyut form tipine çevirir.
+
+        Örnekler:
+          ""          -> None (NO_ARG)
+          "rax"       -> "REG"
+          "rax, 5"    -> "REG,IMM"
+          "[rax]"     -> "MEM"
+          "[rip+veri]" -> "MEM"
+          "rax, rbx"  -> "REG,REG"
+        """
+        if not operand_text or not operand_text.strip():
+            return None
+        metin = operand_text.strip()
+        # Birden fazla operand: virgülle ayrılmış
+        parcalar = [p.strip() for p in metin.split(",")]
+        tipler = []
+        for p in parcalar:
+            if not p:
+                continue
+            # Bellek referansı: [ ... ]
+            if p.startswith("[") and p.endswith("]"):
+                tipler.append("MEM")
+            # Register: x86-64 genel amaçlı yazmaçları (64/32/16/8-bit)
+            # Desteklenen: rax/rbx/rcx/rdx/rsi/rdi/rsp/rbp/r8-r15 ve
+            # alt küme yazmaçları (eax/esi/edi/cl/sil/dil/r8d-r15d/r8b-r15b vb.)
+            elif p in AsmUzuv._REGISTER_SET:
+                tipler.append("REG")
+            # Sayı veya sembolik adres: IMMEDIATE
+            else:
+                tipler.append("IMM")
+        return ",".join(tipler) if tipler else None
+
     def _deneme_say(self, basarili):
         st = self.istatistikler
         st["toplam_deneme"] = st.get("toplam_deneme", 0) + 1
@@ -471,24 +559,33 @@ class AsmUzuv:
 
     # ---------------------------------------------------------------- Öğrenme
     def ogren_hata(self, pattern, mesaj, kaynak="manuel", kaydet=True):
-        """Bir hatayı sayar ve (çöp değilse, yeniyse) ders dosyasına yazar."""
+        """Bir hatayı sayar ve (çöp değilse, yeniyse) ders dosyasına yazar.
+
+        Hata mesajı _genelleştir_mesaj() ile şablonlaştırılır; aynı pattern
+        için ilk mesaj kalıcı tutulur, sonraki tekrarlar sadece sayacıyla
+        biriktirilir. Bu sayede ders havuzu çok fazla tekil mesajla şişmez.
+        """
         pattern = str(pattern).upper()
         self.syntax_hata[pattern] += 1
         yeni_ders = False
         if self._gecerli_mesaj(mesaj):
-            if kaynak in ("assembler", "manuel") or pattern not in self.hata_dersleri:
-                self.hata_dersleri[pattern] = mesaj
-            anahtar = (pattern, mesaj)
+            gen_mesaj = self._genelleştir_mesaj(mesaj)
+            # İlk mesajı kalıcı tut; sonraki aynı pattern'ler overwrite yapmasın
+            if pattern not in self.hata_dersleri:
+                self.hata_dersleri[pattern] = gen_mesaj
+            anahtar = (pattern, gen_mesaj)
             if anahtar not in self._ders_gorulen:
                 self._ders_gorulen.add(anahtar)
                 kayit = {"t": time.time(), "syntax_pattern": pattern,
-                         "hata_mesaji": mesaj, "kaynak": kaynak}
+                         "hata_mesaji": gen_mesaj, "kaynak": kaynak}
                 with open(self.ders_path, "a", encoding="utf-8") as f:
                     f.write(json.dumps(kayit, ensure_ascii=False) + "\n")
                 yeni_ders = True
         if kaydet:
             self._kaydet_beyn()
-        self.log("ogren_hata", pattern=pattern, mesaj=mesaj, kaynak=kaynak, yeni_ders=yeni_ders)
+        self.log("ogren_hata", pattern=pattern, mesaj=mesaj,
+                 mesaj_genel=gen_mesaj if self._gecerli_mesaj(mesaj) else None,
+                 kaynak=kaynak, yeni_ders=yeni_ders)
         return yeni_ders
 
     def _sonuc_isle(self, kod, sonuc):
@@ -520,7 +617,9 @@ class AsmUzuv:
         if ilk:
             op_adi = ilk[0]
             form_bilgi = kod[len(op_adi):].strip()
-            gecerli, fix = self.dataset_adapter.validate_form(op_adi, form_bilgi if form_bilgi else None)
+            # Ham operand metnini soyut form tipine çevir (örn. "rax, 5" -> "REG,IMM")
+            form_tip = self._operand_form(form_bilgi) if form_bilgi else None
+            gecerli, fix = self.dataset_adapter.validate_form(op_adi, form_tip)
             if not gecerli:
                 self.log("validate_form_gecersiz", kod=kod, op=op_adi, form=form_bilgi, fix=fix)
         if basarili:
@@ -561,7 +660,9 @@ class AsmUzuv:
         if ilk:
             op_adi = ilk[0]
             form_bilgi = kod[len(op_adi):].strip()
-            gecerli, fix = self.dataset_adapter.validate_form(op_adi, form_bilgi if form_bilgi else None)
+            # Ham operand metnini soyut form tipine çevir (örn. "rax, 5" -> "REG,IMM")
+            form_tip = self._operand_form(form_bilgi) if form_bilgi else None
+            gecerli, fix = self.dataset_adapter.validate_form(op_adi, form_tip)
             if not gecerli:
                 return {"tamam": False, "asama": "validate_form",
                         "hata": f"gecersiz form: {op_adi} {form_bilgi}. fix: {fix}",

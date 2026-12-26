@@ -12,6 +12,7 @@ import shutil
 import subprocess
 import time
 from pathlib import Path
+from typing import Any, Dict
 
 ROOT = Path(__file__).resolve().parent
 KATALOG_ADI = "komut_katalog.json"
@@ -156,7 +157,34 @@ def tarama_yap(root=ROOT, path_value=None):
     temporary.write_text(json.dumps(katalog, ensure_ascii=False, indent=2),
                          encoding="utf-8")
     os.replace(temporary, output)
+
+    # Komut katalogunu SQLite katalog deposuna da yaz (entegrasyon)
+    try:
+        _komut_katalogunu_katalog_db_yaz(root, katalog)
+    except Exception:
+        # Katalog DB yazımı başarısız olsa da JSON katalog oluşturulmuş olur
+        pass
+
     return katalog
+
+
+def _komut_katalogunu_katalog_db_yaz(root: Path, katalog: Dict[str, Any]) -> None:
+    """Komut katalog verisini SQLite katalog deposuna yazar.
+
+    Bu sayede komutlar hem JSON (hızlı okuma) hem SQLite (sorgulanabilir)
+    olarak saklanır. Katalog DB'de `tur='komut'` ile dosya kayıtlarından
+    ayrıştırılır.
+    """
+    from katalog import Katalog
+
+    katalog_yolu = root / "world" / "katalog" / "katalog.db"
+    katalog_yolu.parent.mkdir(parents=True, exist_ok=True)
+    kat = Katalog(katalog_yolu)
+    try:
+        komutlar = katalog.get("commands", {})
+        sonuc = kat.komutlari_yaz(komutlar)
+    finally:
+        kat.kapat()
 
 
 def katalog_yukle_veya_tara(root=ROOT, path_value=None, max_age=86400):

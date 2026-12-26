@@ -28,6 +28,7 @@ from typing import Any, Callable, Dict, List, Optional, Sequence
 ITICI_ESLESTIRME: Dict[str, Dict[str, float]] = {
     "tohum_cevre": {"ag_tara": 1.0, "gossip": 0.4},
     "tohum_beden": {"asm_ogren": 1.0},
+    "tohum_ureme": {"cocuk_olustur": 1.0},
 }
 # kısıt hedefi → (eşik, bastırılan komutlar, desteklenen komutlar)
 KISIT_KURALLARI: Dict[str, Dict[str, Any]] = {
@@ -36,15 +37,53 @@ KISIT_KURALLARI: Dict[str, Dict[str, Any]] = {
     "tohum_butunluk": {"esik": 0.60, "bastir": ("kod_duzenle", "sifirla", "cocuk_olustur"),
                        "destekle": ("guvenli_mod", "kisitla_dosya")},
 }
-YUKSEK_ETKILI = ("sifirla", "kod_duzenle", "cocuk_olustur")
+YUKSEK_ETKILI = ("sifirla", "kod_duzenle")
 YENILENME_SN: Dict[str, float] = {"ag_tara": 600.0, "gossip": 900.0, "asm_ogren": 1800.0}
 OLCUM_TAZELIK_SN = 6 * 3600
 BILINMEYEN_ACILIYET = 0.4        # ölçüm yok/bayat: orta-düşük çekim, veto yok
 DESTEK_ORANI = 0.5               # destek, azami bias'ın bu oranı kadardır
 VARSAYILAN_AYAR = {"acik": True, "azami_bias": 0.10}
 AZAMI_BIAS_SINIRI = 0.25
-PLAN_KOMUTLARI = frozenset(("asm_ogren", "guvenli_mod"))
+PLAN_KOMUTLARI = frozenset(("asm_ogren", "guvenli_mod", "ag_tara", "katalogla"))
 PLAN_BIAS_ORANI = 0.25
+PLAN_SOGUMU_DOLDU_CARPAN = 3.0  # plan komutunun soğumu dolduğunda bias çarpanı
+
+# Sert kısıtlama kuralları: komut → (koşul_fonksiyonu, gerekçe)
+# Koşul fonksiyonu: (kopru, now) -> bool; True ise komut ENGELLİ (feasible'den çıkarılır)
+KOMUT_ENGELLI_KURALLARI: Dict[str, Any] = {}
+
+def engelli_cocuk_olustur(kopru, now: float) -> bool:
+    """cocuk_olustur: beden yetkinliği %50'nin altındaysa engellenir."""
+    seviye = kopru._seviye("tohum_beden", now)
+    if seviye is None:
+        return False  # ölçüm yoksa engelleme (bilinmeyende risk alınır)
+    return seviye < 0.50
+
+def engelli_kod_duzenle(kopru, now: float) -> bool:
+    """kod_duzenle: bütünlük seviyesi %60'ın altındaysa engellenir."""
+    seviye = kopru._seviye("tohum_butunluk", now)
+    if seviye is None:
+        return False
+    return seviye < 0.60
+
+def engelli_sifirla(kopru, now: float) -> bool:
+    """sifirla: her zaman engellendi (yüksek riskli komut)."""
+    return True
+
+def engelli_kapat_ag(kopru, now: float) -> bool:
+    """kapat_ag: tehlike yoksa engellenir."""
+    # drives üzerinden in_danger kontrolü
+    drives = getattr(kopru.oz, "drives", None)
+    if drives is None:
+        return True
+    return not bool(getattr(drives, "in_danger", False))
+
+KOMUT_ENGELLI_KURALLARI = {
+    "cocuk_olustur": engelli_cocuk_olustur,
+    "kod_duzenle": engelli_kod_duzenle,
+    "sifirla": engelli_sifirla,
+    "kapat_ag": engelli_kapat_ag,
+}
 
 
 class HedefKopru:
@@ -136,7 +175,12 @@ class HedefKopru:
                             None,
                         )
                         if adim and adim.get("komut") == komut:
-                            bias += azami * PLAN_BIAS_ORANI
+                            carpan = (
+                                PLAN_SOGUMU_DOLDU_CARPAN
+                                if self._soguma(komut, now) >= 1.0
+                                else 1.0
+                            )
+                            bias += azami * PLAN_BIAS_ORANI * carpan
                             etkenler.append(
                                 "plan:%s" % str(hedef.get("id", "kendi"))[:40]
                             )
@@ -155,12 +199,44 @@ class HedefKopru:
             elif komut in kural["destekle"]:
                 bias += azami * DESTEK_ORANI * (0.5 + 0.5 * siddet)
                 etkenler.append("%s:destek" % hid.replace("tohum_", ""))
+        # Üreme eşiği: cocuk_olustur, beden yetkinligi yeterli degilse ek veto.
+        # YUKSEK_ETKILI listesinde oldugu icin asla pozitif bias almaz; ancak
+        # bu ek koşul, beden yeterince gelismemisken cocuk olusturmayı engeller.
+        if komut == "cocuk_olustur":
+            beden_seviye = self._seviye("tohum_beden", now)
+            if beden_seviye is not None and beden_seviye < 0.50:
+                siddet = (0.50 - beden_seviye) / 0.50
+                veto = max(veto, azami * 0.5 * (1.0 + siddet))
+                etkenler.append("ureme_esigi:veto")
         if veto > 0.0:
             # Gerçek veto: kısıt ihlal edilmişken itici hedeflerin olumlu çekimi tamamen düşer.
             bias = -veto
         else:
             bias = min(azami, max(-azami, bias))
         return {"bias": round(bias, 5), "etkenler": etkenler}
+
+    def komut_engelli_mi(self, komut: str, now: Optional[float] = None) -> bool:
+        """Sert kısıtlama: komut belirli koşullarda tamamen engellenir.
+
+        Döner: True ise komut feasible listesinden çıkarılmalı (hiçbir koşulda
+        çalıştırılamaz). False ise sadece bias etkisiyle sınırlıdır.
+        """
+        now = float(self.clock()) if now is None else float(now)
+        a = self.ayar()
+        if not a["acik"]:
+            return False
+        kural = KOMUT_ENGELLI_KURALLARI.get(komut)
+        if kural is None:
+            return False
+        try:
+            return bool(kural(self, now))
+        except Exception:
+            return False
+
+    def engelli_komutlar(self, now: Optional[float] = None) -> List[str]:
+        """Şu anda engelli komutların listesi."""
+        now = float(self.clock()) if now is None else float(now)
+        return [k for k in KOMUT_ENGELLI_KURALLARI if self.komut_engelli_mi(k, now)]
 
     def bias(self, maske: Sequence[bool], now: Optional[float] = None) -> Dict[int, float]:
         """Maskede açık komutlar için {komut_indeksi: bias}; yalnızca sıfırdan farklılar."""

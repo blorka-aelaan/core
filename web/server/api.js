@@ -471,6 +471,37 @@ async function rota(req, res) {
     }
   }
 
+  if (mt === "GET" && y === "/komut-beyn") {
+    // Komut beyni durumu (zeka/komut_beyn.json) — salt okuma.
+    const p = path.join(ROOT, "zeka", "komut_beyn.json");
+    try {
+      const veri = JSON.parse(fs.readFileSync(p, "utf8"));
+      return json(res, 200, {
+        toplam_komut: veri.toplam_komut || Object.keys(veri.komut_skorlari || {}).length,
+        komut_skorlari: veri.komut_skorlari ?? {},
+        epsilon: veri.epsilon ?? 0.1,
+        toplam_secim: veri.toplam_secim ?? 0,
+        basarili_secim: veri.basarili_secim ?? 0,
+        basarisiz_secim: veri.basarisiz_secim ?? 0,
+        basari_orani: veri.basari_orani ?? 0,
+        kategori_sayilari: veri.kategori_sayilari ?? {},
+        zaman: veri.zaman ?? 0,
+      });
+    } catch {
+      return json(res, 200, {
+        toplam_komut: 0,
+        komut_skorlari: {},
+        epsilon: 0.1,
+        toplam_secim: 0,
+        basarili_secim: 0,
+        basarisiz_secim: 0,
+        basari_orani: 0,
+        kategori_sayilari: {},
+        zaman: 0,
+      });
+    }
+  }
+
   if (mt === "GET" && y === "/kod-durum") {
     if (!yetkiVar(req)) return yetkisiz(res);
     // journal.jsonl'deki kod_duzenle / kod_duzenle_gerialindi kayıtlarını oku

@@ -207,14 +207,31 @@ assert k._dogrula(NMAP_CANLI, ["nmap"]) is False
 print("6 yargı: nmap/ping/ip × canlı/ölü/kanıt-yok + kapsam dışı OK")
 
 
-# 7) maske tek kaynaktan + _hedef_kur AG_TARA üretir
+# 7) TÜM komutlar her zaman erişilebilir (hedef sınırlaması kalkmış)
+#    AG_TARA için özel komutlar hâlâ haritada mevcut.
 k = yeni_kullan()
 k.hedef = {"tip": "AG_TARA", "ip": "192.168.1.1", "komsu_var": True}
-assert komut_eylemleri(k) == {"cmd:nmap", "cmd:ping", "cmd:ip", "cmd:traceroute"}, k.eylemler()
+eylem_seti = komut_eylemleri(k)
+assert len(eylem_seti) >= 4, f"çok az komut: {len(eylem_seti)}"
+assert "cmd:nmap" in eylem_seti and "cmd:ping" in eylem_seti and "cmd:traceroute" in eylem_seti
 k.hedef = dict(k.hedef, komsu_var=False)
-assert komut_eylemleri(k) == {"cmd:nmap", "cmd:ping", "cmd:traceroute"}, k.eylemler()
-# telafi: diğer tüm kurucular None dönerse AG_TARA sıradaki hedef
-k = yeni_kullan()
+eylem_seti = komut_eylemleri(k)
+assert len(eylem_seti) >= 4, f"çok az komut: {len(eylem_seti)}"
+assert "cmd:nmap" in eylem_seti and "cmd:ping" in eylem_seti and "cmd:traceroute" in eylem_seti
+assert "cmd:ip" not in k._harita(k.hedef)  # komsu_var=False → ip yok
+print("7 TÜM komutlar erişilebilir; AG_TARA komutları hâlâ haritada OK")
+
+# 7b) Keşif havuzu aktif hedefin haritasından gelir.
+k.hedef = {"tip": "AG_SOR", "arayuz": "lo"}
+assert set(k.kesif_eylemleri()) == {
+    "cmd:" + c for c in k._harita(k.hedef)
+}
+k.hedef = {"tip": "DOSYA_BUL", "ad": "ls", "kok": "/usr/bin"}
+assert set(k.kesif_eylemleri()) == {
+    "cmd:" + c for c in k._harita(k.hedef)
+}
+print("7b hedef tabanlı keşif havuzu OK")
+
 for ad in ("_h_dosya_bul", "_h_paket_sor", "_h_dizin_liste", "_h_dosya_oku",
            "_h_metin_ara", "_h_surec_sor", "_h_servis_sor", "_h_disk_sor",
            "_h_ag_sor", "_h_surec_say", "_h_dosya_say", "_h_dosya_olc",
@@ -308,7 +325,9 @@ assert hm["nmap"][-1] == "127.0.0.1"         # döngü; dış IP asla yok
 assert hm["ss"][:3] == ["ss", "-Htan", "state"]
 assert hm["curl"][-1].startswith("http://127.0.0.1:")
 k.hedef = hb
-assert komut_eylemleri(k) == {"cmd:nmap", "cmd:ss", "cmd:curl", "cmd:traceroute"}, k.eylemler()
+eylem_seti = komut_eylemleri(k)
+assert len(eylem_seti) >= 4, f"çok az komut: {len(eylem_seti)}"
+assert "cmd:nmap" in eylem_seti and "cmd:ss" in eylem_seti and "cmd:curl" in eylem_seti and "cmd:traceroute" in eylem_seti
 # ben_http_port=0 → curl kapısı YOK (maske tek kaynaktan; temp kök:
 # _ag_kapali her çağrıda kapsamı dosyadan tazeler → monkeypatch boştur)
 bos2 = tempfile.mkdtemp(prefix="ag_kapsam_")

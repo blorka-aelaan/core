@@ -454,6 +454,7 @@ export function durum() {
   const cfg = jsonOk(path.join(ROOT, "body.json"), {});
   const komutTehlike = jsonOk(
     path.join(ROOT, "zeka", "komut_tehlike.json"), {});
+  const degerProfili = jsonOk(path.join(ROOT, "zeka", "degerler.json"), {});
   const kapanis = D.sonKapanis > D.dogum;
   const actT = D.sonAct?.t || 0;
 
@@ -782,6 +783,21 @@ export function durum() {
     neden: D.neden,
     disSal: D.disSal,
     konsolidasyon: D.konsolidasyon,
+    // ---------- Yaşam deneyimi ve bilgelik (Aşama: Yaşayan Deneyim) ----------
+    yasam: (() => {
+      const yasamKayitlari = D.hatalar.filter(k => k.tur === "yasam_durum");
+      const son = yasamKayitlari[yasamKayitlari.length - 1] || {};
+      return {
+        yas: son.yas ?? 0,
+        bilgelik: son.bilgelik ?? 0.0,
+        deneyim_sayisi: son.deneyim_sayisi ?? 0,
+        hedef_basari_orani: son.hedef_basari_orani ?? 0.0,
+        cocuk_sayisi: son.cocuk_sayisi ?? 0,
+        cocuk_siniri: son.cocuk_siniri ?? 0,
+        tik: son.tik ?? 0,
+      };
+    })(),
+    degerProfili: degerProfili?.deger_profili || {},
   };
 }
 

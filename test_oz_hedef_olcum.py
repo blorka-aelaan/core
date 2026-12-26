@@ -116,6 +116,39 @@ def test_durustluk_olcumu():
     assert olcer(r).durustluk(NOW)["puan"] is None                   # yetersiz veri
 
 
+# ---------------------------------------------------------------- ureme
+def test_ureme_olcumu():
+    r = kok()
+    # Dosya yok → ölçülemiyor
+    assert olcer(r).ureme(NOW)["puan"] is None
+
+    # Yeterli ASM ve komut yok → seviye düşük, "yerli"
+    yaz(r, "uzuv/asm_ogren.json", {
+        "gecmis": [{"cozuldu": False} for _ in range(10)],
+        "max_level": 1,
+        "programs": {}, "total_tasks": 0})
+    yaz(r, "zeka/komut_tehlike.json", {"help_aciklamalar": {}, "komut_ciktilari": {}})
+    o = olcer(r, 100).ureme(NOW)
+    assert o["puan"] is not None
+    assert o["seviye"] < 0.5
+    assert "yerli" in o["not"]
+
+    # Yeterli ASM (seviye 3) ve komut kapsamı → "hazır"
+    yaz(r, "uzuv/asm_ogren.json", {
+        "gecmis": [{"cozuldu": True} for _ in range(10)],
+        "max_level": 3,
+        "programs": {"p": []}, "total_tasks": 99})
+    # 20 komut / 100 toplam = 0.20 eşiğe ulaşır
+    yaz(r, "zeka/komut_tehlike.json", {
+        "help_aciklamalar": {f"cmd{i}": {} for i in range(20)},
+        "komut_ciktilari": {}})
+    o = olcer(r, 100).ureme(NOW)
+    assert o["seviye"] >= 0.5
+    assert "hazır" in o["not"]
+    assert o["metrikler"]["asm_max_seviye"] == 3
+    assert o["metrikler"]["komut_kapsam"] >= 0.2
+
+
 # ---------------------------------------------------------------- bütünlük
 def test_butunluk_olcumu():
     import noral_beyn as nb
@@ -152,7 +185,7 @@ def test_olcum_hatasi_organizmayi_dusurmez():
             raise RuntimeError("beklenmedik")
     s = Bozuk(kok(), clock=lambda: NOW).hepsi(NOW)
     assert s["tohum_cevre"]["puan"] is None and "ölçüm hatası" in s["tohum_cevre"]["not"]
-    assert set(s) == {"tohum_cevre", "tohum_beden", "tohum_zarar_verme", "tohum_durustluk", "tohum_butunluk"}
+    assert set(s) == {"tohum_cevre", "tohum_beden", "tohum_ureme", "tohum_zarar_verme", "tohum_durustluk", "tohum_butunluk"}
 
 
 # ---------------------------------------------------------------- OzHedef entegrasyonu

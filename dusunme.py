@@ -14,6 +14,22 @@ import tempfile
 from pathlib import Path
 from typing import Dict, List, Optional, Tuple
 
+from noral_beyn import NöralBeyn
+
+
+ANA_SINIFLAR = ("NORMAL", "DONANIM", "YAZILIM")
+ALT_SINIFLAR = (
+    "YOK",
+    "DONANIM_KAYNAK",
+    "DONANIM_AYGIT",
+    "YAZILIM_VERI_KILIT",
+    "YAZILIM_SUREC_SIZINTI",
+    "YAZILIM_AG_ANOMALI",
+)
+
+TESHIS_GIRIS_BOYUTU = 16
+TESHIS_CIKIS_BOYUTU = 9
+
 
 class Dusunme:
     """Bağlam/eylem başına ödül ortalaması tutan açıklanabilir model.
@@ -43,6 +59,84 @@ class Dusunme:
         self.gecis: Dict[Tuple[Tuple[int, ...], str], Dict[Tuple[int, ...], int]] = {}
         # (onceki_anahtar, eylem) -> toplam geçiş sayısı
         self.gecis_toplam: Dict[Tuple[Tuple[int, ...], str], int] = {}
+
+        self.teshis_beyni = NöralBeyn(
+            "teshis",
+            [TESHIS_GIRIS_BOYUTU, 24, TESHIS_CIKIS_BOYUTU],
+            lr=0.15,
+            momentum=0.9,
+            seed=7,
+            çıkış_aktivasyon="sigmoid",
+            kayıp="mse",
+        )
+
+    @staticmethod
+    def teshis_ozellikleri(
+        sinyal_v,
+        onceki_sinyal_v=None,
+        son_eylem_basari: float = 0.0,
+    ) -> List[float]:
+        """48 boyutlu ham sinyalden 16 boyutlu teşhis özütü üret."""
+        if len(sinyal_v) < 48:
+            raise ValueError("Teşhis sinyal vektörü en az 48 değer içermeli")
+
+        def sayi(i: int) -> float:
+            try:
+                deger = float(sinyal_v[i])
+            except (TypeError, ValueError):
+                deger = 0.0
+            return deger if math.isfinite(deger) else 0.0
+
+        def delta(i: int) -> float:
+            if onceki_sinyal_v is None or len(onceki_sinyal_v) < 48:
+                return 0.0
+            try:
+                fark = sayi(i) - float(onceki_sinyal_v[i])
+            except (TypeError, ValueError):
+                fark = 0.0
+            if not math.isfinite(fark):
+                fark = 0.0
+            return max(-1.0, min(1.0, fark))
+
+        ozellikler = [
+            sayi(0), sayi(1), sayi(2), sayi(3),
+            sayi(4), sayi(5), sayi(24),
+            sayi(36), sayi(45), sayi(46),
+            sayi(19), sayi(23),
+            delta(0), delta(46), delta(25),
+            1.0 if son_eylem_basari else 0.0,
+        ]
+        return [max(0.0, min(1.0, v)) if i != 12 and i != 13 and i != 14
+                else v for i, v in enumerate(ozellikler)]
+
+    def teshis_yap(
+        self,
+        sinyal_v,
+        onceki_sinyal_v=None,
+        son_eylem_basari: float = 0.0,
+    ) -> Dict[str, object]:
+        """16 özütü teşhis ağına verir ve ana/alt sınıf sonucunu döndürür."""
+        ozellikler = self.teshis_ozellikleri(
+            sinyal_v,
+            onceki_sinyal_v=onceki_sinyal_v,
+            son_eylem_basari=son_eylem_basari,
+        )
+        cikis = self.teshis_beyni.tahmin(ozellikler)
+        if len(cikis) != TESHIS_CIKIS_BOYUTU:
+            raise RuntimeError("Teşhis ağı 9 çıkış üretmeli")
+
+        ana_idx = max(range(3), key=lambda i: cikis[i])
+        alt_idx = max(range(6), key=lambda i: cikis[3 + i])
+        return {
+            "ana_sinif": ANA_SINIFLAR[ana_idx],
+            "alt_sinif": ALT_SINIFLAR[alt_idx],
+            "ana_sinif_indeksi": ana_idx,
+            "alt_sinif_indeksi": alt_idx,
+            "ana_cikis": [float(v) for v in cikis[:3]],
+            "alt_cikis": [float(v) for v in cikis[3:]],
+            "guven": round(float(min(cikis[ana_idx], cikis[3 + alt_idx])), 4),
+            "ozellikler": ozellikler,
+        }
 
     @staticmethod
     def _sinirla(deger: float) -> float:

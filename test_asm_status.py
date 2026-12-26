@@ -73,7 +73,7 @@ def test_upper_brain_returns_asm_status_in_results_and_statistics():
         def __init__(self):
             self.state = state
 
-        def run(self, minutes, solution_path=None, nn_ana=None, stim_features=None):
+        def run(self, minutes, solution_path=None, nn_ana=None, nn_asm=None, stim_features=None):
             return None
 
         def durum_raporu(self):
@@ -90,7 +90,7 @@ def test_upper_brain_returns_asm_status_in_results_and_statistics():
     assert result["durum"]["son_basari_orani"] == 2 / 3
 
 
-def test_asm_snapshot_reaches_autonomous_skill_goal(tmp_path):
+def test_asm_snapshot_reaches_autonomous_strength_goal(tmp_path):
     learner = _learner_with_history()
     learner.state.max_level = 3
     learner._durum_raporu_guncelle()
@@ -101,13 +101,13 @@ def test_asm_snapshot_reaches_autonomous_skill_goal(tmp_path):
 
     goals.guncelle(0.0, 100, {"asm": asm_stats})
 
-    skill_goal = next(
+    strength_goal = next(
         goal for goal in goals.kalici_hedefler()
-        if goal["baslik"] == oh.BECERI_BASLIGI
+        if goal["baslik"] == oh.GUCLENME_BASLIGI
     )
-    steps = {step["id"]: step for step in skill_goal["plan"]}
-    assert steps["beceri_asm_gorev_5"]["target"] == 8
-    assert steps["beceri_asm_zor_ornek"]["target"] == 5
+    steps = {step["id"]: step for step in strength_goal["plan"]}
+    assert steps["guc_komut_kesfi"]["target"] == 15
+    assert steps["guc_asm_seviye"]["target"] == 3
 
 
 def test_run_publishes_a_fresh_snapshot_after_completion(tmp_path):

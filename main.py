@@ -93,7 +93,7 @@ def main() -> None:
     meta = meta_ogrenme_mod.MetaOgrenme(mind, pencere=100, lim=lim)
 
     # İçsel keşif & serbest hedef motoru
-    oz = oz_hedef_mod.OzHedef(mind, drives)
+    oz = oz_hedef_mod.OzHedef(mind, drives, root=ROOT)
 
     brain_path = ROOT / cfg["stage"].get("brain", "brain.json")
     brain_path.parent.mkdir(parents=True, exist_ok=True)
@@ -335,15 +335,22 @@ def main() -> None:
     except KeyboardInterrupt:
         jour.log("interrupt", note="kullanıcı ile durduruldu")
     finally:
-        organism.lifecycle.handle_death(args.ticks, state, organism.hedef_tip)
-        organism.lifecycle.save_all(state["ticks"])
-        organism.lifecycle.kapat()
+        import os
         try:
+            organism.lifecycle.handle_death(args.ticks, state, organism.hedef_tip)
+            organism.lifecycle.save_all(state["ticks"])
+            organism.lifecycle.kapat()
             organism._agir_is_kuyrugu.shutdown(wait=False, cancel_futures=True)
-        except AttributeError:
+            if getattr(organism, "komut_entegrasyon", None) is not None:
+                organism.komut_entegrasyon.kapat()
+            jour.log("shutdown", ticks=state["ticks"])
+        except Exception:
             pass
-        jour.log("shutdown", ticks=state["ticks"])
+        os._exit(0)
 
 
 if __name__ == "__main__":
-    main()
+    try:
+        main()
+    except SystemExit:
+        pass

@@ -66,9 +66,9 @@ class Door:
         self.gossip_aralik = 30.0    # saniye: kac sn’de bir gossip atar
 
     # --------------------------------------------------------------- başlat
-    def start(self):
+    def start(self, max_retries: int = 5):
         deneme = 0
-        while True:  # port tekrar serbest kalana kadar sonsuz dene
+        while deneme < max_retries:  # port tekrar serbest kalana kadar tekrar dene
             try:
                 self._sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
                 self._sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
@@ -79,11 +79,17 @@ class Door:
                 self._sock.bind((self.host, self.port))
                 self._sock.listen(self.max_clients)
                 self._sock.settimeout(0.5)
-                break
+                self.journal.log("door_open", addr="%s:%d" % (self.host, self.port))
+                return
             except OSError as e:
                 deneme += 1
                 self.journal.log("door_error", note=str(e), deneme=deneme)
-                time.sleep(2)
+                if deneme < max_retries:
+                    time.sleep(2)
+        # Tüm denemeler başarısız: kapı yok, ama organizma sürmeye devam eder
+        self._sock = None
+        self.journal.log("door_kapatilamadi", addr="%s:%d" % (self.host, self.port),
+                         max_retries=max_retries)
         self._thread = threading.Thread(target=self._serve, daemon=True)
         self._thread.start()
         self.journal.log("door_open", addr="%s:%d" % (self.host, self.port))

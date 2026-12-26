@@ -8,6 +8,7 @@ Yakaladığı hatalar:
   * kanal açılıp kapanınca eğitilmiş ağırlıklar karantinaya düşüyordu
 """
 
+import atexit
 import glob
 import math
 import sys
@@ -16,6 +17,18 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import zeka  # noqa: E402
+
+# zeka.KOK/KLASOR'u geçici dizine yönlendir; oturum sonunda geri yükle.
+_ORI_KOK = zeka.KOK
+_ORI_KLASOR = zeka.KLASOR
+
+
+def _restore_zeka_zamansal():
+    zeka.KOK = _ORI_KOK
+    zeka.KLASOR = _ORI_KLASOR
+
+
+atexit.register(_restore_zeka_zamansal)
 
 _T = tempfile.mkdtemp(prefix="zamansal_kanal_")
 

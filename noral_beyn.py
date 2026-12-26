@@ -944,6 +944,10 @@ class NöralUstBeyn:
         self._son_scan_odulu = 0.0
         self._son_scan_tik = 0
         self._scan_sinyal: Optional[List[float]] = None
+        self.teshis_oncelik: Dict[int, float] = {}
+        self.son_teshis_sonucu: Optional[Dict[str, Any]] = None
+        self.teshis_cozulen_engel: Optional[Dict[str, Any]] = None
+        self.teshis_engel_cozucu: Any = None
         # Öz hedef köprüsü (hedef_kopru.HedefKopru): organism.py bağlar; None ise etkisiz.
         self.hedef_kopru: Any = None
         self.last_hedef_kopru: Optional[Dict[int, float]] = None
@@ -1735,6 +1739,18 @@ class NöralUstBeyn:
                         p_maskeli = [p / toplam_k for p in p_maskeli]
                         self.last_hedef_kopru = kb
 
+            # Teşhis köprüsü: donanım veya ağ anomalisi için güvenli komutlara
+            # tek-tiklik öncelik bias'ı ekler. Bu bias model olasılıklarını zorlamaz.
+            teshis_oncelik = getattr(self, "teshis_oncelik", {})
+            if teshis_oncelik:
+                for i, bias in teshis_oncelik.items():
+                    if 0 <= i < CIKIS_BOYUT and maske[i] and i != ki[KOMUT_YOK]:
+                        p_maskeli[i] = max(0.0, p_maskeli[i] + float(bias))
+                toplam_t = float(sum(p_maskeli))
+                if toplam_t > 0.0:
+                    p_maskeli = [p / toplam_t for p in p_maskeli]
+                self.teshis_oncelik = {}
+
             # Sahne sezgisi: k-en-yakın sahneden komut başına beklenen ödül, olasılığa önyargı.
             # Ödülü sonradan süslemek yerine KARARDA kullanılır; hafızaya yazılan ödül ham kalır
             # (eski +0.2·proto_ödül geri besleme döngüsü yok).
@@ -2035,17 +2051,20 @@ class NöralUstBeyn:
         return self._asm_öğrenici
 
     def asm_öğren(self, dakika: float = 1.0, nn_ana: Any = None,
-                  stim_ust: Any = None) -> Dict[str, Any]:
+                  nn_asm: Any = None, stim_ust: Any = None) -> Dict[str, Any]:
         """ASM uzvuna öğrenme işi gönderir ve oturum özetini döndürür.
 
         nn_ana/stim_ust yalnızca kontrollü hibrit karşılaştırmalar içindir;
         ana çalışma akışı uzuvla bu canlı nesneleri paylaşmamalıdır.
+        nn_asm: ASM op ailesi sınıflandırması için ayrı nöral beyin;
+                nn_ana'nın [rest, eat, wander, nest, console] çıkışlarıyla
+                çakışmamalıdır.
         """
         learner = self.asm_sistemi()
         history_start = len(learner.state.history)
         primitives_before = sum(len(v) for v in learner.state.primitives.values())
         dakika = max(0.0, float(dakika))
-        learner.run(dakika, nn_ana=nn_ana, stim_features=stim_ust)
+        learner.run(dakika, nn_ana=nn_ana, nn_asm=nn_asm, stim_features=stim_ust)
         st = learner.state
         session = st.history[history_start:]
         return {
@@ -2101,6 +2120,172 @@ class NöralUstBeyn:
             "deneme": sonuc.attempts,
             "emulator_uyusmazligi": sonuc.emulator_mismatch,
             "zaman_asimi": sonuc.timed_out,
+        }
+
+    def teshis_isle(
+        self,
+        teshis_sonucu: Dict[str, Any],
+        sorun_kaniti: Optional[Dict[str, Any]] = None,
+    ) -> Dict[str, Any]:
+        """Teşhis sonucunu donanım, yazılım veya ağ kararına bağlar."""
+        self.teshis_oncelik = {}
+        self.teshis_cozulen_engel = None
+        if not isinstance(teshis_sonucu, dict):
+            return {"islem": "hata", "hata": "teshis_sonucu_dict_olmali"}
+        self.son_teshis_sonucu = dict(teshis_sonucu)
+
+        ana = teshis_sonucu.get("ana_sinif")
+        alt = teshis_sonucu.get("alt_sinif")
+        if ana not in ("NORMAL", "DONANIM", "YAZILIM"):
+            return {"islem": "hata", "hata": "bilinmeyen_ana_sinif"}
+        if alt not in (
+            "YOK", "DONANIM_KAYNAK",
+            "DONANIM_AYGIT", "YAZILIM_VERI_KILIT",
+            "YAZILIM_SUREC_SIZINTI", "YAZILIM_AG_ANOMALI",
+        ):
+            return {"islem": "hata", "hata": "bilinmeyen_alt_sinif"}
+
+        if (
+            (ana == "NORMAL" and alt != "YOK")
+            or (ana == "DONANIM" and alt not in ("DONANIM_KAYNAK", "DONANIM_AYGIT"))
+            or (ana == "YAZILIM" and alt not in (
+                "YAZILIM_VERI_KILIT",
+                "YAZILIM_SUREC_SIZINTI",
+                "YAZILIM_AG_ANOMALI",
+            ))
+        ):
+            return {"islem": "hata", "hata": "ana_alt_sinif_eslesmesi_gecersiz"}
+
+        if ana == "NORMAL":
+            return {"islem": "normal", "ana_sinif": ana, "alt_sinif": alt}
+
+        if ana == "DONANIM":
+            self.teshis_oncelik = {
+                KOMUT_INDEKSI[KOMUT_ACIL_DINLEN]: 0.45,
+                KOMUT_INDEKSI[KOMUT_GUVENLI_MOD]: 0.25,
+            }
+            return {
+                "islem": "donanim",
+                "ana_sinif": ana,
+                "alt_sinif": alt,
+                "oncelik": [KOMUT_ACIL_DINLEN, KOMUT_GUVENLI_MOD],
+            }
+
+        if alt == "YAZILIM_AG_ANOMALI":
+            self.teshis_oncelik = {
+                KOMUT_INDEKSI[KOMUT_AG_TARA]: 0.45,
+                KOMUT_INDEKSI[KOMUT_KAPAT_AG]: 0.25,
+            }
+            return {
+                "islem": "ag",
+                "ana_sinif": ana,
+                "alt_sinif": alt,
+                "oncelik": [KOMUT_AG_TARA, KOMUT_KAPAT_AG],
+            }
+
+        if alt not in ("YAZILIM_VERI_KILIT", "YAZILIM_SUREC_SIZINTI"):
+            return {"islem": "hata", "hata": "yazilim_alt_sinifi_asm_hedefi_degil"}
+
+        if not isinstance(sorun_kaniti, dict):
+            return {"islem": "hata", "hata": "sorun_kaniti_yok"}
+        ornek_ciftler = sorun_kaniti.get("ornek_ciftler")
+        if not isinstance(ornek_ciftler, dict):
+            return {
+                "islem": "hata",
+                "hata": "ornek_ciftler_yok",
+                "kanit_tukendi": True,
+            }
+        egitim = ornek_ciftler.get("egitim")
+        dogrulama = ornek_ciftler.get("dogrulama")
+        if not isinstance(egitim, list) or not isinstance(dogrulama, list):
+            return {
+                "islem": "hata",
+                "hata": "egitim_dogrulama_listesi_bekleniyor",
+                "kanit_tukendi": True,
+            }
+
+        try:
+            sonuc = self.asm_ornek_coz(egitim=egitim, dogrulama=dogrulama)
+        except Exception as exc:
+            self.journal.log(
+                "teshis_asm_hata",
+                alt_sinif=alt,
+                hata=str(exc)[:200],
+            )
+            return {
+                "islem": "hata",
+                "hata": str(exc),
+                "kanit_tukendi": True,
+            }
+
+        if sonuc.get("cozuldu") and sonuc.get("program") is not None:
+            engel_anahtari = sorun_kaniti.get("engel_anahtari")
+            uygulandi = False
+            if engel_anahtari is not None:
+                if not isinstance(engel_anahtari, str) or not engel_anahtari:
+                    return {
+                        "islem": "hata",
+                        "hata": "engel_anahtari_gecersiz",
+                        "kanit_tukendi": True,
+                    }
+                cozucu = getattr(self, "teshis_engel_cozucu", None)
+                if not callable(cozucu):
+                    return {
+                        "islem": "hata",
+                        "hata": "engel_cozucu_yok",
+                        "kanit_tukendi": False,
+                    }
+                try:
+                    uygulandi = bool(cozucu(engel_anahtari))
+                except Exception as exc:
+                    self.journal.log(
+                        "teshis_engel_coz_hata",
+                        engel=engel_anahtari,
+                        hata=str(exc)[:200],
+                    )
+                    return {
+                        "islem": "hata",
+                        "hata": str(exc),
+                        "kanit_tukendi": False,
+                    }
+                if not uygulandi:
+                    return {
+                        "islem": "hata",
+                        "hata": "engel_cozulmedi",
+                        "engel_anahtari": engel_anahtari,
+                        "kanit_tukendi": False,
+                    }
+
+            self.teshis_cozulen_engel = {
+                "alt_sinif": alt,
+                "program": sonuc["program"],
+                "engel_anahtari": engel_anahtari,
+                "uygulandi": uygulandi,
+            }
+            odul = self.eylem_ogren("asm_ogren", 1.0)
+            self.journal.log(
+                "teshis_asm_cozuldu",
+                alt_sinif=alt,
+                program=sonuc["program"],
+                odul=odul,
+            )
+            return {
+                "islem": "asm",
+                "ana_sinif": ana,
+                "alt_sinif": alt,
+                "asm": sonuc,
+                "cozuldu": True,
+                "odul": odul,
+                "kanit_tukendi": True,
+            }
+
+        return {
+            "islem": "asm",
+            "ana_sinif": ana,
+            "alt_sinif": alt,
+            "asm": sonuc,
+            "cozuldu": False,
+            "kanit_tukendi": True,
         }
 
     # --------------------------------------------------------------- Tarama (ag_beyin)

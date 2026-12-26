@@ -1012,7 +1012,8 @@ class Body:
         facts.append("dakikada %.2f adım" % (os.getloadavg()[0],))
         return {"obs": "; ".join(facts)[:200], "kind": "proc", "novel": 0}
 
-    # ---------- Yeni: Zengin duyular (Aşama 3) ----------\n    def sense_power(self):
+    # ---------- Yeni: Zengin duyular (Aşama 3) ----------
+    def sense_power(self):
         """Pil / güç durumu: /sys/class/power_supply üzerinden."""
         facts = []
         ps = Path("/sys/class/power_supply")

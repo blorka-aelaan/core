@@ -11,6 +11,7 @@ Bileşenler:
 
 from __future__ import annotations
 
+from collections import deque
 from typing import Any, Dict, List, Optional
 import math
 
@@ -53,10 +54,56 @@ class OdulHesaplayici:
     # ---------- Yeni: Donanim sensör keşif ödülü (Aşama 3) -----------
     W_SENSOR_KEŞIF: float = 2.0  # fiziksel sensör keşfi başarı başına ödül
 
+    # ---------- Yeni: Öz-hedef / plan tamamlanma ödülü (Aşama 4) -----
+    W_HEDEF_PLAN_ADIM: float = 1.5   # plan adımı tamamlandığında küçük içsel ödül
+    W_HEDEF_TAMAMLANDI: float = 5.0  # kendi hedef tamamen bittiğinde başarı ödülü
+
+    # ---------- Yeni: Yaşam isteği entegrasyonu (Aşama 5) -----
+    W_YASAM_ISTEGI: float = 1.0      # yaşam isteği çarpanı (0.5 .. 1.5 aralığında etki)
+    YASAM_ISTEGI_MIN_CARPAN: float = 0.5  # yaşam isteği 0 olduğunda minimum çarpan
+
+    # ---------- Yeni: Kümülatif ödül takibi (Aşama 5) -----
+    ODUL_GECMISI_MAX: int = 500      # son N ödülün saklanacağı sayı
+    EMA_ALFA: float = 0.10           # ödül trendi EMA yumuşatma katsayısı
+
     def __init__(self, cfg: Optional[Dict[str, Any]] = None) -> None:
         """Ağırlıkları cfg'den yükler veya varsayılanları kullanır."""
         self.cfg = cfg or {}
         self._yukle_agirliklar()
+
+        # ---------- Yeni: Kümülatif ödül takibi (Aşama 5) -----
+        self.odul_gecmisi: deque = deque(maxlen=self.ODUL_GECMISI_MAX)
+        self.ema_odul: float = 0.0
+
+    # ---------- Yeni: Girdi doğrulama (Aşama 5) -----
+    def _validate_inputs(
+        self,
+        gain: float,
+        cost: float,
+        veto: float,
+        relief_done: float,
+        pain: float,
+        pain_penalty: float,
+        relief_bonus: float,
+    ) -> None:
+        """Ödül hesaplama girdilerini doğrular.
+
+        Tüm sayısal girdilerin sonlu bir sayı olduğundan emin olur.
+        Negatif değerler (gain, cost, relief_done hariç) reddedilir.
+        """
+        for name, val in [
+            ("gain", gain),
+            ("cost", cost),
+            ("veto", veto),
+            ("relief_done", relief_done),
+            ("pain", pain),
+            ("pain_penalty", pain_penalty),
+            ("relief_bonus", relief_bonus),
+        ]:
+            if not isinstance(val, (int, float)) or not math.isfinite(val):
+                raise ValueError(f"{name} sonlu bir sayı olmalı: {val}")
+            if val < 0 and name in ("gain", "cost", "relief_done", "pain_penalty"):
+                raise ValueError(f"{name} negatif olamaz: {val}")
 
     def _yukle_agirliklar(self) -> None:
         """body.json / kurallar.json'dan ağırlıkları okur."""
@@ -96,6 +143,14 @@ class OdulHesaplayici:
             reward_cfg.get("w_sensor_keşif", self.W_SENSOR_KEŞIF)
         )
 
+        # ---------- Yeni: Öz-hedef / plan tamamlanma ödülü (Aşama 4) --
+        self.W_HEDEF_PLAN_ADIM = _as_float(
+            reward_cfg.get("w_hedef_plan_adim", self.W_HEDEF_PLAN_ADIM)
+        )
+        self.W_HEDEF_TAMAMLANDI = _as_float(
+            reward_cfg.get("w_hedef_tamamlandi", self.W_HEDEF_TAMAMLANDI)
+        )
+
     # ------------------------------------------------------------------ sistem ödül
 
     def sistem_odulu(
@@ -108,6 +163,9 @@ class OdulHesaplayici:
         act: str,
     ) -> float:
         """Temel sistem ödülü: gain − cost + veto + relief + merak + novel + ..."""
+        if act == "eat" and res.get("ilerleme") is False:
+            gain = 0.0
+            relief_done = 0.0
         r = (
             gain * self.W_GAIN
             - cost * self.W_COST
@@ -132,6 +190,17 @@ class OdulHesaplayici:
             + _yeni_keşif * self.W_YENI_KEŞIF
             + _beden_saglik * self.W_BEDEN_SAGLIK
         )
+
+        # ---------- Yeni: Yaşam isteği etkisi (Aşama 5) ----------
+        # Yaşam isteği düşükse ödül azalır (hayatta kalma odaklı davranış),
+        # yüksekse ödül korunur/artar (keşfe daha açık).
+        # Carpan aralığı: YASAM_ISTEGI_MIN_CARPAN (0.5) .. 1.5
+        _yasam_istegi = _as_float(res.get("yasam_istegi", 1.0))
+        _yasam_istegi = max(0.0, min(1.0, _yasam_istegi))
+        _yasam_carpani = self.YASAM_ISTEGI_MIN_CARPAN + (
+            _yasam_istegi * (1.0 - self.YASAM_ISTEGI_MIN_CARPAN)
+        )
+        r *= _yasam_carpani
 
         return float(r + self._dogrulanmis_komut_odulu(res, act))
 
@@ -178,6 +247,58 @@ class OdulHesaplayici:
         if deger == "kotu":
             return -self.W_DIS_SAL_GERIBILDIRIM
         return 0.0
+
+    # ------------------------------------------------------------------ öz-hedef / plan ödülü (Aşama 4)
+    def hedef_odulu(
+        self,
+        olaylar: List[Dict[str, Any]],
+        tamamlama_gecmisi: Optional[Dict[str, int]] = None,
+    ) -> float:
+        """Öz-hedef olaylarından toplam içsel ödül hesaplar.
+
+        Ödül hacking'i önlemek için:
+          * Yalnızca kalici (kendi kaynaklı) hedeflerden olaylar sayılır (olaylar zaten
+            ilerlemeyi_guncelle'den gelir, o da sadece kendi hedefler işler).
+          * Aynı hid'nin kısa süre içinde tekrar tamamlanması durumunda azalan getiri
+            uygulanır (tamamlama_gecmisi sayacı üzerinden).
+
+        Parametreler
+        ----------
+        olaylar : list[dict]
+            oz.guncelle() tarafından döndürülen hedef_olayları listesi.
+        tamamlama_gecmisi : dict | None
+            {hid: son_tamamlama_tik} haritası. Azalan getiri için kullanılır.
+
+        Döner
+        -----
+        float : toplam hedef ödülü (pozitif).
+        """
+        if not olaylar:
+            return 0.0
+
+        toplam = 0.0
+        gecmis = tamamlama_gecmisi or {}
+
+        for olay in olaylar:
+            if not isinstance(olay, dict):
+                continue
+            hid = olay.get("hedef")
+
+            # Plan adımı tamamlandı → küçük içsel ödül
+            if olay.get("tamamlanan") is True and olay.get("adim"):
+                # Azalan getiri: aynı adım yakın zamanda tamamlanmışsa azalt
+                adim_key = f"{hid}:{olay.get('adim')}"
+                sayi = gecmis.get(adim_key, 0)
+                carpan = 1.0 / (1.0 + 0.5 * sayi)
+                toplam += self.W_HEDEF_PLAN_ADIM * carpan
+
+            # Kendi hedef tamamen bitti → büyük başarı ödülü
+            if olay.get("durum") == "tamamlandi":
+                sayi = gecmis.get(hid, 0)
+                carpan = 1.0 / (1.0 + 0.5 * sayi)
+                toplam += self.W_HEDEF_TAMAMLANDI * carpan
+
+        return float(max(0.0, min(50.0, toplam)))
 
     # ------------------------------------------------------------------ acı / kurtuluş
 
@@ -268,10 +389,6 @@ class OdulHesaplayici:
                 odul += 0.15
             else:
                 odul -= 0.10
-        elif komut == "yok":
-            # "yok" bir karar adımdır: tehlikede müdahale etmemek ceza alır
-            if drives_state and drives_state.get("in_danger", False):
-                odul -= 0.2
 
         return float(max(-1.0, min(1.0, odul)))
 
@@ -350,9 +467,19 @@ class OdulHesaplayici:
            "dogrulanmis_komut": c, "dis_sal_geribildirim": d,
            "sensor_keşif": s, "toplam": w}
         """
-        sistem = self.sistem_odulu(gain, cost, veto, relief_done, res, act)
+        # Girdi doğrulama
+        self._validate_inputs(
+            gain, cost, veto, relief_done,
+            pain, pain_penalty, relief_bonus,
+        )
+
+        # Sistem ödülünü [-5, 5] aralığına kırp (üst beyin ödülü [-1, 1] aralığında
+        # olduğu için sistem ödülü de aynı ölçekte tutulmalı).
+        sistem_raw = self.sistem_odulu(gain, cost, veto, relief_done, res, act)
+        sistem = max(-5.0, min(5.0, sistem_raw))
+
         aci_kurtulus = self.aci_ve_kurtulus(
-            sistem, in_danger, was_danger, pain, pain_penalty, relief_bonus
+            sistem_raw, in_danger, was_danger, pain, pain_penalty, relief_bonus
         )
         ust = self.ust_beyn_odulu(
             aci_kurtulus, komut, sinyal, drives_state, asm_son,
@@ -372,8 +499,13 @@ class OdulHesaplayici:
 
         alt_beyin = max(-10.0, min(10.0, aci_kurtulus + dis + sensor_keşif))
         toplam = alt_beyin + ust
+
+        # ---------- Yeni: Kümülatif ödül takibi (Aşama 5) -----
+        self.odul_gecmisi.append(toplam)
+        self.ema_odul = self.EMA_ALFA * toplam + (1.0 - self.EMA_ALFA) * self.ema_odul
+
         return {
-            "sistem": round(sistem, 4),
+            "sistem": round(sistem_raw, 4),
             "aci_kurtulus": round(aci_kurtulus - sistem, 4),
             "alt_beyin": round(alt_beyin, 4),
             "ust_beyn": round(ust, 4),

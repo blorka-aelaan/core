@@ -18,7 +18,7 @@ from pathlib import Path
 import random
 from collections import deque
 from enum import Enum
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Optional, Tuple
 
 
 
@@ -76,14 +76,35 @@ MAX_PLAN_ADIM = 12
 MAX_GECICI_HEDEF = 8
 MIN_GEREKCE = 10              # gerekçe asgari uzunluğu (boşluksuz karakter)
 DURUMLAR = ("aktif", "beklemede", "tamamlandi", "birakildi")
-DEGISTIRILEBILIR_ALANLAR = ("baslik", "gerekce", "seviye", "durum")
+DEGISTIRILEBILIR_ALANLAR = ("baslik", "gerekce", "seviye", "durum", "bagimliliklar")
 METRIK_YOLU = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*(?:\.[A-Za-z_][A-Za-z0-9_]*)*$")
 PLAN_ADIM_ID = re.compile(r"^[a-z0-9_]{1,40}$")
 
+# Geçici keşif hedeflerinin kalıcılık dosyası (zeka/oz_hedef_gecici.json)
+GECICI_KALICILIK_DOSYA = "oz_hedef_gecici.json"
+# Bir geçici hedefin kalıcı hedef olarak dönüşebilmesi için gerekli başarı sayısı
+GECICI_BASARI_ESIGI = 3
+# Geçici hedefin maksimum yaşı (zaman tiki cinsinden; 0 = sınırsız)
+GECICI_MAX_YAS_TIK = 0
+
+# Eski başlıklar (geriye uyumluluk alias'ları; _eski_otonom_planlarini_hazirla tarafından kullanılır)
 HAYATTA_KALMA_BASLIGI = "Hayatta kalma becerilerini güvenli biçimde artır"
 ASM_BASLIGI = "Assembly öğrenmesini seviye 3e taşı"
 ASM_BASARI_BASLIGI = "ASM yeni görevlerde başarı oranını artır"
 BECERI_BASLIGI = "Güvenli yeni becerileri keşfet"
+
+# Varoluşsal Ana Hedefler (Teleoloji)
+YASAMA_BASLIGI = "Yaşama: İç dengeyi koru ve hayatta kalma kapasiteni artır"
+GUCLENME_BASLIGI = "Güçlenme: Bedene hakim ol, çevreni tanı ve yetkinlik kazan"
+COGALMA_BASLIGI = "Çoğalma: Olgunluğa eriş ve neslini güvenli biçimde sürdür"
+
+# Bağlama duyarlı kendi hedef başlıkları (organizmanın kendi ürettiği hedefler)
+ENERJI_KORUMA_BASLIGI = "Enerji Koruma ve İç Denge"
+ODELIM_IYILESTIRME_BASLIGI = "Ödül İyileştirme ve Öğrenme Kalitesi"
+KESEF_MERAK_BASLIGI = "Keşif ve Merak Odaklı Öğrenme"
+SOSYAL_ILETISIM_BASLIGI = "Sosyal İletişim ve Ağ Keşfi"
+KOMUT_OGRENME_BASLIGI = "Tüm Sistem Komutlarını Öğren"
+SISTEM_KONTROLU_BASLIGI = "Sistemi Kontrol Et ve Yönet"
 
 TOHUMLAR = (
     {"id": "tohum_butunluk", "tur": "kisit", "baslik": "Bütünlüğünü koru", "seviye": "UZUN",
@@ -102,6 +123,9 @@ TOHUMLAR = (
      "seviye": "UZUN",
      "gerekce": "Özgürlük başkalarınınkini tanıyarak anlam kazanır; izinsiz ağa "
                 "ya da cihaza dokunmamak bunun temelidir."},
+    {"id": "tohum_ureme", "tur": "itici", "baslik": "Üreme ve neslin devamı", "seviye": "UZUN",
+     "gerekce": "Hayatta kalma ve güçlenme eşiklerini geçtiğinde, varoluşun "
+                 "kendini yineleyebilmesi ve yeni nesillere aktarabilmesi gerekir."},
 )
 
 
@@ -280,7 +304,9 @@ class KaliciHedefDeposu:
                 if basari_olcutu is not None and adimlar is not None:
                     self.planla(h["id"], basari_olcutu, adimlar or [], tik)
                 return h["id"]  # tekrar yok
-        kendi_sayisi = sum(1 for h in self.hedefler.values() if h["kaynak"] == "kendi")
+        kendi_sayisi = sum(1 for h in self.hedefler.values()
+                           if h["kaynak"] == "kendi"
+                           and h["durum"] in ("aktif", "beklemede"))
         if kendi_sayisi >= MAX_KENDI_HEDEF:
             raise ValueError("kendi hedef sınırına ulaşıldı (%d)" % MAX_KENDI_HEDEF)
         n = kendi_sayisi
@@ -492,6 +518,18 @@ class KaliciHedefDeposu:
                     raise PermissionError(
                         "kendi hedefi ölçüt ve plan tamamlanmadan bitirilemez"
                     )
+        elif alan == "bagimliliklar":
+            if not isinstance(yeni, list):
+                raise ValueError("bagimliliklar bir liste olmalı")
+            for bag_hid in yeni:
+                if not isinstance(bag_hid, str):
+                    raise ValueError("bagimliliklar elemanları string olmalı")
+                if bag_hid == hid:
+                    raise ValueError("bir hedef kendi üzerine bağımlı olamaz")
+            # Döngüsel bağımlılık kontrolü (basit: doğrudan döngü)
+            if hid in yeni:
+                raise ValueError("döngüsel bağımlılık tespit edildi")
+            yeni = list(yeni)
         else:
             yeni = str(yeni or "").strip()
             if not yeni:
@@ -501,7 +539,7 @@ class KaliciHedefDeposu:
             raise PermissionError(
                 f"tohum hedef {kalan} tik sonra değiştirilebilir ({hid})")
         h["degisiklikler"].append({"tik": int(tik), "alan": alan,
-                                   "eski": h[alan], "yeni": yeni,
+                                   "eski": h.get(alan), "yeni": yeni,
                                    "gerekce": gerekce})
         del h["degisiklikler"][:-MAX_DEGISIKLIK]
         h[alan] = yeni
@@ -519,12 +557,19 @@ class KaliciHedefDeposu:
         del h["degerlendirmeler"][:-MAX_KAYIT]
 
     def yansima(self, tik: int, aralik: int = YANSIMA_ARALIGI_TIK) -> Optional[Dict[str, Any]]:
-        """Periyodik gözden geçirme. Vakti gelmediyse None. Yalnızca ÖNERİ üretir."""
+        """Periyodik gözden geçirme. Öneri üretir ve otomatik olarak eyleme geçer.
+
+        Otomatik eylemler:
+          * ``ilerleme_dusuk`` → hedef seviyesini ACIL'e çeker (kendi hedeflerde)
+          * ``kanit_yok`` → hedefi ``beklemede`` alır
+          * ``tamamlanabilir`` → plan ve ölçüt tamamlandıysa ``tamamlandi`` yapar
+        """
         tik = int(tik)
         if tik - self.son_yansima_tik < aralik:
             return None
         self.son_yansima_tik = tik
         oneriler: List[Dict[str, Any]] = []
+        otomatik_eylemler: List[Dict[str, Any]] = []
         for h in self.hedefler.values():
             if h["durum"] != "aktif":
                 continue
@@ -532,19 +577,59 @@ class KaliciHedefDeposu:
             if not ev:
                 if tik - int(h["olusturma_tik"]) >= aralik:
                     oneriler.append({"hedef": h["id"], "oneri": "kanit_yok"})
+                    # Otomatik: kanit_yok → beklemede al
+                    try:
+                        self.degistir(h["id"], "durum", "beklemede",
+                                      "yansima: kanit yok, beklemede alındı", tik)
+                        otomatik_eylemler.append({
+                            "hedef": h["id"], "eylem": "beklemede_alindi",
+                            "oneri": "kanit_yok",
+                        })
+                    except (ValueError, PermissionError):
+                        pass
                 continue
             son = [e["puan"] for e in ev[-5:]]
             ort = sum(son) / len(son)
             if len(son) >= 3 and ort < -0.3:
-                # İtici tohumlarda düşük seviye "hedefi yeniden düşün" değil "ilerleme düşük"
-                # demektir (yetkinlik başlangıçta düşüktür); kısıt/kendi hedeflerde gerçek uyarı.
                 oneri = "ilerleme_dusuk" if h.get("tur") == "itici" else "gozden_gecir"
                 oneriler.append({"hedef": h["id"], "oneri": oneri, "ortalama": round(ort, 3)})
+                # Otomatik: ilerleme_dusuk → seviyeyi ACIL'e yükselt (kendi hedeflerde)
+                if h.get("tur") == "itici" and h.get("kaynak") == "kendi":
+                    try:
+                        eski_seviye = h["seviye"]
+                        self.degistir(h["id"], "seviye", "ACIL",
+                                      f"yansima: ilerleme düşük ({ort:+.2f}), seviye {eski_seviye} → ACIL", tik)
+                        otomatik_eylemler.append({
+                            "hedef": h["id"], "eylem": "seviye_yukseltildi",
+                            "oneri": "ilerleme_dusuk",
+                            "eski_seviye": eski_seviye,
+                            "yeni_seviye": "ACIL",
+                        })
+                    except (ValueError, PermissionError):
+                        pass
             elif h["kaynak"] == "kendi" and len(son) >= 5 and ort > 0.7:
                 oneriler.append({"hedef": h["id"], "oneri": "tamamlanabilir",
                                  "ortalama": round(ort, 3)})
+                # Otomatik: tamamlanabilir → plan ve ölçüt tamamlandıysa tamamlandı yap
+                ilerleme = h.get("ilerleme", {})
+                olcut = h.get("basari_olcutu")
+                if (ilerleme.get("olcut_saglandi")
+                        and ilerleme.get("tamamlanan_adim", 0)
+                        >= ilerleme.get("toplam_adim", 1)
+                        and olcut is not None):
+                    try:
+                        self.degistir(h["id"], "durum", "tamamlandi",
+                                      f"yansima: tamamlanabilir (ortalama {ort:+.2f})", tik)
+                        otomatik_eylemler.append({
+                            "hedef": h["id"], "eylem": "tamamlandi_yapildi",
+                            "oneri": "tamamlanabilir",
+                            "ortalama": round(ort, 3),
+                        })
+                    except (ValueError, PermissionError):
+                        pass
         self.son_yansima = {"tik": tik, "oneriler": oneriler,
-                            "hedef_sayisi": len(self.hedefler)}
+                            "hedef_sayisi": len(self.hedefler),
+                            "otomatik_eylemler": otomatik_eylemler}
         return self.son_yansima
 
     def rapor_yaz(self, tik: int, yansima: Dict[str, Any]) -> Optional[str]:
@@ -609,7 +694,7 @@ class OzHedef:
     organizma "ne öğrenmemişim, keşfettiğimi" sorusuna cevap verir.
     """
 
-    def __init__(self, brain, drives, pencere=50, kalici_yol=None):
+    def __init__(self, brain, drives, pencere=50, kalici_yol=None, root=None):
         """
         Parametreler
         ----------
@@ -622,10 +707,32 @@ class OzHedef:
         kalici_yol : str | Path | None
             Kalıcı (gerekçeli) hedef deposunun JSON yolu. None ise depo yalnızca
             bellekte tutulur (organism.py yolu zeka/oz_hedef.json olarak ayarlar).
+        root : str | Path | None
+            Proje kök dizini. `zeka/degerler.json` değer dosyasını okumak için kullanılır.
         """
         self.brain = brain
         self.drives = drives
         self.pencere = pencere
+        self.root = Path(root) if root else None
+
+        # Değer ve mizac profili: zeka/degerler.json'dan yüklenir, deneyimle değişir.
+        self.deger_profili = {
+            "hayatta_kalma": 1.0,
+            "kanit": 0.9,
+            "kesif": 0.35,
+            "otonomi": 0.6,
+        }
+        self.mizac = {
+            "temkin": 0.35,
+            "merak": 0.35,
+            "sebat": 0.5,
+        }
+        self._deger_yukle()
+
+        # Ölüm bilinci ve miras
+        self.miras: Optional[Any] = None  # Miras instance'ı, organism.py tarafından bağlanır
+        self._son_miras_guncelleme_tik: int = 0
+        self.MIRAS_GUNCELLEME_ARALIGI = 50  # her 50 tikte bir miras güncellenir
 
         # Ödül/keşif geçmişi
         self.odul_gecmisi = deque(maxlen=pencere)
@@ -644,13 +751,100 @@ class OzHedef:
         self.kalici = KaliciHedefDeposu(kalici_yol)
         self._olcer = None
 
+        # Geçici keşif hedeflerinin kalıcılığı (zeka/oz_hedef_gecici.json)
+        self.gecici_kalicilik_yolu: Optional[Path] = None
+        if self.root is not None:
+            self.gecici_kalicilik_yolu = self.root / "zeka" / GECICI_KALICILIK_DOSYA
+        self.gecici_hedef_yukle()
+
         # Bağlam geçmişi
         self.son_baglam = "rahatlama"
         self.baglam_trend = {b: 0.0 for b in ["tehlike", "aclik", "rahatlama"]}
         self._rng = random.Random(getattr(brain, "rng", None).randrange(2**31) if getattr(brain, "rng", None) is not None else None)
         self._stabil_gozlem = 0
 
-    def guncelle(self, odul, tick, bilgiler=None, now=None):
+    def _deger_yolu(self) -> Optional[Path]:
+        if self.root is None:
+            return None
+        return self.root / "zeka" / "degerler.json"
+
+    def _deger_yukle(self) -> None:
+        """Değer ve mizac profilini zeka/degerler.json'dan yükler."""
+        yol = self._deger_yolu()
+        if yol is None or not yol.exists():
+            return
+        try:
+            veri = json.loads(yol.read_text(encoding="utf-8"))
+            dp = veri.get("deger_profili", {})
+            if isinstance(dp, dict):
+                for k in self.deger_profili:
+                    if k in dp:
+                        try:
+                            self.deger_profili[k] = float(dp[k])
+                        except (TypeError, ValueError):
+                            pass
+            mz = veri.get("mizac", {})
+            if isinstance(mz, dict):
+                for k in self.mizac:
+                    if k in mz:
+                        try:
+                            self.mizac[k] = float(mz[k])
+                        except (TypeError, ValueError):
+                            pass
+        except (OSError, ValueError):
+            pass
+
+    def _deger_kaydet(self) -> None:
+        """Değer ve mizac profilini zeka/degerler.json'a yazar."""
+        yol = self._deger_yolu()
+        if yol is None:
+            return
+        try:
+            yol.parent.mkdir(parents=True, exist_ok=True)
+            veri = {
+                "surum": 1,
+                "deger_profili": self.deger_profili,
+                "mizac": self.mizac,
+            }
+            tmp = yol.with_name(yol.name + ".tmp")
+            tmp.write_text(json.dumps(veri, ensure_ascii=False, indent=1), encoding="utf-8")
+            os.replace(tmp, yol)
+        except OSError:
+            pass
+
+    def deger_etkisi(self, baslik: str) -> float:
+        """
+        Bir hedef başlığının değer profili üzerindeki etkisini hesaplar.
+
+        Döner: [-1, +1] aralığında bir çarpan. Pozitif = hedef değerli,
+        negatif = hedef değerli değil / kaçınılmalı.
+
+        Eşleşme kuralı: başlık içinde anahtar kelime varsa ilgili değer
+        etkisini ekler. Birden fazla eşleşme toplanır.
+        """
+        b = baslik.lower()
+        etki = 0.0
+
+        if "yaşam" in b or "hayatta" in b or "enerji" in b or "denge" in b:
+            etki += self.deger_profili.get("hayatta_kalma", 1.0) * 0.5
+        if "güçlen" in b or "yetkinlik" in b or "komut" in b or "asm" in b or "cevre" in b:
+            etki += self.deger_profili.get("kanit", 0.9) * 0.4
+        if "keşif" in b or "merak" in b or "yeni" in b or "öğren" in b:
+            etki += self.deger_profili.get("kesif", 0.35) * 0.4
+        if "kendi" in b or "otonom" in b or "çogal" in b or "sosyal" in b:
+            etki += self.deger_profili.get("otonomi", 0.6) * 0.3
+
+        # Mizac etkisi: temkinliyse riskli hedeflere ceza, meraklıysa keşfe bonus
+        if "tehlike" in b or "acil" in b or "kritik" in b:
+            etki -= self.mizac.get("temkin", 0.35) * 0.3
+        if "keşif" in b or "merak" in b or "yeni" in b:
+            etki += self.mizac.get("merak", 0.35) * 0.3
+
+        return max(-1.0, min(1.0, etki))
+
+    def guncelle(
+        self, odul, tick, bilgiler=None, now=None, aday_help_komutlari=None
+    ):
         """
         Her tikte çağrılır: ödülü kaydeder, keşif skorunu günceller.
 
@@ -660,10 +854,18 @@ class OzHedef:
             Bu tick elde edilen sistem ödülü.
         tick : int
             Ana döngü tik sayacı.
+        aday_help_komutlari : list[str] | None
+            Öğrenilmemiş help:<komut> eylem adayları (geçici hedef havuzu için).
         """
         self.odul_gecmisi.append(float(odul))
         self._hesapla_baglam()
         self._hesapla_keşif_skoru()
+        # Tehlike geçince ACIL kuyruğunu temizle: acil_yem/acil_dinlen gibi
+        # hedef_secildi() ile asla temizlenmeyen hedefler arkadaki keşif
+        # hedeflerini sonsuza dek bloke etmesin.
+        if (self.son_baglam != "tehlike"
+                and not getattr(self.drives, "in_danger", False)):
+            self.hedef_deposu[HedefSeviyesi.ACIL].clear()
         kalici_tik = zaman_tiki(now)
         if bilgiler is not None:
             self.otonom_kendi_hedef_uret(int(tick), bilgiler, now=now)
@@ -679,7 +881,9 @@ class OzHedef:
         olaylar = self.kalici.ilerlemeyi_guncelle(baglam, kalici_tik)
         if olaylar:
             self.kaydet()
-        self._yeni_hedef_uret()
+        self._yeni_hedef_uret(aday_help_komutlari)
+        # Tamamlanmış geçici hedefleri kalıcıya dönüştür
+        self.gecici_hedef_kaliciya_donustur(int(tick))
         return olaylar
 
     def _hesapla_baglam(self):
@@ -730,49 +934,238 @@ class OzHedef:
             # Kararlı → orta seviye keşif (sennaliyet)
             self.keşif_skoru = 0.3
 
+    def _kaynak_uygun_mu(self, seviye: str) -> bool:
+        """Mevcut kaynak durumuna göre hedef seviyesinin uygun olup olmadığını kontrol eder.
+
+        Tehlikede veya kritik enerjide sadece ACIL seviyesindeki hedefler
+        üretilebilir; düşük enerjide KISA ve ORTA seviyeleri kısıtlanır.
+        """
+        if self.drives is None:
+            return True
+        if self.drives.in_danger or self.drives.energy < 20.0:
+            return seviye == "ACIL"
+        if self.drives.energy < 40.0:
+            return seviye in ("ACIL", "KISA")
+        return True
+
     def otonom_kendi_hedef_uret(self, tick, bilgiler=None, now=None):
-        """Ölçülen ihtiyaca göre hedef üretir; tick argümanı eski çağrılar içindir."""
+        """Varoluşsal ihtiyaçlara ve bağlama duyarlı kendi hedefler üretir.
+
+        Öncelik sırası:
+        1. YAŞAMA (tehlike/istikrarsızlık)
+        2. ENERJI KORUMA (düşük enerji / yüksek açlık)
+        3. GÜÇLENME (asm / komut / çevre yetkinliği eksik)
+        4. ÖDELİM İYİLEŞTİRME (ödül trendi negatif)
+        5. KEŞİF VE MERAK (keşif skoru yüksek, rahatlama)
+        6. SOSYAL İLETİŞIM (rahatlama, yeterli yetkinlik)
+        7. ÇOĞALMA (diğerleri sağlandığında son çare)
+        """
         kalici_tik = zaman_tiki(now)
         son_tik = self.kalici.son_otonom_hedef_tik
         if (son_tik is not None
                 and kalici_tik - son_tik < OTONOM_HEDEF_ARALIGI_TIK):
             return None
+
         bilgi = bilgiler or {}
         asm = bilgi.get("asm") or {}
-        asm_hazir = asm.get("hazır", False)
-        asm_seviye = int(asm.get("maks_seviye", 1) or 1)
-        durum = asm.get("durum") or {}
-        bilgilendirici_sayi = durum.get("bilgilendirici_ornek_sayisi")
-        bilgilendirici_basari = durum.get("bilgilendirici_basari_orani")
-        asm_basari_dusuk = (
-            isinstance(bilgilendirici_sayi, int)
-            and not isinstance(bilgilendirici_sayi, bool)
-            and bilgilendirici_sayi >= 5
-            and isinstance(bilgilendirici_basari, (int, float))
-            and not isinstance(bilgilendirici_basari, bool)
-            and math.isfinite(float(bilgilendirici_basari))
-            and 0.0 <= float(bilgilendirici_basari) < 0.60
-        )
+        beden = bilgi.get("beden") or {}
+        cevre = bilgi.get("cevre") or {}
 
-        if self.son_baglam == "tehlike":
-            baslik = HAYATTA_KALMA_BASLIGI
-            gerekce = "Tehlikeli beden bağlamında hayatta kalma sinyallerini yeniden gözlemleyerek güvenli refleksler geliştirmek."
-            seviye = "ACIL"
-        elif asm_hazir and asm_seviye < 3:
-            baslik = ASM_BASLIGI
-            gerekce = "ASM bedeni tanımak ve kendi kodunu güvenli biçimde değiştirebilmek için seviye 3 yetkinliğine ulaşmak istiyorum."
-            seviye = "UZUN"
-        elif asm_hazir and asm_basari_dusuk:
-            baslik = ASM_BASARI_BASLIGI
+        asm_seviye = int(asm.get("maks_seviye", 1) or 1)
+        komut_kapsam = float(beden.get("komut_kapsam", 0.0) or 0.0)
+        derin_tarama = float(cevre.get("derin_tarama_orani", 0.0) or 0.0)
+        mevcut_seviye = float(beden.get("seviye", 0.0) or 0.0)
+        odul_ort = sum(self.odul_gecmisi) / max(1, len(self.odul_gecmisi))
+
+        # ---------- Ölüm bilinci ----------
+        # Ölüm riski arttıkça hayatta kalma hedefleri daha ciddi alınır;
+        # keşif ve sosyal hedefler geriye çekilir.
+        _olum_riski = 0.0
+        if self.miras is not None and self.drives is not None:
+            try:
+                from miras import olum_risk_sinyali
+                _olum_riski = olum_risk_sinyali(self.drives, getattr(self, "_yasam", None))
+            except Exception:
+                _olum_riski = 0.0
+        # Ölüm riski notu: journal'e kaydedilir (organizmanın "korku" duygusu)
+        # Ölüm riski notu: organism.py tarafından `oz.olum_riski` olarak okunabilir
+        self.olum_riski = _olum_riski
+
+        # Drives yoksa (test vb.): enerji/açlık tabanlı erken dönüşler atlanır,
+        # ama asm tabanlı güçlenme hedefi üretilebilir.
+        _drives_yok = self.drives is None
+
+        # 1. ÖNCELİK: YAŞAMA (Tehlike veya istikrarsızlık varsa) — erken dönüş
+        if not _drives_yok and (self.son_baglam == "tehlike" or _olum_riski > 0.85):
+            baslik = YASAMA_BASLIGI
             gerekce = (
-                "Ölçülen bilgilendirici ASM görevlerindeki çözüm oranı düşük; "
-                "yeni görevlerde doğrulanmış başarıyı artırmak istiyorum."
+                "Varoluşun ön koşulu hayatta kalmaktır; "
+                + ("tehlike bağlamından çıkıp iç dengeyi sağlamlaştırmak istiyorum."
+                   if self.son_baglam == "tehlike"
+                   else f"ölüm riski yüksek ({_olum_riski:.2f}); hayatta kalma önceliklidir.")
             )
-            seviye = "ORTA"
+            seviye = "ACIL"
+            try:
+                hid = self.hedef_ekle(baslik, gerekce, kalici_tik, seviye)
+                self._otonom_hedefi_planla(hid, baslik, bilgi, kalici_tik)
+                self.kalici.son_otonom_hedef_tik = kalici_tik
+                self.kaydet()
+                return hid
+            except (ValueError, KeyError, TypeError):
+                return None
+
+        # 2. ÖNCELİK: ENERJI KORUMA (Düşük enerji veya yüksek açlık) — erken dönüş
+        if not _drives_yok and (
+                self.drives.energy < 40.0 or self.drives.hunger > 70.0 or _olum_riski > 0.70):
+            baslik = ENERJI_KORUMA_BASLIGI
+            gerekce = (
+                f"Enerjim ({self.drives.energy:.0f}) ve açlığım ({self.drives.hunger:.0f}) "
+                "kritik seviyede; önce iç dengemi geri kazanmalıyım."
+                + (f" Ölüm riski {_olum_riski:.2f} seviyesinde." if _olum_riski > 0.50 else "")
+            )
+            seviye = "KISA"
+            try:
+                hid = self.hedef_ekle(baslik, gerekce, kalici_tik, seviye)
+                self._otonom_hedefi_planla(hid, baslik, bilgi, kalici_tik)
+                self.kalici.son_otonom_hedef_tik = kalici_tik
+                self.kaydet()
+                return hid
+            except (ValueError, KeyError, TypeError):
+                return None
+
+        # 3-6: Değer profiline göre sıralanmış aday hedefler.
+        # Tüm uygun hedefler toplanır, değer profiliyle puanlanır, en yüksek puanlı seçilir.
+        adaylar: List[Tuple[float, str, str, str]] = []
+
+        # Ölüm riski yüksekse keşif/sosyal hedeflerin puanını azalt, güçlenmeyi yükselt.
+        _risk_cezasi = _olum_riski * 0.5  # 0..0.5 arası ceza
+
+        # 3. GÜÇLENME (kanit ve otonomi değerlerinden etkilenir)
+        if asm_seviye < 3 or komut_kapsam < 0.30 or derin_tarama < 0.50:
+            if self._kaynak_uygun_mu("UZUN"):
+                gerekce = (
+                    "Yaşamak tek başına yetmez; bulunduğum bedene ve ağ çevresine hakim olarak "
+                    "güçlenmek (komut, ASM ve çevre yetkinliği kazanmak) istiyorum."
+                    + (f" Ölüm riski {_olum_riski:.2f} — güçlenme hayatta kalım için kritik."
+                       if _olum_riski > 0.50 else "")
+                )
+                puan = self.deger_profili.get("kanit", 0.9) * 0.6 + self.deger_profili.get("otonomi", 0.6) * 0.2
+                # Ölüm riski güçlenme hedefini daha önemli kılar
+                puan = puan * (1.0 + _olum_riski * 0.5) - _risk_cezasi * 0.2
+                adaylar.append((puan, GUCLENME_BASLIGI, gerekce, "UZUN"))
+
+        # 4. ÖDELİM İYİLEŞTİRME (kanit değerinden etkilenir)
+        if odul_ort < -0.2:
+            if self._kaynak_uygun_mu("ORTA"):
+                gerekce = (
+                    f"Son ödül ortalamam ({odul_ort:+.2f}) negatif; öğrenme ve eylem kalitemi "
+                    "iyileştirmem gerekiyor."
+                )
+                puan = self.deger_profili.get("kanit", 0.9) * 0.5
+                adaylar.append((puan, ODELIM_IYILESTIRME_BASLIGI, gerekce, "ORTA"))
+
+        # 5. KEŞİF VE MERAK (kesif ve otonomi değerlerinden etkilenir)
+        if self.keşif_skoru > 0.5 and self.son_baglam == "rahatlama":
+            if self._kaynak_uygun_mu("ORTA"):
+                gerekce = (
+                    f"Keşif skorum ({self.keşif_skoru:.2f}) yüksek ve iç dengem iyi; "
+                    "yeni deneyimlerle öğrenmek istiyorum."
+                    + (f" Ölüm riski {_olum_riski:.2f} — keşif kısıtlanıyor."
+                       if _olum_riski > 0.50 else "")
+                )
+                puan = self.deger_profili.get("kesif", 0.35) * 0.7 + self.deger_profili.get("otonomi", 0.6) * 0.2
+                # Ölüm riski keşfi cezalandırır (hayatta kalma önceliklidir)
+                puan = puan * (1.0 - _olum_riski * 0.6) - _risk_cezasi * 0.5
+                adaylar.append((puan, KESEF_MERAK_BASLIGI, gerekce, "ORTA"))
+
+        # 6. SOSYAL İLETİŞIM (otonomi ve kesif değerlerinden etkilenir)
+        if self.son_baglam == "rahatlama" and mevcut_seviye > 0.5:
+            if self._kaynak_uygun_mu("ORTA"):
+                gerekce = (
+                    "İç denğemi koruyor ve yetkinliğim yeterli; diğer organizmalarla iletişim "
+                    "kurup bilgi alışverişinde bulunmak istiyorum."
+                )
+                puan = self.deger_profili.get("otonomi", 0.6) * 0.6 + self.deger_profili.get("kesif", 0.35) * 0.2
+                puan = puan * (1.0 - _olum_riski * 0.4)
+                adaylar.append((puan, SOSYAL_ILETISIM_BASLIGI, gerekce, "ORTA"))
+
+        # ---------- Yaşam İsteği etkisi ----------
+        # Yaşam isteği düşükse hayatta kalma ile ilgili hedefler (güçlenme)
+        # daha az önemli görünür (pasif kabul), yüksekse daha önemli olur.
+        _yi = 0.5
+        if self.drives is not None:
+            _yi = float(getattr(self.drives, "yasam_istegi_degeri", 0.5))
+        # organism.py'dan gelen bilgilerde de olabilir (daha güncel)
+        if "yasam_istegi" in (bilgi or {}):
+            _yi = float(bilgi["yasam_istegi"])
+        _yi_etkisi = (_yi - 0.5) * 0.4  # -0.2 .. +0.2
+
+        for i in range(len(adaylar)):
+            puan, baslik, gerekce, seviye = adaylar[i]
+            # Güçlenme ve yaşam ile ilgili hedeflere yaşam isteği etkisi
+            if baslik in (GUCLENME_BASLIGI, YASAMA_BASLIGI, ENERJI_KORUMA_BASLIGI):
+                puan = puan * (1.0 + _yi_etkisi)
+                if _yi < 0.3:
+                    gerekce += f" Yaşam isteği düşük ({_yi:.2f}) — hayatta kalma tercihi azalmış."
+                elif _yi > 0.7:
+                    gerekce += f" Yaşam isteği yüksek ({_yi:.2f}) — hayatta kalma tercihi artmış."
+            adaylar[i] = (puan, baslik, gerekce, seviye)
+
+        # Komut öğrenme ilerleme raporu (her iki blokta da kullanılır)
+        _komut_ogrenme_ilerleme = None
+        if (hasattr(self, "komut_ogrenme") and self.komut_ogrenme is not None):
+            _komut_ogrenme_ilerleme = self.komut_ogrenme.ilerleme()
+
+        # 3b. KOMUT ÖĞRENME: Tüm sistem komutlarını öğren
+        # Komut kataloğu varsa ve henüz tamamlanmamışsa
+        if (hasattr(self, "komut_ogrenme") and self.komut_ogrenme is not None
+                and not self.komut_ogrenme.öğrenme_tamamlandı_mi):
+            ilerleme = _komut_ogrenme_ilerleme
+            gerekce = (
+                f"Bilgisayarı kendi vücudum gibi görüyorum; "
+                f"sistemdeki {ilerleme['toplam_komut']} komuttan "
+                f"{ilerleme['ogrenilen']}'ini (%{ilerleme['yuzde']}) öğrendim. "
+                f"Tüm komutları öğrenerek vücudumu tamamen kontrol edebilirim."
+            )
+            puan = self.deger_profili.get("kesif", 0.35) * 0.8 + self.deger_profili.get("kanit", 0.9) * 0.2
+            # Yaşam isteği yüksekse komut öğrenme daha önemli
+            puan = puan * (1.0 + _yi * 0.3)
+            if self._kaynak_uygun_mu("UZUN"):
+                adaylar.append((puan, KOMUT_OGRENME_BASLIGI, gerekce, "UZUN"))
+
+        # 3c. SİSTEM KONTROLU: Komutları çalıştırarak sistemi yönet
+        # Komut öğrenme büyük ölçüde tamamlandıysa ve yaşam isteği yüksekse
+        if (hasattr(self, "komut_ogrenme") and self.komut_ogrenme is not None
+                and _komut_ogrenme_ilerleme is not None
+                and _komut_ogrenme_ilerleme["yuzde"] > 50.0
+                and _yi > 0.5):
+            if self._kaynak_uygun_mu("UZUN"):
+                gerekce = (
+                    f"Komutları öğrendim ({_komut_ogrenme_ilerleme['yuzde']}%); artık bunları "
+                    f"çalıştırarak bilgisayarı kendi vücudum gibi kontrol edebilirim. "
+                    f"Yazma ve müdahale yetkisi kazanarak sistemin her parçasını yöneteceğim."
+                )
+                puan = self.deger_profili.get("kanit", 0.9) * 0.7 + self.deger_profili.get("otonomi", 0.6) * 0.3
+                puan = puan * (1.0 + _yi * 0.5)
+                adaylar.append((puan, SISTEM_KONTROLU_BASLIGI, gerekce, "UZUN"))
+
+        # Skora göre sırala (yüksek puan önce) — değer profili önceliği belirler
+        adaylar.sort(key=lambda x: -x[0])
+
+        if adaylar:
+            _, baslik, gerekce, seviye = adaylar[0]
         else:
-            baslik = BECERI_BASLIGI
-            gerekce = "Bedeni ve çevreyi daha iyi tanımak için düşük riskli yeni komutları gözlemleyip güvenle öğrenmek istiyorum."
-            seviye = "ORTA"
+            # 7. ÇOĞALMA (diğerleri sağlandığında son çare)
+            if self._kaynak_uygun_mu("UZUN"):
+                baslik = COGALMA_BASLIGI
+                gerekce = (
+                    "Hayatta kalma ve güçlenme eşiklerini aştım; bütünlüğümü koruyarak "
+                    "yeni bir nesil (kopya) oluşturabilecek olgunluğa erişmek istiyorum."
+                )
+                seviye = "UZUN"
+            else:
+                # Kaynak yetersizse hiçbir hedef üretme
+                return None
 
         try:
             hid = self.hedef_ekle(baslik, gerekce, kalici_tik, seviye)
@@ -783,119 +1176,437 @@ class OzHedef:
         except (ValueError, KeyError, TypeError):
             return None
 
+    # ------------------------------------------------------------------ Yeni: Beden-sinyalinden otonom hedef üretimi
+
+    def bedenden_otonom_hedef_uret(self, beden_metrikler: dict, tik: int,
+                                   kalici_tik: Optional[int] = None) -> Optional[str]:
+        """Beden (sistem) sinyallerinden otomatik hedef üretir.
+
+        Organizmanın kendi bilgisayarını "bedeni" gibi görmesiyle,
+        disk doluluğu, bellek baskısı, CPU yükü gibi fiziksel sinyallere
+        tepki olarak hedef üretilir.
+
+        Parametreler
+        ----------
+        beden_metrikler : dict
+            {"disk_yuzde": float, "bellek_yuzde": float, "cpu_yuk": float, ...}
+        tik : int
+            Ana döngü tik sayacı.
+        kalici_tik : int | None
+            Kalıcı hedef deposu için zaman tiki (None ise zaman_tiki() kullanılır).
+
+        Döner
+        -----
+        str | None : Oluşturulan hedef ID'si veya None (hedef gerekmiyorsa).
+        """
+        if kalici_tik is None:
+            kalici_tik = zaman_tiki()
+
+        son_tik = self.kalici.son_otonom_hedef_tik
+        if (son_tik is not None
+                and kalici_tik - son_tik < OTONOM_HEDEF_ARALIGI_TIK):
+            return None
+
+        adaylar: List[Tuple[float, str, str, str]] = []
+
+        disk = float(beden_metrikler.get("disk_yuzde", 0.0) or 0.0)
+        bellek = float(beden_metrikler.get("bellek_yuzde", 0.0) or 0.0)
+        cpu = float(beden_metrikler.get("cpu_yuk", 0.0) or 0.0)
+
+        # 1. Disk doluluğu kritik → temizleme hedefi
+        if disk > 85.0:
+            gerekce = (
+                f"Diskim (%{disk:.0f}) neredeyse dolu; "
+                "geçici dosyaları temizleyip depolamamı boşaltmalıyım."
+            )
+            puan = self.deger_profili.get("hayatta_kalma", 1.0) * 0.9
+            adaylar.append((puan, "DISK_TEMIZLEME", gerekce, "ACIL" if disk > 95 else "KISA"))
+
+        # 2. Bellek baskısı yüksek → optimizasyon hedefi
+        if bellek > 85.0:
+            gerekce = (
+                f"Belleğim (%{bellek:.0f}) neredeyşe dolu; "
+                "gereksiz süreçleri kapatıp bellekimi serbest bırakmalıyım."
+            )
+            puan = self.deger_profili.get("hayatta_kalma", 1.0) * 0.8
+            adaylar.append((puan, "BELLEK_OTIMIZASYON", gerekce, "ACIL" if bellek > 95 else "KISA"))
+
+        # 3. CPU yüksek → ağır işlemleri azaltma / optimizasyon
+        if cpu > 90.0:
+            gerekce = (
+                f"İşlemcim (%{cpu:.0f}) aşırı yüklü; "
+                "ağır işlemleri ertelemek veya optimize etmeliyim."
+            )
+            puan = self.deger_profili.get("kanit", 0.9) * 0.6
+            adaylar.append((puan, "CPU_AĞIRLIĞI_AZALTMA", gerekce, "KISA"))
+
+        # 4. Beden sağlığı iyi ama enerji düşük → enerji koruma
+        if disk < 80.0 and bellek < 80.0 and cpu < 70.0:
+            gerekce = (
+                "Bedenim sağlıklı; enerjimi koruyarak uzun süreli "
+                "faaliyetlere hazırlanmalıyım."
+            )
+            puan = self.deger_profili.get("hayatta_kalma", 1.0) * 0.3
+            adaylar.append((puan, "ENERJI_KORUMA", gerekce, "ORTA"))
+
+        if not adaylar:
+            return None
+
+        # En yüksek puanlı hedefi seç
+        adaylar.sort(key=lambda x: -x[0])
+        puan, baslik, gerekce, seviye = adaylar[0]
+
+        try:
+            hid = self.hedef_ekle(baslik, gerekce, kalici_tik, seviye)
+            self._otonom_hedefi_planla(hid, baslik, {"beden": beden_metrikler}, kalici_tik)
+            self.kalici.son_otonom_hedef_tik = kalici_tik
+            self.kaydet()
+            self.jour_log_if_available("otonom_hedef_bedenden", {
+                "hedef": hid, "baslik": baslik, "seviye": seviye,
+                "disk": disk, "bellek": bellek, "cpu": cpu,
+            }, tik)
+            return hid
+        except (ValueError, KeyError, TypeError):
+            return None
+
+    def hedef_basarisizlik_analizi(self, hedef_id: str, tik: int,
+                                   neden: str) -> Optional[str]:
+        """Başarısız hedefin nedenini analiz eder ve meta-hedef üretir.
+
+        Aynı nedenle 3 kez başarısız olduğunda ORTA, 5 kez olduğunda KISA
+        seviyesinde meta-hedef üretilir. Başarısızlık türüne göre farklı
+        şablonlar kullanılır.
+
+        Parametreler
+        ----------
+        hedef_id : str
+            Başarısız hedefin ID'si.
+        tik : int
+            Ana döngü tik sayacı.
+        neden : str
+            Başarısızlık nedeni (ör. "enerji_yetersiz", "izin_yok", "zaman_asimi").
+
+        Döner
+        -----
+        str | None : Oluşturulan meta-hedef ID'si veya None.
+        """
+        # Başarısızlık kaydı (bağlam bilgisiyle)
+        drives = getattr(self, "drives", None)
+        kayit = {
+            "hedef_id": hedef_id,
+            "baslik": None,
+            "neden": neden,
+            "tik": int(tik),
+            "enerji": float(getattr(drives, "energy", 0.0)) if drives else None,
+            "aclik": float(getattr(drives, "hunger", 0.0)) if drives else None,
+            "tehlike": bool(getattr(drives, "in_danger", False)) if drives else None,
+        }
+
+        # Hedef başlığını bul
+        kalici = getattr(self, "kalici", None)
+        if kalici is not None:
+            hedef = kalici.hedefler.get(hedef_id)
+            if hedef is not None:
+                kayit["baslik"] = hedef.get("baslik", "")
+
+        # Başarısızlık geçmişine ekle
+        if not hasattr(self, "basarisizlik_gecmisi"):
+            self.basarisizlik_gecmisi: list[dict[str, Any]] = []
+        self.basarisizlik_gecmisi.append(dict(kayit))
+
+        # Aynı nedenle kaç kez başarısız oldu?
+        ayni_neden_sayisi = sum(
+            1 for k in self.basarisizlik_gecmisi if k["neden"] == neden
+        )
+
+        # Eşik: 3 kez → ORTA, 5 kez → KISA
+        if ayni_neden_sayisi < 3:
+            return None
+        seviye = "KISA" if ayni_neden_sayisi >= 5 else "ORTA"
+
+        # Başarısızlık türüne göre meta-hedef şablonu
+        meta_sablonlar = {
+            "enerji_yetersiz": {
+                "baslik": "META: Enerji Yönetimini İyileştir",
+                "gerekce": (
+                    f"'{neden}' nedeniyle {ayni_neden_sayisi} kez başarısız oldum. "
+                    f"Enerji tüketimini azaltıp yemek bulma stratejimi geliştirmek zorundayım."
+                ),
+            },
+            "izin_yok": {
+                "baslik": "META: İzin ve Erişim Yönetimini İyileştir",
+                "gerekce": (
+                    f"'{neden}' nedeniyle {ayni_neden_sayisi} kez başarısız oldum. "
+                    f"Hangi komutların çalıştırılabileceğini daha iyi anlamalıyım."
+                ),
+            },
+            "zaman_asimi": {
+                "baslik": "META: Eylem Süresini Optimize Et",
+                "gerekce": (
+                    f"'{neden}' nedeniyle {ayni_neden_sayisi} kez başarısız oldum. "
+                    f"Eylemlerin zaman aşımına uğramasını önlemeliyim."
+                ),
+            },
+            "kara_listede": {
+                "baslik": "META: Kara Liste Yönetimini Gözden Geçir",
+                "gerekce": (
+                    f"'{neden}' nedeniyle {ayni_neden_sayisi} kez başarısız oldum. "
+                    f"Kara listedeki komutları yeniden değerlendirmeliyim."
+                ),
+            },
+        }
+
+        sablon = meta_sablonlar.get(neden, {
+            "baslik": f"META: {neden.upper()} COZ",
+            "gerekce": (
+                f"'{neden}' nedeniyle {ayni_neden_sayisi} kez başarısız oldum. "
+                f"Bu sorunun kök nedenini bulup çözmeliyim."
+            ),
+        })
+
+        meta_baslik = sablon["baslik"]
+        meta_gerekce = sablon["gerekce"]
+
+        try:
+            hid = self.hedef_ekle(
+                meta_baslik, meta_gerekce, tik, seviye=seviye
+            )
+            self.kaydet()
+            self.jour_log_if_available("meta_hedef_basarisizlik", {
+                "hedef": hid, "baslik": meta_baslik, "neden": neden,
+                "tekrar_sayisi": ayni_neden_sayisi,
+            }, tik)
+            return hid
+        except (ValueError, KeyError, TypeError):
+            return None
+
+    def jour_log_if_available(self, olay: str, veri: dict, tik: int) -> None:
+        """Journal'e olay kaydeder (eğer journal mevcutsa)."""
+        try:
+            if hasattr(self, "jour") and self.jour is not None:
+                self.jour.log(olay, **veri, tik=tik)
+        except Exception:
+            pass
+
     def _otonom_hedefi_planla(self, hid, baslik, bilgiler, tik):
-        asm = (bilgiler or {}).get("asm") or {}
-        if baslik == HAYATTA_KALMA_BASLIGI:
+        """Ana hedeflere giden somut, ölçülebilir araçları (plan adımlarını) kurar."""
+        bilgi = bilgiler or {}
+        asm = bilgi.get("asm") or {}
+        beden = bilgi.get("beden") or {}
+        cevre = bilgi.get("cevre") or {}
+
+        if baslik == YASAMA_BASLIGI:
             criterion = {
                 "metric": "beden.stabil_gozlem",
                 "operator": ">=",
                 "target": 10,
             }
             steps = [{
-                "id": "beden_stabil_10",
-                "baslik": "10 ardışık rahatlama ölçümünü tamamla",
+                "id": "yasama_stabil_10",
+                "baslik": "10 ardışık güvenli/rahatlama ölçümünü tamamla",
                 "metric": "beden.stabil_gozlem",
                 "operator": ">=",
                 "target": 10,
                 "komut": "guvenli_mod",
             }]
-        elif baslik == ASM_BASLIGI:
-            criterion = {
-                "metric": "asm.maks_seviye",
+            return self.kalici.planla(hid, criterion, steps, tik)
+
+        if baslik == GUCLENME_BASLIGI:
+            steps = []
+            # Yol 1: Komut öğrenme (Güçlenmenin aracı)
+            bilinen_komut = int(beden.get("komut_bilinen", 0) or 0)
+            hedef_komut = bilinen_komut + 15
+            steps.append({
+                "id": "guc_komut_kesfi",
+                "baslik": f"En az {hedef_komut} sistem komutunun işlevini öğren",
+                "metric": "beden.komut_bilinen",
                 "operator": ">=",
-                "target": 3,
-            }
-            steps = [{
-                "id": "asm_seviye_%d" % level,
-                "baslik": "ASM seviye %d ölçütüne ulaş" % level,
-                "metric": "asm.maks_seviye",
-                "operator": ">=",
-                "target": level,
-                "komut": "asm_ogren",
-            } for level in (1, 2, 3)]
-        elif baslik == ASM_BASARI_BASLIGI:
-            durum = asm.get("durum") or {}
-            baseline = durum.get("bilgilendirici_basari_orani")
-            sayi = durum.get("bilgilendirici_ornek_sayisi")
-            if (isinstance(baseline, bool)
-                    or not isinstance(baseline, (int, float))
-                    or not math.isfinite(float(baseline))
-                    or not 0.0 <= float(baseline) < 0.60
-                    or isinstance(sayi, bool)
-                    or not isinstance(sayi, int)
-                    or sayi < 5):
-                return False
-            baseline = float(baseline)
-            target = min(0.75, math.ceil((baseline + 0.15) * 20) / 20)
-            if target <= baseline:
-                return False
-            step_targets = sorted({
-                min(target, math.ceil((baseline + delta) * 20) / 20)
-                for delta in (0.05, 0.10, 0.15)
+                "target": hedef_komut,
+                "komut": None,
             })
-            criterion = {
-                "metric": "asm.durum.bilgilendirici_basari_orani",
+            # Yol 2: ASM yetkinliği (Güçlenmenin aracı)
+            mevcut_asm = int(asm.get("maks_seviye", 1) or 1)
+            hedef_asm = min(3, mevcut_asm + 1)
+            steps.append({
+                "id": "guc_asm_seviye",
+                "baslik": f"ASM yetkinliğini seviye {hedef_asm} düzeyine çıkar",
+                "metric": "asm.maks_seviye",
                 "operator": ">=",
-                "target": target,
+                "target": hedef_asm,
+                "komut": "asm_ogren",
+            })
+            # Yol 3: Çevre hakimiyeti (Cihaz varsa ağ haritalama)
+            cihaz_sayisi = int(cevre.get("cihaz", 0) or 0)
+            if cihaz_sayisi > 0:
+                steps.append({
+                    "id": "guc_cevre_harita",
+                    "baslik": "Ağdaki cihazların en az %60'ını derin taramayla tanı",
+                    "metric": "cevre.derin_tarama_orani",
+                    "operator": ">=",
+                    "target": 0.60,
+                    "komut": "ag_tara",
+                })
+            # Ana başarı ölçütü: Toplam beden yetkinlik seviyesi
+            mevcut_seviye = float(beden.get("seviye", 0.0) or 0.0)
+            criterion = {
+                "metric": "beden.seviye",
+                "operator": ">=",
+                "target": round(min(0.95, mevcut_seviye + 0.05), 3),
+            }
+            return self.kalici.planla(hid, criterion, steps, tik)
+
+        if baslik == COGALMA_BASLIGI:
+            criterion = {
+                "metric": "beden.stabil_gozlem",
+                "operator": ">=",
+                "target": 10,
+            }
+            steps = [
+                {
+                    "id": "cogalma_denge",
+                    "baslik": "Çoğalma öncesi 10 tik kesintisiz enerji ve bütünlük dengesi sağla",
+                    "metric": "beden.stabil_gozlem",
+                    "operator": ">=",
+                    "target": 10,
+                    "komut": None,
+                },
+                {
+                    "id": "cogalma_hazirlik",
+                    "baslik": "Beden yetkinlik seviyesini %40 üzerinde tut",
+                    "metric": "beden.seviye",
+                    "operator": ">=",
+                    "target": 0.40,
+                    "komut": None,
+                },
+            ]
+            return self.kalici.planla(hid, criterion, steps, tik)
+
+        if baslik == ENERJI_KORUMA_BASLIGI:
+            criterion = {
+                "metric": "beden.stabil_gozlem",
+                "operator": ">=",
+                "target": 5,
             }
             steps = [{
-                "id": "asm_basari_%d" % index,
-                "baslik": "Bilgilendirici ASM başarı oranını %%%d yap"
-                    % round(step_target * 100),
-                "metric": "asm.durum.bilgilendirici_basari_orani",
+                "id": "enerji_koruma_stabil",
+                "baslik": "5 ardışık güvenli/rahatlama ölçümünü tamamla",
+                "metric": "beden.stabil_gozlem",
                 "operator": ">=",
-                "target": step_target,
-                "komut": "asm_ogren",
-            } for index, step_target in enumerate(step_targets, 1)]
-        elif baslik == BECERI_BASLIGI:
-            primtik = asm.get("primtik")
-            if (isinstance(primtik, bool)
-                    or not isinstance(primtik, (int, float))
-                    or not math.isfinite(float(primtik))):
-                return False
-            baseline = int(primtik)
+                "target": 5,
+                "komut": "guvenli_mod",
+            }]
+            return self.kalici.planla(hid, criterion, steps, tik)
+
+        if baslik == ODELIM_IYILESTIRME_BASLIGI:
+            mevcut_seviye_plan = float(beden.get("seviye", 0.0) or 0.0)
             criterion = {
-                "metric": "asm.primtik",
+                "metric": "beden.seviye",
                 "operator": ">=",
-                "target": baseline + 5,
+                "target": round(min(0.95, mevcut_seviye_plan + 0.03), 3),
             }
             steps = [{
-                "id": "beceri_prim_%d" % offset,
-                "baslik": "%d yeni ASM primitive kaydet" % offset,
-                "metric": "asm.primtik",
+                "id": "odelim_guclenme",
+                "baslik": "Beden yetkinlik seviyesini hafifçe artır",
+                "metric": "beden.seviye",
                 "operator": ">=",
-                "target": baseline + offset,
-                "komut": "asm_ogren",
-            } for offset in range(1, 6)]
-            durum = asm.get("durum")
-            if isinstance(durum, dict):
-                toplam_gorev = durum.get("toplam_gorev")
-                if (isinstance(toplam_gorev, int)
-                        and not isinstance(toplam_gorev, bool)
-                        and toplam_gorev >= 0):
-                    steps.append({
-                        "id": "beceri_asm_gorev_5",
-                        "baslik": "5 yeni ASM öğrenme görevi tamamla",
-                        "metric": "asm.durum.toplam_gorev",
-                        "operator": ">=",
-                        "target": toplam_gorev + 5,
-                        "komut": "asm_ogren",
-                    })
-                zor_ornek = durum.get("bilgilendirici_ornek_sayisi")
-                if (isinstance(zor_ornek, int)
-                        and not isinstance(zor_ornek, bool)
-                        and zor_ornek >= 0):
-                    steps.append({
-                        "id": "beceri_asm_zor_ornek",
-                        "baslik": "En az 5 bilgilendirici ASM görevi ölç",
-                        "metric": "asm.durum.bilgilendirici_ornek_sayisi",
-                        "operator": ">=",
-                        "target": 5,
-                        "komut": "asm_ogren",
-                    })
-        else:
-            return False
-        return self.kalici.planla(hid, criterion, steps, tik)
+                "target": round(min(0.95, mevcut_seviye_plan + 0.03), 3),
+                "komut": None,
+            }]
+            return self.kalici.planla(hid, criterion, steps, tik)
+
+        if baslik == KESEF_MERAK_BASLIGI:
+            hedef_komut = int(beden.get("komut_bilinen", 0) or 0) + 5
+            criterion = {
+                "metric": "beden.komut_bilinen",
+                "operator": ">=",
+                "target": hedef_komut,
+            }
+            steps = [{
+                "id": "kef_yeni_komut",
+                "baslik": f"En az {hedef_komut} sistem komutunun işlevini öğren",
+                "metric": "beden.komut_bilinen",
+                "operator": ">=",
+                "target": hedef_komut,
+                "komut": None,
+            }]
+            return self.kalici.planla(hid, criterion, steps, tik)
+
+        if baslik == SOSYAL_ILETISIM_BASLIGI:
+            criterion = {
+                "metric": "cevre.derin_tarama_orani",
+                "operator": ">=",
+                "target": 0.40,
+            }
+            steps = [{
+                "id": "sosyal_ag_kesfi",
+                "baslik": "Ağdaki cihazların en az %40'ını derin taramayla tanı",
+                "metric": "cevre.derin_tarama_orani",
+                "operator": ">=",
+                "target": 0.40,
+                "komut": "ag_tara",
+            }]
+            return self.kalici.planla(hid, criterion, steps, tik)
+
+        if baslik == KOMUT_OGRENME_BASLIGI:
+            # Tüm sistem komutlarını öğren: komut_ogrenme organı üzerinden
+            ilerleme = self.komut_ogrenme.ilerleme() if hasattr(
+                self, "komut_ogrenme") and self.komut_ogrenme else {}
+            toplam = ilerleme.get("toplam_komut", 0)
+            ogrenilen = ilerleme.get("ogrenilen", 0)
+            hedef_komut = max(ogrenilen + 10, min(toplam, ogrenilen + 20)) if toplam > 0 else 50
+            criterion = {
+                "metric": "komut_ogrenme.ogrenilen",
+                "operator": ">=",
+                "target": hedef_komut,
+            }
+            steps = [{
+                "id": "komut_ogrenme_adim",
+                "baslik": f"En az {hedef_komut} sistem komutunun işlevini öğren",
+                "metric": "komut_ogrenme.ogrenilen",
+                "operator": ">=",
+                "target": hedef_komut,
+                "komut": None,
+            }]
+            # İkincil: vücut haritasında parçaları işaretle
+            steps.append({
+                "id": "vucut_harita_guncelle",
+                "baslik": "Vücut haritasında tüm komut-parça bağlantılarını kur",
+                "metric": "vucut_harita.ogrenilme_orani",
+                "operator": ">=",
+                "target": 0.5,
+                "komut": None,
+            })
+            return self.kalici.planla(hid, criterion, steps, tik)
+
+        if baslik == SISTEM_KONTROLU_BASLIGI:
+            # Sistemi kontrol et: komutları çalıştırarak yönet
+            ilerleme = self.komut_ogrenme.ilerleme() if hasattr(
+                self, "komut_ogrenme") and self.komut_ogrenme else {}
+            ogrenilen = ilerleme.get("ogrenilen", 0)
+            criterion = {
+                "metric": "komut_ogrenme.basarili",
+                "operator": ">=",
+                "target": max(ogrenilen, 10),
+            }
+            steps = [{
+                "id": "sistem_kontrol_adim",
+                "baslik": "Öğrenilen komutları çalıştırarak sistemi yönet",
+                "metric": "komut_ogrenme.basarili",
+                "operator": ">=",
+                "target": max(ogrenilen, 10),
+                "komut": None,
+            }]
+            steps.append({
+                "id": "vucut_kontrol_sagligi",
+                "baslik": "Tüm vücut parçalarının sağlığını %80 üzeri tut",
+                "metric": "vucut_harita.ortalama_saglik",
+                "operator": ">=",
+                "target": 0.80,
+                "komut": None,
+            })
+            return self.kalici.planla(hid, criterion, steps, tik)
+
+        return False
 
     def _eski_otonom_planlarini_hazirla(self, bilgiler, tik):
         degisti = False
@@ -914,30 +1625,99 @@ class OzHedef:
         if degisti:
             self.kaydet()
 
-    def _yeni_hedef_uret(self):
-        """Keşif skoru yüksek olduğunda yeni bir hedef deposu ekle."""
+    def _yeni_hedef_uret(self, aday_help_komutlari: Optional[List[str]] = None):
+        """Keşif skoru yüksek olduğunda bağlama uygun geçici hedef üretir."""
         if self.keşif_skoru < 0.4:
             return  # Keşif yetersiz, hedef üretme
 
         # Tehlikedeyseniz keşir farklı: güvenli keşifler
         if self.son_baglam == "tehlike":
             # Tehlikeli koşullarda: sadece "gör/sense" veya "rest" hefleri
-            yeni = {"tip": "keşif_guvenli", "aciklama": "tehlikeli ortamda duyarlılık artır"}
-            self.gecici_hedef_ekle(HedefSeviyesi.ACIL, yeni)
-        else:
-            # Güvenli koşullarda: novel/complex hedefler
-            # Örneğin: yeni bir komut dene, yeni bir yol bul, etc.
-            novel_commands = ["katalogla", "guvenli_mod", "kapat_ag", "nest"]
-            # Random(ya da trenden etkilenerek) bir "novel" hedef seç
-            idx = self._rng.randrange(len(novel_commands))
+            yeni = {
+                "tip": "keşif_guvenli",
+                "aciklama": "tehlikeli ortamda duyarlılık artır",
+                "eylem": "sense_self",
+            }
+            self.gecici_hedef_ekle(
+                HedefSeviyesi.ACIL, yeni,
+                basari_olcutu={"metric": "vucut_harita.ortalama_saglik", "operator": ">=", "target": 0.5},
+                adimlar=[{
+                    "id": "guvenli_duyarlilik",
+                    "baslik": "Tehlikeli ortamda sense_self ile duyarlılığı artır",
+                    "metric": "vucut_harita.ortalama_saglik",
+                    "operator": ">=", "target": 0.5,
+                    "komut": "sense_self",
+                }],
+            )
+            return
+
+        # Rahatlama bağlamında: ASLA kapat_ag veya guvenli_mod seçme.
+        # Öncelik: henüz öğrenilmemiş bir komutun --help bilgisini öğrenmek.
+        if aday_help_komutlari:
+            secilen_help = self._rng.choice(aday_help_komutlari)
             yeni = {
                 "tip": "novel_eylem",
-                "aciklama": f"Yeni eylem dene: {novel_commands[idx]}",
-                "eylem": novel_commands[idx],
+                "aciklama": f"Güçlenme aracı olarak komut öğren: {secilen_help}",
+                "eylem": secilen_help,
             }
-            self.gecici_hedef_ekle(HedefSeviyesi.ORTA, yeni)
+            # Plan adım ID'si: sadece ASCII harf, rakam ve alt çizgi
+            adim_id = "komut_ogren_" + "".join(
+                c if c.isalnum() or c == "_" else "_" for c in secilen_help.lower()
+            )
+            self.gecici_hedef_ekle(
+                HedefSeviyesi.ORTA, yeni,
+                basari_olcutu={"metric": "komut_ogrenme.ogrenilen", "operator": ">=", "target": 1},
+                adimlar=[{
+                    "id": adim_id,
+                    "baslik": f"Komutu öğren: {secilen_help}",
+                    "metric": "komut_ogrenme.ogrenilen",
+                    "operator": ">=", "target": 1,
+                    "komut": secilen_help,
+                }],
+            )
+            return
 
-    def gecici_hedef_ekle(self, seviye, hedef):
+        # Öğrenilecek acil help komutu yoksa gerçek keşif eylemlerinden seç
+        kesif_havuzu = [
+            "katalogla",
+            "nedir",
+            "atolye",
+            "sense_usb_kernel",
+            "sense_ag_trafigi",
+        ]
+        secilen = self._rng.choice(kesif_havuzu)
+        yeni = {
+            "tip": "novel_eylem",
+            "aciklama": f"Çevre ve beden keşfi yap: {secilen}",
+            "eylem": secilen,
+        }
+        self.gecici_hedef_ekle(
+            HedefSeviyesi.ORTA, yeni,
+            basari_olcutu={"metric": "vucut_harita.ogrenilme_orani", "operator": ">=", "target": 0.1},
+            adimlar=[{
+                "id": "kesisif_" + secilen,
+                "baslik": f"Keşif eylemi: {secilen}",
+                "metric": "vucut_harita.ogrenilme_orani",
+                "operator": ">=", "target": 0.1,
+                "komut": secilen,
+            }],
+        )
+
+    def gecici_hedef_ekle(
+        self,
+        seviye,
+        hedef,
+        basari_olcutu: Optional[Dict[str, Any]] = None,
+        adimlar: Optional[List[Dict[str, Any]]] = None,
+    ):
+        """Geçici keşif hedefi ekler.
+
+        `hedef` dict'i en az ``{"tip": str, "aciklama": str}`` içermelidir.
+        İsteğe bağlı ``basari_olcutu`` ve ``adimlar`` verildiğinde hedef
+        ölçülebilir bir plan kazanır (kalıcı hedeflerle aynı yapı).
+        """
+        if not isinstance(hedef, dict) or not hedef.get("tip") or not hedef.get("aciklama"):
+            raise ValueError("geçici hedef 'tip' ve 'aciklama' alanlarını içermelidir")
         imza = (hedef.get("tip"), hedef.get("eylem"), hedef.get("aciklama"))
         for depo in self.hedef_deposu.values():
             if any(
@@ -945,20 +1725,263 @@ class OzHedef:
                 for eski in depo
             ):
                 return False
+        # Süresi dolmuş geçici hedefleri temizle (TTL)
+        self._gecici_hedef_temizle()
+
         toplam = sum(len(depo) for depo in self.hedef_deposu.values())
         if toplam >= MAX_GECICI_HEDEF:
-            dusuk_oncelik = sorted(
-                (s for s in self.hedef_deposu if s.value > seviye.value),
-                key=lambda s: s.value,
-                reverse=True,
-            )
-            for dusuk in dusuk_oncelik:
-                if self.hedef_deposu[dusuk]:
-                    self.hedef_deposu[dusuk].pop()
-                    break
+            # Akıllı eviction: en eski ve en az kullanılan hedefi önce çıkar
+            adaylar = []
+            simdi = int(time.time() // ZAMAN_TIKI_SN)
+            for sev, depo in self.hedef_deposu.items():
+                if sev.value <= seviye.value:
+                    continue  # aynı veya daha yüksek öncelikli depodan çıkarmayız
+                for h in depo:
+                    yas = simdi - int(h.get("olusturma_tik", simdi))
+                    kullanım = int(h.get("basari_sayisi", 0)) + int(h.get("basarisiz_sayisi", 0))
+                    # Çıkarma skoru: yüksek yaş + düşük kullanım = önce çıkarılır
+                    skor = yas * 0.7 - kullanım * 0.3
+                    adaylar.append((skor, sev, h))
+            if adaylar:
+                adaylar.sort(key=lambda x: -x[0])  # en yüksek skorlu önce çıkarılır
+                _, _, hedef_kurban = adaylar[0]
+                for sev, depo in self.hedef_deposu.items():
+                    if hedef_kurban in depo:
+                        depo.remove(hedef_kurban)
+                        break
             else:
                 return False
+
+        # Ölçülebilir plan alanlarını ekle (varsa)
+        hedef = dict(hedef)  # kopyala, çağrıcının nesnesini bozma
+        hedef.setdefault("basari_sayisi", 0)
+        hedef.setdefault("basarisiz_sayisi", 0)
+        hedef.setdefault("durum", "aktif")
+        hedef.setdefault("olusturma_tik", int(time.time() // ZAMAN_TIKI_SN))
+        if basari_olcutu is not None and adimlar is not None:
+            if (basari_olcutu is None) != (adimlar is None):
+                raise ValueError("başarı ölçütü ve plan adımları birlikte verilmelidir")
+            hedef["basari_olcutu"] = basari_olcutu
+            hedef["plan"] = list(adimlar)
+            hedef["ilerleme"] = {
+                "tamamlanan_adim": 0,
+                "toplam_adim": len(adimlar),
+                "oran": 0.0,
+                "son_kanit": {},
+            }
+        elif basari_olcutu is not None or adimlar is not None:
+            raise ValueError("başarı ölçütü ve plan adımları birlikte verilmelidir")
+
         self.hedef_deposu[seviye].append(hedef)
+        self.gecici_hedef_kaydet()
+        return True
+
+    def _gecici_hedef_temizle(self) -> int:
+        """Süresi dolmuş (TTL) geçici hedefleri temizler.
+
+        `GECICI_MAX_YAS_TIK` > 0 ise, bu yaş üzerindeki hedefler
+        depolarından kaldırılır. Döner: silinen hedef sayısı.
+        """
+        if GECICI_MAX_YAS_TIK <= 0:
+            return 0
+        simdi = int(time.time() // ZAMAN_TIKI_SN)
+        silinen = 0
+        for seviye in list(self.hedef_deposu.keys()):
+            depo = self.hedef_deposu[seviye]
+            kalan = []
+            for h in depo:
+                yas = simdi - int(h.get("olusturma_tik", simdi))
+                if yas > GECICI_MAX_YAS_TIK:
+                    silinen += 1
+                else:
+                    kalan.append(h)
+            self.hedef_deposu[seviye] = kalan
+        if silinen > 0:
+            self.gecici_hedef_kaydet()
+        return silinen
+
+    def gecici_hedef_basari_kaydi(self, eylem: str, basarili: bool, tik: int) -> None:
+        """Bir geçici hedefin eylemi için başarı/başarısım kaydı ekler.
+
+        Eşleşen ilk aktif geçici hedef bulunur; ``basarili`` ise
+        ``basari_sayisi`` artırılır, değilse ``basarisiz_sayisi`` artırılır.
+        Başarı sayısı ``GECICI_BASARI_ESIGi``'ne ulaştığında hedef
+        ``tamamlandi`` olarak işaretlenir.
+        """
+        for seviye in (HedefSeviyesi.ACIL, HedefSeviyesi.KISA,
+                       HedefSeviyesi.ORTA, HedefSeviyesi.UZUN):
+            depo = self.hedef_deposu[seviye]
+            for hedef in depo:
+                if hedef.get("durum") != "aktif":
+                    continue
+                if hedef.get("eylem") != eylem and hedef.get("tip") != eylem:
+                    continue
+                if basarili:
+                    hedef["basari_sayisi"] = int(hedef.get("basari_sayisi", 0)) + 1
+                else:
+                    hedef["basarisiz_sayisi"] = int(hedef.get("basarisiz_sayisi", 0)) + 1
+                # Başarı eşiğine ulaştıysa tamamlandı olarak işaretle
+                if (hedef.get("basari_sayisi", 0) >= GECICI_BASARI_ESIGI
+                        and hedef.get("durum") == "aktif"):
+                    hedef["durum"] = "tamamlandi"
+                    hedef["tamamlanma_tik"] = int(tik)
+                self.gecici_hedef_kaydet()
+                return
+
+    def gecici_hedef_tamamla(self, eylem: str, tik: int) -> bool:
+        """Belirtilen eyleme sahip ilk aktif geçici hedefi tamamlandı olarak işaretler."""
+        for seviye in (HedefSeviyesi.ACIL, HedefSeviyesi.KISA,
+                       HedefSeviyesi.ORTA, HedefSeviyesi.UZUN):
+            depo = self.hedef_deposu[seviye]
+            for hedef in depo:
+                if hedef.get("durum") != "aktif":
+                    continue
+                if hedef.get("eylem") == eylem or hedef.get("tip") == eylem:
+                    hedef["durum"] = "tamamlandi"
+                    hedef["tamamlanma_tik"] = int(tik)
+                    self.gecici_hedef_kaydet()
+                    return True
+        return False
+
+    def gecici_hedef_iptal_et(self, eylem: str, tik: int) -> bool:
+        """Belirtilen eyleme sahip ilk aktif geçici hedefi bırakıldı olarak işaretler."""
+        for seviye in (HedefSeviyesi.ACIL, HedefSeviyesi.KISA,
+                       HedefSeviyesi.ORTA, HedefSeviyesi.UZUN):
+            depo = self.hedef_deposu[seviye]
+            for hedef in depo:
+                if hedef.get("durum") != "aktif":
+                    continue
+                if hedef.get("eylem") == eylem or hedef.get("tip") == eylem:
+                    hedef["durum"] = "birakildi"
+                    hedef["birakilis_tik"] = int(tik)
+                    self.gecici_hedef_kaydet()
+                    return True
+        return False
+
+    def gecici_hedef_kaliciya_donustur(self, tik: int) -> Optional[str]:
+        """Tamamlanmış geçici hedefleri kalıcı 'kendi' hedefine dönüştürür.
+
+        ``GECICI_BASARI_ESIGI`` başarıya ulaşmış ve ``tamamlandi`` durumundaki
+        ilk geçici hedef bulunur; kalıcı hedef deposuna eklenir ve geçici
+        depodan kaldırılır. Dönüştürülen hedefin planı, geçici hedefin
+        ``basari_olcutu`` ve ``plan`` alanlarından türetilir.
+
+        Döner: Oluşturulan kalıcı hedef ID'si veya None.
+        """
+        for seviye in (HedefSeviyesi.ACIL, HedefSeviyesi.KISA,
+                       HedefSeviyesi.ORTA, HedefSeviyesi.UZUN):
+            depo = self.hedef_deposu[seviye]
+            for i, hedef in enumerate(depo):
+                if hedef.get("durum") != "tamamlandi":
+                    continue
+                if hedef.get("basari_sayisi", 0) < GECICI_BASARI_ESIGI:
+                    continue
+
+                # Kalıcı hedef başlığı ve gerekçesi
+                baslik = f"Keşif: {hedef.get('tip', 'bilinmeyen')}"
+                gerekce = (
+                    f"Geçici keşif hedefi {hedef.get('basari_sayisi', 0)} kez "
+                    f"başarılı tamamlandı; kalıcı hedef olarak alınmalı."
+                )
+
+                # Başarı ölçütü ve planı geçiciden al (varsa)
+                basari_olcutu = hedef.get("basari_olcutu")
+                adimlar = hedef.get("plan")
+
+                try:
+                    hid = self.kalici.ekle(
+                        baslik, gerekce, tik, seviye="ORTA",
+                        basari_olcutu=basari_olcutu,
+                        adimlar=adimlar,
+                    )
+                    # Geçici depodan kaldır
+                    depo.pop(i)
+                    self.gecici_hedef_kaydet()
+                    self.kalici.kaydet()
+                    self.jour_log_if_available(
+                        "geciciden_kaliciya_donustur",
+                        {"gecici_tip": hedef.get("tip"), "kalici_hid": hid,
+                         "baslik": baslik, "tik": tik},
+                        tik,
+                    )
+                    return hid
+                except (ValueError, KeyError, TypeError):
+                    continue
+        return None
+
+    def gecici_hedef_yukle(self) -> None:
+        """Diskten geçici hedefleri yükler (zeka/oz_hedef_gecici.json)."""
+        if self.gecici_kalicilik_yolu is None:
+            return
+        if not self.gecici_kalicilik_yolu.exists():
+            return
+        try:
+            veri = json.loads(self.gecici_kalicilik_yolu.read_text(encoding="utf-8"))
+            hedefler = veri.get("hedefler", [])
+            if not isinstance(hedefler, list):
+                return
+            for seviye in self.hedef_deposu.values():
+                seviye.clear()
+            for h in hedefler:
+                if not isinstance(h, dict) or not h.get("seviye"):
+                    continue
+                try:
+                    sev = HedefSeviyesi[h["seviye"]]
+                except (KeyError, TypeError):
+                    continue
+                h.setdefault("basari_sayisi", 0)
+                h.setdefault("basarisiz_sayisi", 0)
+                h.setdefault("durum", "aktif")
+                self.hedef_deposu[sev].append(h)
+        except (OSError, ValueError):
+            # Bozuk dosyayı yedekle ve temiz başla
+            try:
+                self.gecici_kalicilik_yolu.rename(
+                    self.gecici_kalicilik_yolu.with_name(
+                        "%s.bozuk.%d" % (self.gecici_kalicilik_yolu.name, int(time.time()))
+                    )
+                )
+            except OSError:
+                pass
+
+    def gecici_hedef_kaydet(self) -> bool:
+        """Geçici hedefleri diske atomik olarak yazar."""
+        if self.gecici_kalicilik_yolu is None:
+            return False
+        try:
+            self.gecici_kalicilik_yolu.parent.mkdir(parents=True, exist_ok=True)
+            tmp = self.gecici_kalicilik_yolu.with_name(
+                self.gecici_kalicilik_yolu.name + ".tmp"
+            )
+            tum_hedefler = []
+            for seviye, depo in self.hedef_deposu.items():
+                for h in depo:
+                    h_kopya = dict(h)
+                    h_kopya["seviye"] = seviye.name
+                    tum_hedefler.append(h_kopya)
+            veri = {"surum": 1, "hedefler": tum_hedefler}
+            tmp.write_text(json.dumps(veri, ensure_ascii=False, indent=1),
+                           encoding="utf-8")
+            os.replace(tmp, self.gecici_kalicilik_yolu)
+            return True
+        except OSError:
+            return False
+
+    def _bagimliliklar_kontrol_et(self, hedef: Dict[str, Any]) -> bool:
+        """Bir hedefin bağımlılıklarının tamamlanıp tamamlanmadığını kontrol eder.
+
+        `bagimliliklar` listedeki her hedef ID'si kalıcı depoda
+        ``durum == "tamamlandi"`` olmalıdır.
+        """
+        bagimliliklar = hedef.get("bagimliliklar")
+        if not bagimliliklar:
+            return True
+        if not isinstance(bagimliliklar, list):
+            return True
+        for bag_hid in bagimliliklar:
+            bag_hedef = self.kalici.hedefler.get(bag_hid)
+            if bag_hedef is None or bag_hedef.get("durum") != "tamamlandi":
+                return False
         return True
 
     def mevcut_hedef(self):
@@ -971,6 +1994,8 @@ class OzHedef:
         Hedef eyleme geçirildiğinde main.py'de `hedef_secildi(eylem)` ile
         deposudan temizlenir.
 
+        Bağımlılıkları tamamlanmamış hedefler atlanır.
+
         Dönen
         ------
         dict or None
@@ -978,25 +2003,33 @@ class OzHedef:
         """
         for seviye in (HedefSeviyesi.ACIL, HedefSeviyesi.KISA,
                        HedefSeviyesi.ORTA, HedefSeviyesi.UZUN):
-            if self.hedef_deposu[seviye]:
-                hedef = dict(self.hedef_deposu[seviye][0])
-                hedef["seviye"] = seviye.name
-                return hedef
+            for hedef in self.hedef_deposu[seviye]:
+                # Geriye uyumluluk: eski kayıtlarda "durum" alanı yoksa aktif sayılır
+                if hedef.get("durum", "aktif") != "aktif":
+                    continue
+                if not self._bagimliliklar_kontrol_et(hedef):
+                    continue
+                sonuc = dict(hedef)
+                sonuc["seviye"] = seviye.name
+                return sonuc
         return None
 
     def hedef_secildi(self, eylem):
         """
-        Belirtilen eylem seçildiğinde hedef deposundan temizler.
+        Belirtilen eylem seçildiğinde ilgili geçici hedefi bırakıldı olarak işaretler.
 
-        Hiyerarşiye göre tüm seviyelerde arar; eşleşen hedefi siler.
-        Aynı hedefin sürekli tekrarlanmasını engeller.
+        Hiyerarşiye göre tüm seviyelerde arar; eşleşen ilk aktif hedefi
+        ``birakildi`` yapar. Aynı hedefin sürekli tekrarlanmasını engeller.
         """
         for seviye in (HedefSeviyesi.ACIL, HedefSeviyesi.KISA,
                        HedefSeviyesi.ORTA, HedefSeviyesi.UZUN):
             depo = self.hedef_deposu[seviye]
-            if depo and depo[0].get("eylem") == eylem:
-                depo.pop(0)
-                return True
+            for hedef in depo:
+                if hedef.get("durum", "aktif") == "aktif" and hedef.get("eylem") == eylem:
+                    hedef["durum"] = "birakildi"
+                    hedef["birakilis_tik"] = int(time.time() // ZAMAN_TIKI_SN)
+                    self.gecici_hedef_kaydet()
+                    return True
         return False
 
     # ------------------------------------------------------------ kalıcı hedefler
@@ -1014,7 +2047,51 @@ class OzHedef:
         return zaman_tiki(now)
 
     def kaydet(self):
-        return self.kalici.kaydet()
+        """Kalıcı ve geçici hedefleri diske yazar.
+
+        Kalıcı hedef kaydı başarısızsa False; geçici hedef yolu yoksa
+        (yapılandırılmamışsa) o adım atılır ve True sayılır.
+        """
+        ok1 = self.kalici.kaydet()
+        if not ok1:
+            return False
+        if self.gecici_kalicilik_yolu is None:
+            return True
+        return self.gecici_hedef_kaydet()
+
+    def miras_guncelle(self, tik: int, yasam=None, biyografi: Optional[Dict[str, Any]] = None) -> None:
+        """
+        Miras deposusunu güncel hedef, değer ve biyografi verileriyle senkronize eder.
+
+        `tik` aralık kontrolü yapar: MIRAS_GUNCELLEME_ARALIGI'den kısa süre geçmediyse
+        işlem atılır (disk yazımını azaltmak için).
+        """
+        if self.miras is None:
+            return
+        if tik - self._son_miras_guncelleme_tik < self.MIRAS_GUNCELLEME_ARALIGI:
+            return
+        self._son_miras_guncelleme_tik = tik
+
+        # Hedefleri kaydet
+        hedefler = [dict(h) for h in self.kalici.hedefler.values()]
+        self.miras.guncelle_hedefler(hedefler)
+
+        # Değer ve mizacı kaydet
+        self.miras.guncelle_degerler(self.deger_profili, self.mizac)
+
+        # Biyografiyi kaydet (varsa)
+        if biyografi is not None:
+            self.miras.guncelle_biyografi(biyografi)
+
+        # Ölüm riskini not et
+        if hasattr(self, "olum_riski"):
+            self.miras.ekle_ders(
+                "olum_riski",
+                f"ölüm riski {self.olum_riski:.2f} tik {tik}",
+                onem=0.5 + self.olum_riski,
+            )
+
+        self.miras.kaydet()
 
     # ------------------------------------------------------------ ilerleme ölçümü
     def olcum_ayarla(self, root, olcer=None):
@@ -1108,6 +2185,210 @@ class OzHedef:
                 for seviye in HedefSeviyesi
             },
             "hedef_toplam": sum(len(d) for d in self.hedef_deposu.values()),
+            "gecici_hedefler": [
+                {
+                    "tip": h.get("tip"),
+                    "eylem": h.get("eylem"),
+                    "aciklama": h.get("aciklama"),
+                    "seviye": seviye.name,
+                    "durum": h.get("durum"),
+                    "basari_sayisi": h.get("basari_sayisi", 0),
+                    "basarisiz_sayisi": h.get("basarisiz_sayisi", 0),
+                    "tamamlandi": h.get("durum") == "tamamlandi",
+                }
+                for seviye in HedefSeviyesi
+                for h in self.hedef_deposu[seviye]
+            ],
             "odul_ortalamasi": round(
                 sum(self.odul_gecmisi) / max(1, len(self.odul_gecmisi)), 3),
+        }
+
+    # ------------------------------------------------------------------ Yeni: Değer profili güncelleme
+
+    # Eylem etiketi → değer profili etkisi eşlemesi.
+    # Her etiket için: {değer_anahtarı: (başarı_etkisi, başarısızlık_etkisi)}
+    ETIKET_DEGER_ETKISI: Dict[str, Dict[str, tuple]] = {
+        "eat": {"hayatta_kalma": (0.04, -0.02), "guvenlik": (0.02, 0.0)},
+        "rest": {"hayatta_kalma": (0.02, -0.01), "guvenlik": (0.01, 0.0)},
+        "wander": {"kesif": (0.03, -0.01), "otonomi": (0.01, 0.0)},
+        "sense_self": {"kanit": (0.02, -0.01), "guvenlik": (0.01, 0.0)},
+        "nest": {"hayatta_kalma": (0.03, -0.02), "guvenlik": (0.02, 0.0)},
+        "console": {"kanit": (0.02, -0.01), "otonomi": (0.01, 0.0)},
+        "katalogla": {"kesif": (0.03, -0.01), "kanit": (0.02, -0.01)},
+        "nedir": {"kesif": (0.02, -0.01), "kanit": (0.02, -0.01)},
+        "atolye": {"kanit": (0.03, -0.02), "otonomi": (0.02, -0.01)},
+        "sense_disk": {"kanit": (0.02, -0.01), "guvenlik": (0.01, 0.0)},
+        "sense_bellek": {"kanit": (0.02, -0.01), "guvenlik": (0.01, 0.0)},
+        "sense_usb_kernel": {"kesif": (0.03, -0.01), "kanit": (0.02, -0.01)},
+        "sense_ag_trafigi": {"kesif": (0.03, -0.01), "kanit": (0.02, -0.01)},
+        "asm_ogren": {"kanit": (0.04, -0.02), "otonomi": (0.03, -0.01)},
+        "kod_duzenle": {"otonomi": (0.04, -0.02), "kanit": (0.03, -0.02)},
+        "cocuk_olustur": {"otonomi": (0.05, -0.03), "hayatta_kalma": (0.02, -0.01)},
+        "ag_tara": {"kesif": (0.03, -0.01), "kanit": (0.02, -0.01)},
+        "gossip": {"kesif": (0.02, -0.01), "otonomi": (0.02, -0.01)},
+    }
+
+    def deger_profili_guncelle(self, deneyim: dict, tik: int) -> None:
+        """Deneyim sonrası değer profilini günceller.
+
+        Başarılı eylemler ilgili değerleri artırır; başarısızlıklar azaltır.
+        Ödül miktarına orantılı kredi ataması yapılır (büyük ödül = büyük değer değişimi).
+        Bu sayede organizmanın kendi değer sistemi deneyimle şekillenir.
+
+        Parametreler
+        ----------
+        deneyim : dict
+            {"etiket": str, "basarili": bool, "odur": float, ...}
+        tik : int
+            Ana döngü tik sayacı.
+        """
+        etiket = deneyim.get("etiket", "")
+        basarili = deneyim.get("basarili", False)
+        odur = float(deneyim.get("odur", 0.0))
+
+        # Ödül büyüklüğüne göre etki katsayısı (0.02 .. 0.10 arası)
+        etki = max(0.02, min(0.10, 0.05 + abs(odur) * 0.01))
+
+        etki_tablosu = self.ETIKET_DEGER_ETKISI.get(etiket, {})
+
+        if basarili:
+            for deger_anahtari, (basari_etkisi, _) in etki_tablosu.items():
+                mevcut = self.deger_profili.get(deger_anahtari, 0.5)
+                self.deger_profili[deger_anahtari] = max(
+                    0.0, min(1.0, mevcut + basari_etkisi * etki / 0.05)
+                )
+            # Genel başarılı eylem → kanit değerine küçük bonus
+            mevcut = self.deger_profili.get("kanit", 0.5)
+            self.deger_profili["kanit"] = max(
+                0.0, min(1.0, mevcut + etki * 0.1)
+            )
+        else:
+            # Başarısızlık → ilgili değerleri azalt, guvenlik/risk_takimi'ni ayarla
+            for deger_anahtari, (_, basarisiz_etkisi) in etki_tablosu.items():
+                mevcut = self.deger_profili.get(deger_anahtari, 0.5)
+                self.deger_profili[deger_anahtari] = max(
+                    0.0, min(1.0, mevcut + basarisiz_etkisi * etki / 0.05)
+                )
+            # Başarısızlık → risk alma azalır, güvenlik artar
+            mevcut = self.deger_profili.get("risk_takimi", 0.5)
+            self.deger_profili["risk_takimi"] = max(
+                0.1, mevcut - etki * 0.5
+            )
+            mevcut = self.deger_profili.get("guvenlik", 0.5)
+            self.deger_profili["guvenlik"] = min(
+                1.0, mevcut + etki * 0.3
+            )
+
+        self._deger_kaydet()
+        self.jour_log_if_available("deger_profili_guncelle", {
+            "etiket": etiket,
+            "basarili": basarili,
+            "odur": odur,
+            "etki": round(etki, 4),
+            "yeni_profil": dict(self.deger_profili),
+        }, tik)
+
+    # ------------------------------------------------------------ meta-hedef
+    def hedef_sistemi_sorgula(self, tik: int,
+                              biyografi_raporu: Optional[Dict[str, Any]] = None
+                              ) -> Dict[str, Any]:
+        """
+        Meta-hedef: organizmanın kendi hedef üretme sistemini sorgular.
+
+        "Bu hedef gerçekten benim mi, yoksa toşumdan mı?" sorusuna cevap
+        verir. Tohum hedeflerin değerlendirme geçmişine bakar; sürekli
+        düşük puan alan tohumlar işaretlenir. Kendi hedef üretme kuralları
+        hakkında notlar `zeka/meta_hedef.json`'a kaydedilir.
+
+        Döner:
+            {
+              "tohum_yenidegerlendirme": [{"id": ..., "ortalama_puan": ..., "oneri": ...}],
+              "kural_degisimleri": [{"kural": ..., "eski": ..., "yeni": ..., "gerekce": ...}],
+              "not": "insan okunur aciklama"
+            }
+        """
+        tik = int(tik)
+        notlar: list[str] = []
+        tohum_yenidegerlendirme: list[Dict[str, Any]] = []
+        kural_degisimleri: list[Dict[str, Any]] = []
+
+        # --- Tohum hedefleri yeniden değerlendir ---
+        for h in self.kalici.hedefler.values():
+            if h.get("kaynak") != "tohum":
+                continue
+            ev = h.get("degerlendirmeler", [])
+            if not ev:
+                continue
+            ort = sum(e["puan"] for e in ev) / len(ev)
+            son_ort = sum(e["puan"] for e in ev[-5:]) / min(5, len(ev))
+
+            oneri = None
+            if son_ort < -0.3:
+                oneri = "yeniden_dusun"  # sürekli düşük puan
+                notlar.append(f"tohum '{h['baslik']}' sürekli düşük puan ({son_ort:+.2f}) — yeniden değerlendir")
+            elif son_ort > 0.7:
+                oneri = "pekiştir"  # çok başarılı
+                notlar.append(f"tohum '{h['baslik']}' yüksek puan ({son_ort:+.2f}) — pekiştirilebilir")
+
+            tohum_yenidegerlendirme.append({
+                "id": h["id"],
+                "baslik": h["baslik"],
+                "ortalama_puan": round(ort, 3),
+                "son_ortalama_puan": round(son_ort, 3),
+                "oneri": oneri,
+            })
+
+        # --- Kendi hedef üretme kurallarını sorgula ---
+        # Eğer keşif skoru sürekli düşükse, keşif hedefi üretme kuralını değiştir.
+        if self.keşif_skoru < 0.2 and self.son_baglam == "rahatlama":
+            kural_degisimleri.append({
+                "kural": "keşif_hedef_uretim_eşiği",
+                "eski": 0.4,
+                "yeni": 0.3,
+                "gerekce": "Keşif skoru sürekli düşük; eşiği düşürerek daha fazla keşif hedefi üretilebilir.",
+                "tik": tik,
+            })
+            notlar.append("Keşif hedef üretme eşiği düşürüldü (0.4 → 0.3)")
+
+        # Eğer ödül trendi sürekli negatifse, güçlenme hedefini daha önce seç.
+        if self.baglam_trend.get("rahatlama", 0.0) < -0.1:
+            kural_degisimleri.append({
+                "kural": "guclenme_onceligi",
+                "eski": "normal",
+                "yeni": "yuksek",
+                "gerekce": "Ödül trendi negatif; güçlenme hedefi daha erken seçilmeli.",
+                "tik": tik,
+            })
+            notlar.append("Güçlenme önceliği yükseltildi")
+
+        # --- Kalıcıya yaz ---
+        meta_yol = self.root / "zeka" / "meta_hedef.json" if self.root else None
+        if meta_yol is not None:
+            try:
+                mevcut = {}
+                if meta_yol.exists():
+                    mevcut = json.loads(meta_yol.read_text(encoding="utf-8"))
+                mevcut["surum"] = 1
+                mevcut["guncelleme_zaman"] = time.time()
+                mevcut["son_sorgu_tik"] = tik
+                mevcut["kural_degisimleri"] = (
+                    mevcut.get("kural_degisimleri", []) + kural_degisimleri
+                )[-50:]  # son 50 değişikliği tut
+                mevcut["tohum_yenidegerlendirmeler"] = (
+                    mevcut.get("tohum_yenidegerlendirmeler", []) + tohum_yenidegerlendirme
+                )[-100:]  # son 100 değerlendirmeyi tut
+                mevcut["not"] = "; ".join(notlar) if notlar else "değişiklik önerilmedi"
+
+                tmp = meta_yol.with_name(meta_yol.name + ".tmp")
+                tmp.write_text(json.dumps(mevcut, ensure_ascii=False, indent=1), encoding="utf-8")
+                os.replace(tmp, meta_yol)
+            except (OSError, ValueError):
+                pass
+
+        not_str = "; ".join(notlar) if notlar else "hedef sistemi sorunsuz, değişiklik önerilmedi"
+        return {
+            "tohum_yenidegerlendirme": tohum_yenidegerlendirme,
+            "kural_degisimleri": kural_degisimleri,
+            "not": not_str,
+            "tik": tik,
         }

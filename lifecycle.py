@@ -8,9 +8,11 @@ main.py'deki finally bloğu ve yaşam döngüsü işlemlerini ayrıştırır:
 
 from __future__ import annotations
 
+import json
 from typing import Any, Dict, Optional
 
 import time
+import json
 
 import journal as journal_mod
 
@@ -42,6 +44,8 @@ class LifecycleManager:
         selftrainer: Any,
         status_fn: Any,
         oz: Any = None,
+        komut_ogrenme: Any = None,
+        ziyaret_edilen_dizinler: Optional[set] = None,
     ) -> None:
         self.mind = mind
         self.ust = ust
@@ -55,6 +59,8 @@ class LifecycleManager:
         self.kul = kul
         self.dusun = dusun
         self.oz = oz
+        self.komut_ogrenme = komut_ogrenme
+        self.ziyaret_edilen_dizinler = ziyaret_edilen_dizinler or set()
         self.olum_ok = olum_ok
         self.olum_beyin = olum_beyin
         self.cfg = cfg
@@ -72,9 +78,11 @@ class LifecycleManager:
         """Tüm modelleri diske kaydeder."""
         self.mind.save(self.brain_path)
         self.journal.log("brain_save", links=len(self.mind.w))
-        self.dusun.save()
-        self.journal.log("dusunme_save", samples=self.dusun.samples)
-        self.ust.save()
+        if self.dusun is not None:
+            self.dusun.save()
+            self.journal.log("dusunme_save", samples=self.dusun.samples)
+        if self.ust is not None:
+            self.ust.save()
         try:
             from benlik import BenlikSnapshot
             benlik = BenlikSnapshot(self.root)
@@ -102,43 +110,75 @@ class LifecycleManager:
         except Exception:
             pass
 
-        try:
-            asm_learner = self.ust.asm_sistemi()
-            asm_learner.state.save()
-            self.journal.log("asm_ogren_save",
-                             toplam_gorev=asm_learner.state.total_tasks,
-                             maks_seviye=asm_learner.state.max_level)
-        except Exception:
-            pass
-        self.journal.log(
-            "ust_beyn_save",
-            samples=self.ust.samples,
-            tik=self.ust.tik,
-            dogrulama=[round(d, 2) for d in self.ust.dogrulama],
-            reddedilen=self.ust.reddedilen,
-            secim=self.ust.secim_sayilari,
-        )
-        self.sur.save()
-        self.journal.log("surec_save", ornek=self.sur.ornek, adet=len(self.sur.adet))
+        if self.ust is not None:
+            try:
+                asm_learner = self.ust.asm_sistemi()
+                asm_learner.state.save()
+                self.journal.log("asm_ogren_save",
+                                 toplam_gorev=asm_learner.state.total_tasks,
+                                 maks_seviye=asm_learner.state.max_level)
+            except Exception:
+                pass
+            self.journal.log(
+                "ust_beyn_save",
+                samples=self.ust.samples,
+                tik=self.ust.tik,
+                dogrulama=[round(d, 2) for d in self.ust.dogrulama],
+                reddedilen=self.ust.reddedilen,
+                secim=self.ust.secim_sayilari,
+            )
+        if self.sur is not None:
+            self.sur.save()
+            self.journal.log("surec_save", ornek=self.sur.ornek, adet=len(self.sur.adet))
 
-        if self.dam.samples:
-            if self.dam.save():
-                self.journal.log(
-                    "damak_save", samples=self.dam.samples, kova=len(self.dam.n)
-                )
-            else:
-                self.journal.log(
-                    "damak_save_atlandi",
-                    not_="dosya dışarıdan yeniden eğitilmiş, korundu",
-                )
+        if self.dam is not None:
+            if self.dam.samples:
+                if self.dam.save():
+                    self.journal.log(
+                        "damak_save", samples=self.dam.samples, kova=len(self.dam.n)
+                    )
+                else:
+                    self.journal.log(
+                        "damak_save_atlandi",
+                        not_="dosya dışarıdan yeniden eğitilmiş, korundu",
+                    )
 
-        if self.kul.aktif:
+        if self.kul is not None and self.kul.aktif:
             self.kul._komut_tehlike.save()
             self.journal.log(
                 "komut_tehlike_save",
                 samples=self.kul._komut_tehlike.samples,
                 help=len(self.kul._komut_tehlike.help_aciklamalar),
             )
+
+        # Komut öğrenme kalıcılığı: zeka/komut_ogrenme.json'a kaydet
+        if self.komut_ogrenme is not None:
+            komut_ogrenme_yol = self.root / "zeka" / "komut_ogrenme.json"
+            try:
+                self.komut_ogrenme.kaydet(komut_ogrenme_yol)
+                self.journal.log(
+                    "komut_ogrenme_kalicilik_kaydet",
+                    ogrenilen=len(self.komut_ogrenme.öğrenilen_komutlar),
+                    tamamlandi=self.komut_ogrenme.öğrenme_tamamlandı_mi,
+                )
+            except Exception:
+                pass
+
+        # Ziyaret edilen dizinler kalıcılığı
+        if self.ziyaret_edilen_dizinler:
+            ziyaret_yol = self.root / "zeka" / "ziyaret_edilen_dizinler.json"
+            try:
+                ziyaret_yol.parent.mkdir(parents=True, exist_ok=True)
+                ziyaret_yol.write_text(
+                    json.dumps(sorted(self.ziyaret_edilen_dizinler),
+                               ensure_ascii=False, indent=2),
+                    encoding="utf-8")
+                self.journal.log(
+                    "ziyaret_dizinler_kaydet",
+                    adet=len(self.ziyaret_edilen_dizinler),
+                )
+            except Exception:
+                pass
 
         if self.guv:
             self.guv.save()
@@ -166,7 +206,7 @@ class LifecycleManager:
         if not self.drives.alive:
             # Z3: ölüm anında kategori tahmini kayda
             try:
-                if self.olum_ok:
+                if self.olum_ok and self.olum_beyin is not None:
                     _kat, _str = self.olum_beyin.tani(
                         {
                             "sinyal": "yok",
@@ -216,6 +256,27 @@ class LifecycleManager:
                         self.journal.log(
                             "golge_arsiv", mb=round(mb, 1), hedef=arsiv_hedef
                         )
+            except OSError:
+                pass
+
+        # gunluk_olcum.jsonl boyut kontrolü (ASM ölçüm günlüğü)
+        if tik % 200 == 0:
+            try:
+                from pathlib import Path
+                _root = getattr(self, "root", None)
+                if _root is None:
+                    return
+                olcum_yolu = Path(_root) / "gunluk_olcum.jsonl"
+                if olcum_yolu.exists():
+                    mb = olcum_yolu.stat().st_size / 1e6
+                    if mb > 50:  # 50 MB üstü arşive al
+                        arsiv_hedef = journal_mod.arsivle(olcum_yolu)
+                        if arsiv_hedef:
+                            self.journal.log(
+                                "gunluk_olcum_arsiv",
+                                mb=round(mb, 1),
+                                hedef=arsiv_hedef,
+                            )
             except OSError:
                 pass
 

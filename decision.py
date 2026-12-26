@@ -15,6 +15,9 @@ from typing import Any, Dict, List, Optional, Tuple
 import noral_beyn as ust_beyn_mod
 from ag_cevre import olay_alanlari
 
+# Öz-hedef eylemine verilecek küçük bonus (alt-beyinin seçme şansını artırır)
+HEDEF_BONUS = 0.15
+
 
 class DecisionEngine:
     """Üst-beyin override ve alt-beyin karar motoru."""
@@ -78,10 +81,21 @@ class DecisionEngine:
         self._guven_ust = guven
         self._kaynak_ust = kaynak
 
-        # Güven eşiği kontrolü
-        uygulanabilir = self.ust.komut_uygulanabilir_mi(
-            idx, guven, kaynak
-        )
+        # Güven eşiği kontrolü (sinyal_vektor ile baglamsal dogrulama)
+        try:
+            sonuc = self.ust.komut_uygulanabilir_mi(
+                idx, guven, kaynak, sinyal_vektor=sinyal_vektor
+            )
+        except TypeError:
+            # Eski imzalı mock/ust: sinyal_vektor parametresi yok
+            sonuc = self.ust.komut_uygulanabilir_mi(
+                idx, guven, kaynak
+            )
+        # komut_uygulanabilir_mi (bool, str) tuple veya sadece bool dönebilir
+        if isinstance(sonuc, tuple):
+            uygulanabilir = sonuc[0]
+        else:
+            uygulanabilir = sonuc
 
         if not uygulanabilir:
             self._reddedildi_ust = True
@@ -91,9 +105,44 @@ class DecisionEngine:
         else:
             self._reddedildi_ust = False
             self._override_aktif = komut != ust_beyn_mod.KOMUT_YOK
+
+            # YENİ: Tehlike yoksa ağı kapatmaya izin verme (duyu organlarını körleştirme)
+            # Bu kontrol komut_ayarla'den ÖNCE yapılmalı ki boş bir 3-tiklik override başlatılmasın.
+            if (
+                self._override_aktif
+                and komut == ust_beyn_mod.KOMUT_KAPAT_AG
+            ):
+                tehlike_var = bool(getattr(self.drives, "in_danger", False))
+                if (
+                    not tehlike_var
+                    and self.ag_beyin is not None
+                    and hasattr(self.ag_beyin, "son_olaylar")
+                ):
+                    try:
+                        olaylar = self.ag_beyin.son_olaylar()
+                        tehlike_var = any(
+                            o.get("seviye") in ("kritik", "tehlike")
+                            for o in (olaylar or [])
+                            if isinstance(o, dict)
+                        )
+                    except Exception:
+                        tehlike_var = False
+                if not tehlike_var:
+                    uygulanabilir = False
+                    self._reddedildi_ust = True
+                    self._komut_ust = ust_beyn_mod.KOMUT_YOK
+                    self._idx_ust = ust_beyn_mod.KOMUT_INDEKSI[
+                        ust_beyn_mod.KOMUT_YOK
+                    ]
+                    self._override_aktif = False
+                    self.journal.log(
+                        "ust_beyn_kapat_ag_engellendi", neden="tehlike_yok"
+                    )
+
             if self._override_aktif:
                 self.ust.komut_ayarla(komut, idx, sure=3)
                 self._kopru_bildir(komut, idx, kaynak)
+
                 # ag_tara override'ı: gerçek tarama adımını ag_beyin üzerinden yürüt
                 if komut == ust_beyn_mod.KOMUT_AG_TARA and self.ag_beyin is not None:
                     try:
@@ -173,16 +222,43 @@ class DecisionEngine:
             if "eat" in feasible:
                 return feasible, "eat"
 
+        # Köprü sert kısıtlaması: engelli komutları feasible'den çıkar
+        kopru = getattr(self.ust, "hedef_kopru", None)
+        if kopru is not None:
+            try:
+                engelli = kopru.engelli_komutlar()
+                if engelli:
+                    onceki = len(feasible)
+                    feasible = [a for a in feasible if a not in engelli]
+                    if len(feasible) < onceki:
+                        self.jour.log(
+                            "kopru_engelli_komut_cikarildi",
+                            engelli=engelli,
+                            cikarilan=onceki - len(feasible),
+                        )
+            except Exception as hata:
+                self.jour.log("kopru_engeli_hata", hata=str(hata)[:200])
+
         # Özhedef entegrasyonu
         oz_h = self.oz.mevcut_hedef()
+        hedef_bonus = 0.0
+        hedef_act = None
         if oz_h and oz_h.get("tip") == "novel_eylem":
             eylem = oz_h.get("eylem")
             if eylem and eylem not in feasible:
                 feasible.append(eylem)
                 self.journal.log("oz_hedef_eklendi", **oz_h)
+            if eylem in feasible:
+                hedef_bonus = HEDEF_BONUS
+                hedef_act = eylem
 
-        # Eylem seçimi
-        act = self.mind.decide(sinyal_vektor, feasible) if feasible else "rest"
+        # Eylem seçimi (öz-hedef eylemine küçük bonus)
+        act = self.mind.decide(
+            sinyal_vektor,
+            feasible,
+            dusun_bonus=hedef_bonus,
+            dusun_act=hedef_act,
+        ) if feasible else "rest"
 
         # Özhedef tüketimi
         if oz_h and oz_h.get("tip") == "novel_eylem" and oz_h.get("eylem") == act:
@@ -194,6 +270,17 @@ class DecisionEngine:
         feasible = self._filtrele_tehlikeli_feasible(
             sinyal_vektor, feasible, sinyal_sayisal
         )
+
+        # Seçilen eylem filtrelenmişse, güvenli alternatiflerden yeniden seç
+        if act not in feasible and feasible:
+            act = self.mind.decide(
+                sinyal_vektor,
+                feasible,
+                dusun_bonus=hedef_bonus,
+                dusun_act=hedef_act,
+            )
+        elif not feasible:
+            act = "rest"
 
         return feasible, act
 

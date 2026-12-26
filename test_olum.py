@@ -7,12 +7,26 @@ kilitlerler: (a) iz ASLA öz değildir (ezber crutch'u), (b) strateji
 öğrenilmez, kategoriden TÜRETİLİR (STRATEJI haritası), (c) her katalog
 kaydının strateji etiketi haritayla TUTARLI olmalı.
 """
+import atexit
 import random
 import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import zeka  # noqa: E402
 import olum as O
+
+# zeka.KOK/KLASOR'u diğer test dosyaları bozabilir; test sonrası geri yükle.
+_ORI_OLUM_KOK = zeka.KOK
+_ORI_OLUM_KLASOR = zeka.KLASOR
+
+
+def _restore_zeka_olum():
+    zeka.KOK = _ORI_OLUM_KOK
+    zeka.KLASOR = _ORI_OLUM_KLASOR
+
+
+atexit.register(_restore_zeka_olum)
 
 
 def test_katalog_butunluk():

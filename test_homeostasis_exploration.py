@@ -7,6 +7,7 @@ import tempfile
 
 from drives import Drives
 from organism import Organism
+from reward import OdulHesaplayici
 
 
 def make_drives(energy=450.0, hunger=0.0):
@@ -126,6 +127,53 @@ def test_available_food_overrides_learning_and_removes_unavailable_eat():
     )
     assert action == "rest"
     assert "eat" not in feasible
+
+
+def test_target_based_command_exploration_filter():
+    organism = object.__new__(Organism)
+    organism.root = Path(tempfile.mkdtemp())
+    organism.drives = make_drives()
+    organism.bod = SimpleNamespace()
+    organism.kul = SimpleNamespace(
+        kesif_eylemleri=lambda: ["cmd:ip", "cmd:ss"],
+        eylemler=lambda: ["cmd:cat", "cmd:stat"],
+    )
+
+    feasible = organism._hesapla_feasible()
+
+    assert "cmd:ip" in feasible
+    assert "cmd:ss" in feasible
+    assert "cmd:cat" not in feasible
+    assert "cmd:stat" not in feasible
+
+
+def test_eat_reward_requires_verified_target_progress():
+    reward = OdulHesaplayici({})
+
+    assert reward.sistem_odulu(
+        gain=10.0,
+        cost=1.0,
+        veto=0.0,
+        relief_done=45.0,
+        res={"yasam_istegi": 1.0},
+        act="eat",
+    ) == -1.0
+    assert reward.sistem_odulu(
+        gain=10.0,
+        cost=1.0,
+        veto=0.0,
+        relief_done=45.0,
+        res={"ilerleme": True, "yasam_istegi": 1.0},
+        act="eat",
+    ) > 0.0
+
+
+def test_eat_progress_window_is_single_tick():
+    organism = object.__new__(Organism)
+    organism._hedef_ilerleme_tik = 10
+
+    assert organism._hedef_ilerleme_dogrulandi(11) is True
+    assert organism._hedef_ilerleme_dogrulandi(12) is False
 
 
 if __name__ == "__main__":

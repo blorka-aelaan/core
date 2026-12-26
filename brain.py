@@ -171,6 +171,7 @@ class Brain:
         self.saglik_egitim = []
 
         self.saglik_ozet = {}   # (komut, dogru) -> [n, toplam_puan, {sinif: sayi}]
+        self.sozluk_kurallar = {}  # token_kumesi -> [(eylem, ortalama_odul), ...]
     # ---------- Yeni: Dinamik hiperparametre ayarı ----------
     def update_dynamic_params(self, drives):
         """Enerji, acı ve sıkılmaya göre lr ve epsilon'ı dinamik ayarla.
@@ -204,6 +205,15 @@ class Brain:
         self.epsilon = max(self.eps_min, min(self.eps_max, eps_target))
         self.lr = max(self.lr_min, min(self.lr_max, self.lr * getattr(self, "meta_lr_carpan", 1.0)))
         self.epsilon = max(self.eps_min, min(self.eps_max, self.epsilon * getattr(self, "meta_eps_carpan", 1.0)))
+        # ---------- Yeni: Yaşam İsteği / Duygu etkisi ----------
+        # mood_etki() yaşam isteği, korku, merak gibi duygulara dayalı
+        # hafif çarpanlar üretir. Mevcut mantığı ezer değil, sadece modüle eder.
+        try:
+            t_lr, t_eps = drives.mood_etki()
+            self.lr = max(self.lr_min, min(self.lr_max, self.lr * t_lr))
+            self.epsilon = max(self.eps_min, min(self.eps_max, self.epsilon * t_eps))
+        except Exception:
+            pass
     # ---------- Yeni: Episodik bellek ----------
     def episodic_push(self, stim, action, reward):
         """Son etkileşimi episodik belleğe ekle (kısa vadeli hatıra)."""

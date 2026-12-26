@@ -47,7 +47,7 @@ class _Ust:
         self.save_calls = 0
         self.uzuv_sonuclari = []
 
-    def asm_öğren(self, dakika):
+    def asm_öğren(self, dakika, nn_asm=None):
         self.run_calls.append(dakika)
         return {
             "oturum_gorev": 10,

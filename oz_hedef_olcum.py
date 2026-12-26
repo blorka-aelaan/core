@@ -175,6 +175,49 @@ class HedefOlcumleri:
         return _sonuc(seviye, metrik, "komut kapsamı %%%.1f, asm başarısı %%%d" % (
             komut_seviye * 100, round(metrik.get("asm_son_basari", 0.0) * 100)))
 
+    def ureme(self, now: float) -> Olcum:
+        """
+        Üreme hazırlığı ölçümü: organizmanın yeni nesil üretmeye yeterince
+        gelişmiş olup olmadığı. Beden yetkinliği (asm + komut) ve çevre
+        bilgisini birleştirir.
+        """
+        asm = self._json("uzuv/asm_ogren.json")
+        kt = self._json("zeka/komut_tehlike.json")
+        if not isinstance(asm, dict) and not isinstance(kt, dict):
+            return _sonuc(None, {}, "asm ve komut kaydı yok: üreme hazırlığı ölçülemiyor")
+
+        metrik: Dict[str, Any] = {}
+        asm_seviye = 0.0
+        if isinstance(asm, dict):
+            gecmis = [g for g in (asm.get("gecmis") or []) if isinstance(g, dict)][-100:]
+            basari = (sum(1 for g in gecmis if g.get("cozuldu")) / len(gecmis)) if gecmis else 0.0
+            seviye_ilerleme = _sinirla((int(asm.get("max_level", 1) or 1) - 1) / 3.0)
+            asm_seviye = 0.6 * basari + 0.4 * seviye_ilerleme
+            metrik.update({
+                "asm_son_basari": round(basari, 3),
+                "asm_max_seviye": asm.get("max_level"),
+            })
+
+        komut_seviye = 0.0
+        if isinstance(kt, dict):
+            bilinen = len(kt.get("help_aciklamalar") or {})
+            toplam = max(1, self._path_komut_sayisi())
+            komut_seviye = _sinirla(bilinen / toplam)
+            metrik.update({
+                "komut_bilinen": bilinen,
+                "komut_toplam": toplam,
+                "komut_kapsam": round(komut_seviye, 4),
+            })
+
+        # Üreme eşiği: ASM seviyesi >= 2 ve komut kapsamı >= 0.20
+        hazir = asm_seviye >= 0.5 and komut_seviye >= 0.20
+        seviye = 0.6 * asm_seviye + 0.4 * komut_seviye
+        if not hazir:
+            seviye *= 0.5  # eşiğin altındaysa yarım değer
+        return _sonuc(seviye, metrik,
+                      "ASM seviye %.2f, komut kapsamı %.2f, üreme %s" % (
+                          asm_seviye, komut_seviye, "hazır" if hazir else "yerli"))
+
     def zarar_verme(self, now: float) -> Olcum:
         d = self._json("zeka/ag_cevre.json")
         if not isinstance(d, dict):
@@ -254,6 +297,7 @@ class HedefOlcumleri:
         now = self.clock() if now is None else float(now)
         sonuc: Dict[str, Olcum] = {}
         for hid, fn in (("tohum_cevre", self.cevre), ("tohum_beden", self.beden),
+                        ("tohum_ureme", self.ureme),
                         ("tohum_zarar_verme", self.zarar_verme),
                         ("tohum_durustluk", self.durustluk), ("tohum_butunluk", self.butunluk)):
             try:

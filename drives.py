@@ -52,6 +52,19 @@ class Drives:
         self.mood_dominant = "mutluluk"
         self._mood_guncelle()
 
+        # ---------- Yeni: Yaşam İsteği (Will to Live) ----------
+        # Enerjiden bağımsız, organizmanın "devam etmeyi" kendi içinden
+        # bir değer olarak görmesi. 0 = var olmaya devam etme arzusu yok
+        # (ölüme karşı tutumlu), 1 = güçlü yaşam isteği.
+        # Enerji, hedef tamamlama, miras ve canlanma deneyimleriyle değişir.
+        self.yasam_istegi = 0.5
+        self.yasam_istegi_decay = 0.002   # her tikte hafif azalma
+        self.yasam_istegi_min = 0.05
+        self.yasam_istegi_max = 1.0
+        # Canlanma (yakın-ölüm deneyimi) sonrası geçici etki: daha temkinli
+        self.canlanma_sonra_guven = 0     # kaç tik daha etkili
+        self.canlanma_sonra_temkin = 0.0  # temkin artışı miktarı
+
     @property
     def alive(self):
         is_alive = self.energy > 0
@@ -141,6 +154,34 @@ class Drives:
         )
         # Homeostaz güncelle
         self.update_hayatta_kalma()
+
+        # ---------- Yaşam İsteği güncelleme ----------
+        # Enerji kritikse yaşam isteği azalır, yüksekse korunur/artar.
+        e_cap = max(1.0, float(self.energy_cap))
+        e_ratio = max(0.0, min(1.0, self.energy / e_cap))
+        h_ratio = max(0.0, min(1.0, self.hunger / 100.0))
+        p = self.pain()
+        enerji_etkisi = 0.4 * e_ratio + 0.3 * (1.0 - h_ratio) + 0.3 * (1.0 - p)
+        # Kritik enerjide daha hızlı azalır, iyi durumda korunur
+        if enerji_etkisi < 0.3:
+            delta = -self.yasam_istegi_decay * 2.0
+        elif enerji_etkisi > 0.7:
+            delta = self.yasam_istegi_decay * 0.5
+        else:
+            delta = -self.yasam_istegi_decay
+        self.yasam_istegi = max(
+            self.yasam_istegi_min,
+            min(self.yasam_istegi_max, self.yasam_istegi + delta),
+        )
+
+        # Canlanma sonrası geçici temkin azalır
+        if self.canlanma_sonra_guven > 0:
+            self.canlanma_sonra_guven -= 1
+            if self.canlanma_sonra_guven <= 0:
+                self.canlanma_sonra_temkin = 0.0
+
+        # Homeostaz güncelle
+        self.update_hayatta_kalma()
         self._mood_guncelle()
 
     def spend(self, cost):
@@ -165,6 +206,53 @@ class Drives:
         before = self.energy
         self.energy = min(self.energy_cap, self.energy + amount)
         return self.energy - before
+
+    # ------------------------------------------------- Yaşam İsteği
+    def yasam_istegi_guncelle(self, delta: float, neden: str = "") -> None:
+        """Yaşam isteğini dışarıdan günceller.
+
+        Pozitif delta: hedef tamamlama, miras oluşturma, başarı.
+        Negatif delta: tehlike, tekrar başarısızlık, yakın-ölüm.
+        `neden` journal kaydı için tutulur.
+        """
+        self.yasam_istegi = max(
+            self.yasam_istegi_min,
+            min(self.yasam_istegi_max, self.yasam_istegi + float(delta)),
+        )
+        if neden:
+            self.jour_log_yasam_istegi = {
+                "delta": round(float(delta), 4),
+                "yeni": round(self.yasam_istegi, 4),
+                "neden": neden,
+            }
+        # jour yoksa sessizce geç (test sahteleri için)
+        if not hasattr(self, "jour") or self.jour is None:
+            self.jour_log_yasam_istegi = None
+
+    def canlanma_sonra_etki(self, sure_tik: int = 50, temkin_artisi: float = 0.15) -> None:
+        """Yakın-ölüm deneyimi (canlanma) sonrası geçici etki.
+
+        Daha temkinli davranır, keşif kısıtlanır. `sure_tik` kadar geçerlidir.
+        """
+        self.canlanma_sonra_guven = max(self.canlanma_sonra_guven, int(sure_tik))
+        self.canlanma_sonra_temkin = max(
+            self.canlanma_sonra_temkin, float(temkin_artisi)
+        )
+        # Yakın-ölüm yaşam isteğini sarsar, ama sıfırlamaz
+        self.yasam_istegi = max(
+            self.yasam_istegi_min,
+            self.yasam_istegi - 0.10,
+        )
+
+    @property
+    def yasam_istegi_degeri(self) -> float:
+        """Güncel yaşam isteği (0..1)."""
+        return round(float(self.yasam_istegi), 4)
+
+    @property
+    def yasam_istegi_kritik(self) -> bool:
+        """Yaşam isteği kritik seviyedeyse True: organizma pasifleşme riski."""
+        return float(getattr(self, "yasam_istegi", 0.5)) < 0.20
 
     def beden_guncelle(self, insan_var: bool, sistem_saati: int, disk_yuzde: float, bellek_yuzde: float, usb_cihaz: int = 0, usb_node: int = 0):
         """Bu bilgisayarın beden durumunu günceller (Aşama 8).
@@ -242,6 +330,13 @@ class Drives:
         merak = (1.0 - sk) * (0.5 + 0.5 * e_ratio) + 0.4 * self.usb_keşif_bonusu
         sikilma_norm = sk
 
+        # ---------- Yeni: Yaşam İsteği etkisi ----------
+        # Yaşam isteği düşükse korku artar, mutluluk azalır; yüksekse tersi.
+        yi = float(getattr(self, "yasam_istegi", 0.5))
+        korku += 0.2 * (1.0 - yi)   # yaşam isteği düşükse daha çok korkar
+        mutluluk += 0.1 * yi        # yaşam isteği yüksekse daha mutludur
+        guven *= (0.5 + 0.5 * yi)   # yaşam isteği güvenle orantılı
+
         # ---------- Yeni: Sıkılma → keşif oranı artışı (Aşama 4) ----------
         # Sıkıldıkça (boredom) keşif (epsilon) artar, istikrarlı öğrenme de
         # maksimum %20 kadar hızlanır (lr=1.0 sabit).
@@ -251,6 +346,8 @@ class Drives:
             "guven": round(max(0.0, min(1.0, guven)), 3),
             "merak": round(max(0.0, min(1.0, merak)), 3),
             "sikilma": round(sikilma_norm, 3),
+            # ---------- Yeni: Yaşam İsteği ----------
+            "yasam_istegi": round(yi, 3),
             # ---------- Yeni: Beden durumu ----------
             "disk_baski": round(disk_baski, 3),
             "bellek_baski": round(bellek_baski, 3),
@@ -258,7 +355,7 @@ class Drives:
             # ---------- Yeni: USB keşif bonusu (Aşama 11) ----------
             "usb_keşif_bonusu": round(self.usb_keşif_bonusu, 3),
         }
-        temel_duygular = ("mutluluk", "korku", "guven", "merak")
+        temel_duygular = ("mutluluk", "korku", "guven", "merak", "yasam_istegi")
         self.mood_dominant = max(temel_duygular, key=self.mood.__getitem__)
         return self.mood
 
@@ -277,6 +374,64 @@ class Drives:
             t_eps *= 1.20
         if m["guven"] < 0.3:
             t_eps *= 1.15
+        # Yaşam isteği düşükse daha temkinli (daha az keşif, daha düşük lr)
+        if m["yasam_istegi"] < 0.3:
+            t_lr *= 0.80
+            t_eps *= 0.85
+        elif m["yasam_istegi"] > 0.7:
+            t_eps *= 1.10
+        return max(0.5, min(1.5, t_lr)), max(0.5, min(1.5, t_eps))
+
+    def state(self):
+        self._mood_guncelle()
+        return {
+            "energy": round(self.energy, 1),
+            "hunger": round(self.hunger, 1),
+            "alive": self.alive,
+            # ---------- Yeni: Homeostaz durumu ----------
+            "homeostaz": round(self.homeostaz_puani(), 2),
+            "hayatta_kalma": self.hayatta_kalma_modu,
+            "hayatta_kalma_tik": self.hayatta_kalma_tik,
+            # ---------- Yeni: Duygu ----------
+            "mood": self.mood,
+            "mood_dominant": self.mood_dominant,
+            # ---------- Yeni: Yaşam İsteği ----------
+            "yasam_istegi": round(float(getattr(self, "yasam_istegi", 0.5)), 4),
+            "yasam_istegi_kritik": bool(getattr(self, "yasam_istegi_kritik", False)),
+            # ---------- Yeni: Bu bilgisayarın bedeni (Aşama 8) ----------
+            "insan_var": self.insan_var,
+            "sistem_saati": self.sistem_saati,
+            "disk_yuzde": self.disk_yuzde,
+            "bellek_yuzde": self.bellek_yuzde,
+            # ---------- Yeni: USB — kernel seviyesinde (Aşama 10) ----------
+            "usb_cihaz_sayisi": self.usb_cihaz_sayisi,
+            "usb_node_sayisi": self.usb_node_sayisi,
+            # ---------- Yeni: USB keşif bonusu (Aşama 11) ----------
+            "usb_keşif_bonusu": round(self.usb_keşif_bonusu, 3),
+            "usb_keşif_süresi": self.usb_keşif_süresi,
+        }
+
+    def mood_etki(self):
+        """Duyguya dayalı lr ve epsilon çarpanı (0.5 .. 1.5)."""
+        m = self._mood_guncelle()
+        t_lr = 1.0
+        t_eps = 1.0
+        if m["korku"] > 0.6:
+            t_lr *= 0.75
+            t_eps *= 0.80
+        if m["mutluluk"] > 0.7:
+            t_lr *= 0.85
+            t_eps *= 0.85
+        if m["merak"] > 0.6:
+            t_eps *= 1.20
+        if m["guven"] < 0.3:
+            t_eps *= 1.15
+        # Yaşam isteği düşükse daha temkinli (daha az keşif, daha düşük lr)
+        if m["yasam_istegi"] < 0.3:
+            t_lr *= 0.80
+            t_eps *= 0.85
+        elif m["yasam_istegi"] > 0.7:
+            t_eps *= 1.10
         return max(0.5, min(1.5, t_lr)), max(0.5, min(1.5, t_eps))
 
     def state(self):

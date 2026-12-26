@@ -68,4 +68,44 @@ nesnesi ASM işçisine aktarılmaz.
 - `_surpriz_ust`
 - `_topla_sinyal_ust`
 - `_topla_sinyal`
+- `_gunluk_olcum_sonucunu_journa_yaz`
+
+## Yeni Özellikler (2026-12-22)
+
+### Vücut Haritası (VucutHaritasi)
+Bilgisayar organizmanın kendi vücudu gibi haritelenir. 8 vücut parçası tanımlanır:
+- **Beyin** (işlemci): lscpu, uname, nproc, ps, pgrep, pstree
+- **Kalp** (bellek): free, vmstat, cat /proc/meminfo
+- **Benek** (depolama): df, du, lsblk, stat, mount
+- **Solunum** (ağ): ip, ss, ping, dig, curl, nmap, traceroute
+- **Dokunma** (USB/donanım): lsusb, lspci, lshw, sensors
+- **Sinir** (süreç): ps, pgrep, pstree, kill, systemctl
+- **Hormon** (servis): systemctl, service, systemd
+- **Beslenme** (paket): dpkg, apt-cache, apt
+
+Komut kataloğundaki komutlar otomatik olarak uygun vücut parçalarına dağıtılır.
+
+### Komut Öğrenme (KomutOgrenme)
+Sistemdeki tüm komutlar sırasıyla `--help` ile öğrenilir. Her 5 tikte bir bir komut işlenir. Öğrenme durumu `zeka/komut_ogrenme.json` dosyasında kalıcı tutulur.
+
+### Yaşam İsteği (Will to Live)
+`drives.yasam_istegi` (0..1) organizmanın devam etme arzusunu modelleştirir:
+- Her tikte hafif azalır
+- Enerji yüksekse korunur, kritikse hızlı azalır
+- Hedef tamamlandığında artar (+0.03)
+- Ölüm riski yüksekse azalır (-0.02)
+- Değerli miras varsa artar (mirası geçirmek için yaşamak gerekir)
+- Canlanma sonrası geçici temkin etkisi
+
+### Ölüm Bilinci ve Miras
+- `zeka/miras.json`: Ölümden önce aktarılacak kalıcı bilgi (hedefler, değerler, biyografi, dersler)
+- Ölüm riski sinyali: enerji, açlık, acı, yaş oranına göre 0..1 arası
+- Yakın-ölüm deneyimi (canlanma) mirasa ders olarak kaydedilir
+- Değerli miras varsa yaşam isteği artar
+
+### Meta-Hedef
+Organizmanın kendi hedef üretme sistemini sorgulayabilmesi için `zeka/meta_hedef.json` deposu. Tohum hedefleri yeniden değerlendirilir, kural değişiklikleri kaydedilir.
+
+### Değer Sistemi
+`zeka/degerler.json`: deger_profili (hayatta_kalma, kanit, kesif, otonomi) ve mizac (temkin, merak, sebat). Deneyimle şekillenir, hedef önceliğini etkiler.
 

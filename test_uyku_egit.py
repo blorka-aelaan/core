@@ -64,6 +64,27 @@ class UykuTest(unittest.TestCase):
     def test_taze_durumda_uyku_yok(self):
         self.assertIsNone(self.u.karar(now=self.now))
 
+    def test_model_mtime_uyku_tazeligini_normalize_et(self):
+        model = self.kok / "guvenlik.json"
+        model.write_text("{}", encoding="utf-8")
+        model_mtime = self.now - 123
+        model.touch()
+        import os
+        os.utime(model, (model_mtime, model_mtime))
+        uyku_yol = self.kok / "uyku.json"
+        uyku_yol.write_text(json.dumps({
+            "son": {
+                "guvenlik": {
+                    "t": self.now - 86400,
+                    "veri": 0,
+                    "damga": 0.0,
+                },
+            },
+        }), encoding="utf-8")
+
+        self.assertTrue(self.u.load())
+        self.assertEqual(self.u.son["guvenlik"]["t"], model_mtime)
+
     def test_hatira_bayt_esigi(self):
         with open(self.kok / "journal.jsonl", "ab") as f:
             f.write(b"x" * (uyku.HATIRA_ESIK + 10))
@@ -143,6 +164,11 @@ class UykuTest(unittest.TestCase):
         self.assertEqual(s["kod"], -2)
         self.assertEqual(self.u.son["hatira"]["t"], self.now)   # korunur
         self.assertIn("hata_t", self.u.son["hatira"])
+
+    def test_ruya_nn_ana_yoksa_yapildi_sayilmaz(self):
+        s = self.u.uyu({"ad": "rüya", "damga": 0, "veri": 5}, nn_ana=None)
+        self.assertEqual(s["kod"], -2)
+        self.assertIn("hata_t", self.u.son["rüya"])
 
     def test_hatira_replay_calisir(self):
         beyin = types.SimpleNamespace(hatira=lambda yol: 7)

@@ -10,11 +10,13 @@ eklenir). `_hedef_oncelik_puani` ise yalnızca seçilmiş komutun GÜVENİNİ ö
 hedef çekimi olasılığa küçük bir "bias" olarak eklenir (tool_bias'ın yanında).
 
 Hedef türleri (bkz. oz_hedef.TOHUMLAR):
-  * itici hedefler çeker : çevre → ag_tara, gossip ; beden → asm_ogren.
+  * itici hedefler çeker : çevre → ag_tara, gossip ; beden → asm_ogren ; üreme → cocuk_olustur.
     Çekim = azami_bias × katsayı × aciliyet × soğuma. Aciliyet = 1 − seviye (ölçüm taze ise).
   * kısıt hedefleri sınırlar : zarar_verme / bütünlük seviyesi eşiğin altına düşerse ilgili
     komutların olasılığı AZALIR (veto); bütünlük bozuksa guvenli_mod/kisitla_dosya desteklenir.
-  * yüksek etkili komutlar (sifirla, kod_duzenle, cocuk_olustur) ASLA olumlu çekim almaz.
+  * yüksek etkili komutlar (sifirla, kod_duzenle) ASLA olumlu çekim almaz.
+  * cocuk_olustur: itici hedef (tohum_ureme) ile pozitif bias alabilir; ancak
+    tohum_beden seviyesi %50'nin altındaysa ek üreme-eşiği veto'su uygulanır.
 
 Soğuma: aynı komut tekrar çekilmeden önce beklenir (asm_ogren 2 dakikalık bloklayıcı oturum).
 Başlangıçta soğuma kurulur: yeniden başlatma hemen çekime yol açmaz.

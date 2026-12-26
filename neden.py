@@ -46,10 +46,19 @@ class NedenUretici:
     def gecmis_deneyim(
         self, stim: str, act: str
     ) -> Optional[Dict[str, Any]]:
-        """Aynı (stimül, eylem) çifti için geçmiş deneyim özeti."""
+        """Aynı (stimül, eylem) çifti için geçmiş deneyim özeti.
+
+        Brain.usage anahtarı (ozellik, eylem) ciftidir, tam stim metni
+        degil. Bu nedenle _baglam_kullanim(stim, act) kullanilarak tum
+        ozelliklerdeki kullanim sayilari toplanir.
+        """
         if not hasattr(self.mind, "usage"):
             return None
-        kullan = self.mind.usage.get((stim, act), 0)
+        baglam_kullanim = getattr(self.mind, "_baglam_kullanim", None)
+        if callable(baglam_kullanim):
+            kullan = baglam_kullanim(stim, act)
+        else:
+            kullan = self.mind.usage.get((stim, act), 0)
         if kullan == 0:
             return None
         # Ortalama ağırlık / puan

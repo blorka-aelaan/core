@@ -166,6 +166,44 @@ export function Vital({ d }) {
             sag={Math.round(m.merak * 100) + " %"} />
         </>
       )}
+      {/* Yaşam deneyimi ve bilgelik */}
+      {c.yasam != null && (
+        <>
+          <div className="not11 soluk" style={{ marginTop: 8, borderTop: '1px solid rgba(255,255,255,0.1)', paddingTop: 8 }}>
+            <div style={{ fontWeight: 'bold', marginBottom: 4 }}>{t("Yaşam Deneyimi")}</div>
+            <div style={{ fontSize: '0.85rem', marginBottom: 2 }}>
+              {t("yaş")}: {c.yasam.yas} · {t("bilgelik")}: {Math.round(c.yasam.bilgelik * 100)}% ·
+              {t("deneyim")}: {c.yasam.deneyim_sayisi} ·
+              {t("hedef başarı")}: {Math.round(c.yasam.hedef_basari_orani * 100)}%
+            </div>
+            <Cubuk etiket={t("bilgelik")} deger={Math.round(c.yasam.bilgelik * 100)} maks={100}
+              renk="var(--mavi)"
+              sag={Math.round(c.yasam.bilgelik * 100) + " %"} />
+            <Cubuk etiket={t("yaşam isteği")} deger={Math.round((c.act?.yasam_istegi ?? 0) * 100)} maks={100}
+              renk="var(--yesil)"
+              sag={Math.round((c.act?.yasam_istegi ?? 0) * 100) + " %"} />
+          </div>
+        </>
+      )}
+      {/* Değer Profili */}
+      {c.degerProfili && Object.keys(c.degerProfili).length > 0 && (
+        <>
+            <div className="not11 soluk" style={{ marginTop: 8, borderTop: '1px solid rgba(255,255,255,0.1)', paddingTop: 8 }}>
+              <div style={{ fontWeight: 'bold', marginBottom: 4 }}>{t("Değer Profili")}</div>
+              {Object.entries(c.degerProfili).map(([k, v]) => (
+                <div key={k} style={{ fontSize: '0.85rem', marginBottom: 2, display: 'flex', justifyContent: 'space-between' }}>
+                  <span>{k}</span>
+                  <span>{Math.round(v * 100)}%</span>
+                </div>
+              ))}
+              {Object.entries(c.degerProfili).map(([k, v]) => (
+                <Cubuk key={k} etiket={k} deger={Math.round(v * 100)} maks={100}
+                  renk="var(--mavi)"
+                  sag={Math.round(v * 100) + " %"} />
+              ))}
+            </div>
+        </>
+      )}
       {(c.nn_usb || c.nn_ag || c.nn_ana) && (
         <div className="not11 soluk" style={{ marginTop: 8, borderTop: '1px solid rgba(255,255,255,0.1)', paddingTop: 8 }}>
           <div style={{ fontWeight: 'bold', marginBottom: 4 }}>{t("NÖRAL BEYİNLER")}</div>
@@ -1955,6 +1993,98 @@ export function DisSal({ d }) {
           ))}
         </tbody>
       </table>
+    </div>
+  );
+}
+
+// ---------- komut beyni (komut seçimi ve öğrenme) ----------
+
+export function KomutBeyni({ d }) {
+  const [kb, setKb] = useState(null);
+  const [yukleniyor, setYukleniyor] = useState(true);
+
+  useEffect(() => {
+    let active = true;
+    al("/komut-beyn", { headers: tokenBasliklari() })
+          .then((result) => {
+            if (!active) return;
+            setKb(result || {});
+            setYukleniyor(false);
+          })
+          .catch((error) => {
+            if (active) {
+              setKb(null);
+              setYukleniyor(false);
+            }
+          });
+    return () => { active = false; };
+  }, []);
+
+  if (yukleniyor) {
+    return (
+          <div className="kart">
+            <h2>{t("Komut Beyni")}</h2>
+            <div className="not11 soluk">{t("yükleniyor…")}</div>
+          </div>
+    );
+  }
+
+  if (!kb || (kb.toplam_komut === 0 && Object.keys(kb.komut_skorlari || {}).length === 0)) {
+    return (
+          <div className="kart">
+            <h2>{t("Komut Beyni")}</h2>
+            <div className="not11 soluk">{t("komut beyni verisi yok")}</div>
+          </div>
+    );
+  }
+
+  const skorlar = kb.komut_skorlari || {};
+  const sirali = Object.entries(skorlar)
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, 15);
+
+  return (
+    <div className="kart">
+          <h2>{t("Komut Beyni")}
+            <span className="yan">{t("seçim")}: {kb.toplam_secim} · %{yuzde(kb.basari_orani)}</span></h2>
+          <div className="istat">
+            <div><div className="sayi">{kb.toplam_komut}</div>
+              <div className="alt">{t("toplam komut")}</div></div>
+            <div><div className="sayi">{kb.basarili_secim}</div>
+              <div className="alt">{t("başarılı seçim")}</div></div>
+            <div><div className="sayi">{kb.basarisiz_secim}</div>
+              <div className="alt">{t("başarısız seçim")}</div></div>
+            <div><div className="sayi">%{yuzde(kb.basari_orani)}</div>
+              <div className="alt">{t("başarı oranı")}</div></div>
+          </div>
+          <div className="not11 soluk" style={{ marginTop: 4 }}>
+            {t("kategori sayıları:")} {Object.entries(kb.kategori_sayilari || {})
+              .map(([k, v]) => `${k}: ${v}`).join(" · ")}
+          </div>
+          {sirali.length > 0 && (
+            <>
+              <div className="not11 soluk" style={{ marginTop: 6 }}>
+                {t("en yüksek skorlu komutlar")}
+              </div>
+              <table style={{ marginTop: 4, fontSize: "0.85rem" }}>
+                <thead>
+                  <tr><th>{t("komut")}</th><th className="sag">{t("skor")}</th></tr>
+                </thead>
+                <tbody>
+                  {sirali.map(([komut, skor]) => (
+                    <tr key={komut}>
+                      <td>{komut}</td>
+                      <td className="sag">{skor.toFixed(3)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </>
+          )}
+          <div className="not11 soluk" style={{ marginTop: 4 }}>
+            {t("epsilon")}: {kb.epsilon?.toFixed(3)} ·
+            {t("son güncelleme")}: {saat(kb.zaman)}
+          </div>
     </div>
   );
 }

@@ -139,6 +139,11 @@ class Uyku:
         self._meta = None    # MetaOgrenme referansı (set_meta ile kurulur)
         self.son = {}    # ad -> {"t","veri","damga"} (+ hata_t/hata_say/...)
         self.load()
+        # Journal okuma offset'i: her okumada son bayt konumu hatirlenir,
+        # sonraki okumada sadece yeni baytlar islenir (performans).
+        # USB ve AG icin ayrı offset tutulur (farkli kayit tipleri).
+        self._journal_offset_usb: int = 0
+        self._journal_offset_ag: int = 0
 
     def set_meta(self, meta):
         """MetaOgrenme nesnesini kaydet: uyku sırasında lr/epsilon override."""
@@ -201,6 +206,44 @@ class Uyku:
             return float((ROOT / "journal.jsonl").stat().st_size)
         except OSError:
             return 0.0
+
+    def _model_mtime(self, ad):
+        """Model dosyasının gerçek mtime'ını döndür."""
+        yollar = {
+            "guvenlik": zeka.yol("guvenlik.json"),
+            "dizin": zeka.yol("dizin_boyut.json"),
+            "dizin_kaynak": zeka.yol("dizin_kaynak.json"),
+            "paket": zeka.yol("paket.json"),
+            "uzuv": zeka.yol("uzuv.json"),
+            "hatira": zeka.yol("brain.json"),
+            "konsolide": zeka.yol("brain.json"),
+            "usb": zeka.yol("usb.json"),
+            "ag": zeka.yol("ag_beyin.json"),
+            "asm_ogren": ROOT / "uzuv" / "asm_ogren.json",
+            "rüya": zeka.yol("nn_ana.json"),
+        }
+        yol = yollar.get(ad)
+        if yol is None:
+            return None
+        try:
+            return float(yol.stat().st_mtime)
+        except OSError:
+            return None
+
+    def _model_tazeligini_normalize_et(self):
+        """Uyku kayıtlarının t alanını gerçek model mtime'ı yap."""
+        degisti = False
+        for ad, kayit in self.son.items():
+            if not isinstance(kayit, dict):
+                continue
+            mtime = self._model_mtime(ad)
+            if mtime is None:
+                continue
+            eski = float(kayit.get("t", 0) or 0)
+            if abs(eski - mtime) > 1e-6:
+                kayit["t"] = mtime
+                degisti = True
+        return degisti
 
     @staticmethod
     def _veri_sayisi(ad):
@@ -300,7 +343,13 @@ class Uyku:
         t0 = time.time()
         ornek = None
         if komut is None:
-            if beyn is None and ad not in ("usb", "ag", "asm_ogren"):
+            if (
+                (ad == "rüya" and nn_ana is None)
+                or (
+                    ad not in ("usb", "ag", "asm_ogren", "rüya")
+                    and beyn is None
+                )
+            ):
                 kod = -2        # surec-ici hat icin beyin yok: yapilmadi
             else:
                 try:
@@ -328,7 +377,7 @@ class Uyku:
                         ornek = self._usb_konsolide(usb_beyn)
                         # ---------- Nöral rüya: USB deneyimlerini nn'den tekrar geçir ----------
                         if nn_usb is not None:
-                            ornek = self._nn_usb_rüya(nn_usb)
+                            ornek += self._nn_usb_rüya(nn_usb)
                     elif ad == "ag":
                         # Ag beyni konsolidasyonu: journal'dan yeni trafigi
                         # okuyup komut/port prosedurlerini uyku sirasinda egit
@@ -406,12 +455,21 @@ class Uyku:
 
         Gununden gunune artik kayitli cihazlari atlar, sadece yeni gelenleri
         isler. Uyku sirasinda calistigi icin beyn zaten bellekte yasar.
+
+        Offset ile sadece journal'in son okumadan itibaren yeni baytlar
+        islenir (performans: 20 MB'ye yakin dosyada her uyku seferinde
+        bastan okunmamis olur).
         """
         if usb_beyn is None:
             return 0
         kayitli = 0
         try:
-            with open(ROOT / "journal.jsonl", encoding="utf-8") as f:
+            yol = ROOT / "journal.jsonl"
+            boyut = yol.stat().st_size
+            if boyut <= self._journal_offset_usb:
+                return 0
+            with open(yol, encoding="utf-8") as f:
+                f.seek(self._journal_offset_usb)
                 for satir in f:
                     if not satir.strip():
                         continue
@@ -436,6 +494,7 @@ class Uyku:
                     sonuc = usb_beyn.learn(cihaz_bilgi)
                     if sonuc["yeni_mi"]:
                         kayitli += 1
+            self._journal_offset_usb = boyut
         except OSError:
             pass
         return kayitli
@@ -445,12 +504,21 @@ class Uyku:
 
         Gununden gunune artik kayitli trafikleri atlar, sadece yeni gelenleri
         isler. Uyku sirasinda calistigi icin beyn zaten bellekte yasar.
+
+        Offset ile sadece journal'in son okumadan itibaren yeni baytlar
+        islenir (performans: 20 MB'ye yakin dosyada her uyku seferinde
+        bastan okunmamis olur).
         """
         if ag_beyin is None:
             return 0
         kayitli = 0
         try:
-            with open(ROOT / "journal.jsonl", encoding="utf-8") as f:
+            yol = ROOT / "journal.jsonl"
+            boyut = yol.stat().st_size
+            if boyut <= self._journal_offset_ag:
+                return 0
+            with open(yol, encoding="utf-8") as f:
+                f.seek(self._journal_offset_ag)
                 for satir in f:
                     if not satir.strip():
                         continue
@@ -496,6 +564,7 @@ class Uyku:
                     sonuc = ag_beyin.learn_traffic(conn_info)
                     if sonuc["yeni_mi"]:
                         kayitli += 1
+            self._journal_offset_ag = boyut
         except OSError:
             pass
         egitim = ag_beyin.sleep_train_procedures()
@@ -638,10 +707,12 @@ class Uyku:
             vektor[i] = (val + uzunluk_etki) / 2.0
 
         # Kalan boş slots'u stim'in hash'i ile doldur (tutarlı random)
-        stim_hash = sum(ord(c) for c in stim) % 1000
+        # Her slot için farklı bir hash değeri kullan (stim_hash'i bölerek
+        # sifirlamamak icin her seferinde yeni bir hash hesaplanir)
+        stim_hash_base = sum(ord(c) for c in stim)
         for i in range(len(parcalar), boyut):
-            vektor[i] = (stim_hash % 100) / 100.0
-            stim_hash //= 100
+            slot_hash = (stim_hash_base + i * 31) % 1000
+            vektor[i] = (slot_hash % 100) / 100.0
 
         return vektor
 
@@ -726,6 +797,7 @@ class Uyku:
         return tekrar
 
     def save(self):
+        self._model_tazeligini_normalize_et()
         yol = zeka.kayit("uyku.json")
         tmp = yol.with_name("%s.%d.tmp" % (yol.name, os.getpid()))
         tmp.write_text(json.dumps({"son": self.son}, ensure_ascii=False),
@@ -739,6 +811,8 @@ class Uyku:
         except (OSError, ValueError):
             return False
         self.son = {_ad_duzelt(k): v for k, v in veri.get("son", {}).items()}
+        if self._model_tazeligini_normalize_et():
+            self.save()
         return True
 
 
