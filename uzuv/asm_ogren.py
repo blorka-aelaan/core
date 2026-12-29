@@ -1764,8 +1764,15 @@ class Emulator:
         initial: Dict[str, int],
         degisen_yazmaclar: Set[str],
     ) -> float:
-        """Return partial similarity over changed registers, flags, and memory."""
+        """Return partial similarity over changed registers, flags, and memory.
+
+        Hamming bit-benzerliğiyle birlikte, her değiştirilmesi gereken yazmaç
+        için tam eşleşme bonusu (+1.0) eklenir. Bu sayede 2/3 yazmacı tam
+        tutturmuş aday, hiçbir yazmacı tutmayan ama bitleri benzeyen adaylardan
+        üstün çıkar ve beam'de kalır.
+        """
         yazmac_puanlari = []
+        exact_match_bonus = 0.0
         for reg in degisen_yazmaclar:
             if reg not in expected or reg not in res:
                 continue
@@ -1777,7 +1784,12 @@ class Emulator:
                 yazmac_puanlari.append(-0.25)
                 continue
             bit_farki = bin(exp_val ^ act_val).count("1")
-            yazmac_puanlari.append((64 - bit_farki) / 64.0)
+            puan = (64 - bit_farki) / 64.0
+            # Tam eşleşme bonusu: bu yazmaç tüm örneklerde 100% doğruysa +1.0
+            if act_val == exp_val:
+                puan += 1.0
+                exact_match_bonus += 1.0
+            yazmac_puanlari.append(puan)
         yazmac_puani = (
             sum(yazmac_puanlari) / len(yazmac_puanlari)
             if yazmac_puanlari else None
@@ -2812,7 +2824,7 @@ class BeamSearchSolver:
                 hedef = _hedef_yazmac(op)
                 if hedef is None or hedef in yararli_yazmaclar:
                     filtered_ops.append(op)
-                elif len(scratch_ops) < 1:
+                elif len(scratch_ops) < 2:
                     scratch_ops.append(op)
             selected_ops = filtered_ops + scratch_ops
         search_max_length = self.curriculum[level].max_instructions
@@ -2886,11 +2898,12 @@ class BeamSearchSolver:
                 ordered = eklenen_sira + ordered
 
         # DÜZELTME: Seviye 4'te gereksiz etiket dallanmasını kısıtla
-        # Yalnızca 'dongu:' etiketini açık tut, diğerleri (baslangic:, son:, kontrol:, cikis:)
-        # ve ona atlayan jump komutları arama uzayından çıkarılır.
+        # 'dongu:' etiketini açık tut; son:, cikis:, kontrol: etiketleri de
+        # koşullu atlama için gerekli olabilir, bu yüzden koru.
         if level == 4:
             ordered = [op for op in ordered
-                       if not op[1].endswith(":") or op[1] == "dongu:"]
+                       if not op[1].endswith(":")
+                       or op[1] in ("dongu:", "son:", "cikis:", "kontrol:")]
 
         # X64DatasetAdapter entegrasyonu: validate_form ile dil kuralı filtresi,
         # rank_ops ile bayrak-değişiklik önceliği, WeightTable ile ağırlık desteği.
@@ -2924,7 +2937,7 @@ class BeamSearchSolver:
             return min(
                 BEAM_WIDTH,
                 max(
-                    1,
+                    32,  # Safe floor: never collapse below width 32 for Level 3/4
                     remaining_budget * current_weight
                     // (max(1, len(beam_ops)) * sum(level_weights)),
                 ),
@@ -3238,11 +3251,21 @@ class BeamSearchSolver:
                 sirali_ters = list(reversed(sirali_normal))
                 sirali_bagimli = sorted(degisen_yazmaclar, key=lambda r: (-_okunan_yazmac_sayisi(r), r))
 
+                # Tüm permütasyonları dene (≤3 bağımsız yazmaç için 6 kombinasyon,
+                # daha fazla için 3 standart sıralama). Bu sayede "add rax, 3; xor rdi, rsp; mov rbp, 1"
+                # gibi sıralamalar da denenir.
                 aday_siralamalar: List[List[str]] = []
-                for sira in (sirali_bagimli, sirali_normal, sirali_ters):
-                    aday = [kod for r in sira for kod in parcalar_by_reg[r]]
-                    if 1 <= len(aday) <= search_max_length and aday not in aday_siralamalar:
-                        aday_siralamalar.append(aday)
+                if len(degisen_yazmaclar) <= 3:
+                    import itertools
+                    for perm in itertools.permutations(sorted(degisen_yazmaclar)):
+                        aday = [kod for r in perm for kod in parcalar_by_reg[r]]
+                        if 1 <= len(aday) <= search_max_length and aday not in aday_siralamalar:
+                            aday_siralamalar.append(aday)
+                else:
+                    for sira in (sirali_bagimli, sirali_normal, sirali_ters):
+                        aday = [kod for r in sira for kod in parcalar_by_reg[r]]
+                        if 1 <= len(aday) <= search_max_length and aday not in aday_siralamalar:
+                            aday_siralamalar.append(aday)
 
                 for parca_program in aday_siralamalar:
                     kod_str = "\n".join(parca_program)

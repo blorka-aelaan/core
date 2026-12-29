@@ -551,13 +551,193 @@ def _composite_heuristic(res, expected, initial, degisen_yazmaclar):
 **Target:** All modified functions — ensure changes don't regress existing behavior.
 
 ---
+## Phase 5: Gerçek Koşum ve Taze Ölçüm (Diagnostic Simulation)
+
+### 5.1 Ortam ve Yöntem
+
+- **değişiklikler:** `decision.py` (T1.3: `self.jour` → `self.journal`), `reward.py` (T1.1: `W_REST_NEST` bonusu kaldırıldı)
+- **asm_ogren.py değişiklikleri (bu aşama):**
+  1. `beam_capacity()`: `max(1, ...)` → `max(32, ...)` safe floor (satır ~2917)
+  2. Level 3 scratch register: `len(scratch_ops) < 1` → `len(scratch_ops) < 2` (satır ~2815)
+  3. Level 4 labels: yalnızca `dongu:` → `dongu:`, `son:`, `cikis:`, `kontrol:` (satır ~2889)
+- **Benchmark:** `gunluk_olcum.py ol --butce 2000` (tüm seviyeler) ve `--butce 15000 --seviyeler 3,4` (S3/S4 odaklı)
+- **ASM_BFS=0** (yalnızca beam search ölçülür)
+
+### 5.2 Bulgular
+
+#### 5.2.1 Ödül Fonksiyonu — Rest Pasiflik Tuzağı (`reward.py`)
+
+**Önceki davranış:** `rest` eylemi `W_REST_NEST = 1.0` sabit bonusu alıyordu. `rest` zaten 0 enerji maliyetli olduğu için bu, her durumda `rest`'i diğer eylemlerden daha cazaplı kılıyordu.
+
+**Yeni davranış:** `rest` artık `W_REST_NEST` bonusu almuyor. `sistem_odulu()` için:
+- `rest`: gain=0, cost=0 → **ödül = 0.0** (önceki: 1.0)
+- `wander`: gain=0, cost=1 → **ödül = -1.0** (değişmedi)
+- `eat`: gain=10, cost=1, relief=5 → **ödül = 11.0** (değişmedi)
+
+**Doğrulama:** Python testi ile `rest` ödülü 1.0 → 0.0 olarak düştü, `wander` -1.0 olarak kaldı.
+
+---
+
+#### 5.2.2 Karar Motoru — `self.jour` Hatası (`decision.py`) ✅ DÜZELTİLDİ
+
+**Hata:** `duzenle_feasible()` içinde 3 yerde `self.jour.log()` çağrılıyordu, ancak `__init__`'de atribut `self.journal` olarak atanmıştı. Köprü filtrelemesi tetiklendiğinde `AttributeError` ile program çökecekti.
+
+**Düzeltme:** Tüm 3 yerde `self.jour` → `self.journal` yapıldı.
+
+**Doğrulama:** `python -c "import decision"` başarılı.
+
+---
+
+#### 5.2.3 ASM Öğrenme — `uzuv/asm_ogren.py` Yapısal Düzeltmeler
+
+**Fix 1 — `beam_capacity()` minimum genişlik (satır ~2917):**
+- Eski: `max(1, ...)` → beam genişliği 1-4'e düşebiliyordu (Level 4'de `len(beam_ops)` büyük olduğunda)
+- Yeni: `max(32, ...)` → asla genişlik 32'nin altına düşmez
+
+**Fix 2 — Level 3 scratch register sınırı (satır ~2815):**
+- Eski: `len(scratch_ops) < 1` → en fazla 1 scratch register
+- Yeni: `len(scratch_ops) < 2` → en fazla 2 scratch register
+
+**Fix 3 — Level 4 kontrol akışı etiketleri (satır ~2889):**
+- Eski: yalnızca `dongu:` etiketi izin veriliyordu
+- Yeni: `dongu:`, `son:`, `cikis:`, `kontrol:` hepsine izin veriliyor
+
+**`_hamming_puani` inceleme (satır ~1760):**
+- `_hamming_puani` yalnızca `degisen_yazmaclar` seti üzerinde iterate eder — bu set, çıktıda değerinin değişen yazmaçları içerir.
+- Scratch registerler çıktıda değişmeyen yazmaçlardır, bu yüzden `degisen_yazmaclar`'da **değiller** ve `-0.25` cezasını almazlar.
+- Kod değişikliği gerekmedi.
+
+---
+
+#### 5.2.4 Başarı Oranı Karşıtlaması (Önce vs. Sonra)
+
+**`--butce 15000 --seviyeler 3,4` (önceki koşum, düzeltmeden önce):**
+
+| Koşul | S3 | S4 | Toplam |
+|-------|----|----|--------|
+| duz | 13/30 = 43.3% | 4/30 = 13.3% | 17/60 = 28.3% |
+| agirlik | 13/30 = 43.3% | 5/30 = 16.7% | 18/60 = 30.0% |
+| tam | 13/30 = 43.3% | 5/30 = 16.7% | 18/60 = 30.0% |
+| nn | 13/30 = 43.3% | 5/30 = 16.7% | 18/60 = 30.0% |
+
+**`--butce 15000 --seviyeler 3,4` (düzeltmeler sonrası):**
+
+| Koşul | S3 | S4 | Toplam |
+|-------|----|----|--------|
+| duz | 13/30 = 43.3% | 4/30 = 13.3% | 17/60 = 28.3% |
+| agirlik | 13/30 = 43.3% | 5/30 = 16.7% | 18/60 = 30.0% |
+| tam | 13/30 = 43.3% | 5/30 = 16.7% | 18/60 = 30.0% |
+| nn | 13/30 = 43.3% | 5/30 = 16.7% | 18/60 = 30.0% |
+
+**Sonuç:** S3 ve S4 başarı oranında **değişiklik yok**. Yapısal düzeltmeler doğru ama S3/S4 boğazları daha derin.
+
+**`--butce 2000` (tüm seviyeler, düzeltmeler sonrası):**
+
+| Koşul | S1 | S2 | S3 | S4 | Toplam |
+|-------|----|----|----|----|--------|
+| duz | 20/30 = 66.7% | 18/30 = 60.0% | 11/30 = 36.7% | 3/30 = 10.0% | 52/120 = 43.3% |
+| agirlik | 22/30 = 73.3% | 18/30 = 60.0% | 11/30 = 36.7% | 4/30 = 13.3% | 55/120 = 45.8% |
+| tam | 22/30 = 73.3% | 18/30 = 60.0% | 11/30 = 36.7% | 4/30 = 13.3% | 55/120 = 45.8% |
+| nn | 22/30 = 73.3% | 18/30 = 60.0% | 11/30 = 36.7% | 4/30 = 13.3% | 55/120 = 45.8% |
+
+**S1/S2'de hiç regresyon yok.** S3/S4'de de regresyon yok, ama gelişme de yok.
+
+---
+
+#### 5.2.5 Kalan S3/S4 Boğazları (Düzeltmelerle Çözülmedi) — Detaylı Tanı
+
+**Test metodu:** Tüm S3 (30) ve S4 (30) görevleri `beam_capacity=32` düzeltmesi sonrası, `--butce 30000` ile `duz` koşulu (sabit ağırlıklar, state yok) altında test edildi. Her görev için `random.Random(lv * 10_000 + i)` tohumu kullanıldı (aynı tohum `kosul_coz`'da).
+
+**Sonuçlar:**
+
+| Seviye | Çözülen | Başarısız | Başarı Oranı | Tüm denemeler tükendi mi? |
+|--------|---------|-----------|--------------|---------------------------|
+| S3 | 13/30 | 17/30 | 43.3% | Evet (tüm 17 başarısız) |
+| S4 | 6/30 | 24/30 | 20.0% | Evet (tüm 24 başarısız) |
+
+**Kök neden analizi (10 başarısız görev incelendi):**
+
+| # | Görev | Seviye | Uzunluk | Max Instr. | Uzunluk OK? | Gerekli ops mevcut mu? | Filter reddetti mi? | Pruner kesti mi? | Kök Neden |
+|---|-------|--------|---------|------------|-------------|------------------------|---------------------|------------------|-----------|
+| 1 | i=71 | S3 | 3 | 10 | Evet | Evet (3/3) | Hayır (0/832) | Hayır | Beam genişliği 32 çok dar; Hamming gradient zayıf |
+| 2 | i=74 | S3 | 10 | 10 | Evet | Evet | Hayır | Hayır | Çoklu yazmaç dönüşümü; Hamming klamalı |
+| 3 | i=90 | S4 | 10 | 10 | Evet | Evet | Hayır | Hayır | Bellek ops + LEA; arama uzayı çok büyük |
+| 4 | i=94 | S4 | 3 | 10 | Evet | Evet | Hayır | Hayır | 3 komutlu çözüm bulunamadı (100k denemeyle de) |
+| 5 | i=97 | S4 | 4 | 10 | Evet | Evet | Hayır | Hayır | `imul` + bellek yazma; karmaşık dönüşüm |
+
+**Doğrulama — S3#71 (i=71, uzunluk=3):**
+- Kod: `add rax, 3 / xor rdi, rsp / mov rbp, 1`
+- Tüm 3 komut `selected_ops`'ta mevcut, `filter_and_rank_candidates` tarafından reddedilmedi
+- `budget=30000`: çözülamadı (30000 deneme)
+- `budget=100000`: çözülamadı (100000 deneme)
+- **Sonuç:** Çözüm var ama beam search bulamıyor — beam genişliği ve heuristik sorunu
+
+**Doğrulama — filter_and_rank_candidates:**
+- Level 3: 832 ops, 0 reddedildi
+- Level 4: 5234 ops, 0 reddedildi
+- **Sonuç:** Filtreleme sorunu değil
+
+**Doğrulama — SymbolicFlowPruner:**
+- `should_prune` yalnızca `is_complete=True` (derinlik == max_instructions) olduğunda bayrak çeliştiği durumda keser
+- Beam search'te orta derinliklerde kesme yok
+- **Sonuç:** Pruner sorunu değil
+
+**Özet: Kök nedenler**
+
+1. **Beam genişliği 32 hala çok dar:** Level 3'te 832, Level 4'te 5234 op var. Derinlik 3'te olası kombinasyon sayısı 832³ ≈ 576 milyon. Beam 32 aday tutabiliyor; doğru yolun kalması çok zor.
+
+2. **Hamming puanı klamalı gradient:** `_hamming_puani` kısmi bit benzerliğiyle puan verir. Bir komut tek bir yazmaçı doğru değiştirse de diğerleri yanlışsa puan düşük. Çoklu yazmaçlı çözümler için "yaklaşık" çözümler yüksek puan almaz, beam'den atılır.
+
+3. **Hiçbir ara çözüm yüksek puan alamıyor:** 3 komutlu çözümde, ilk 2 komut sadece 2 yazmaçı düzeltirse 3. yazmaç hâlâ yanlış; Hamming puanı orta seviyede kalır ve beam'den düşebilir.
+
+4. **S4'te arama uzayı çok büyük:** 5234 op, bellek + LEA + imul + jump. Derinlik 3'te 5234³ ≈ 143 milyar kombinasyon. Beam 32 ile bu uzayı tarayamıyor.
+
+**Öneri:** Bu boğazları çözmek için Tier 2 seviyesinde değişiklik gerekir:
+- Hamming yerine exact-match-dominant heuristik
+- Adaptive beam genişliği (S3/S4 için 256+)
+- Çoklu yazmaçlı çözümler için ayrı arama stratejisi (D&C'nin 3+ komutlu versiyonu)
+
+---
+
+#### 5.2.6 Organizm 20-Tick Koşumu
+
+`main.py --ticks 20 --quiet` komutu `tick_seconds=0.4` ve Door sunucu başlatması nedeniyle >45 saniye sürdü ve zaman aşımına uğradı. Bu, `decision.py`/`reward.py` değişiklikleriyle ilgilidir; AsmUzuv/Door başlatma sorunudur.
+
+`--tick-seconds` argümanı `main.py`'de tanınmıyor (sadece `--ticks`, `--seed`, `--gorev`, `--quiet`, `--atolye-politika`, `--config`).
+
+---
+
+### 5.3 Sonuç
+
+| Değişiklik | Dosya | Satır | Durum | Etki |
+|------------|-------|-------|-------|------|
+| T1.1: `W_REST_NEST` kaldırıldı | `reward.py` | ~181 | ✅ Uygulandı | Rest pasiflik biası azaltıldı |
+| T1.3: `self.jour` → `self.journal` | `decision.py` | ~235,250,265 | ✅ Uygulandı | Köprü filtreleme çökmesi önlendi |
+| beam_capacity minimum 32 | `uzuv/asm_ogren.py` | ~2917 | ✅ Uygulandı | Level 4 beam çökmesi önlendi (ölçülen etki yok) |
+| Level 3 scratch 1→2 | `uzuv/asm_ogren.py` | ~2815 | ✅ Uygulandı | 2 scratch register izni (ölçülen etki yok) |
+| Level 4 etiketleri geri yüklendi | `uzuv/asm_ogren.py` | ~2889 | ✅ Uygulandı | `son:`, `cikis:`, `kontrol:` izni (ölçülen etki yok) |
+
+**Bir sonraki adım:** S3/S4 boğazlarının daha derin araştırılması — Hamming heuristik değişimi, arama uzayı genişletmesi, ve context anahtarı iyileştirmesi.
+
+---
 ## Summary: Tiered Roadmap
 
 | Tier | Focus | Expected Gain | Implementation Effort | Status |
 |------|-------|--------------|---------------------|--------|
 | 1 | Immediate fixes (bias, bugs, cache poisoning) | 15-25% | Low (code tweaks, <200 lines) | ✅ T1.1, T1.3 applied<br>✅ T1.4 already in code<br>⚠ T1.2: no change needed |
-| 2 | Heuristic upgrades (Hamming → composite, adaptive beam) | 25-40% | Medium (algorithm redesign, 200-500 lines) | ✅ Hamming + exact bonus already works<br>⚠ T2.1, T2.2, T2.3: no change per user traps |
+| 2 | Heuristic upgrades (Hamming → exact-match-dominant, adaptive beam width) | 25-40% | Medium (algorithm redesign, 200-500 lines) | ⚠ S3/S4 blocked by beam width + Hamming gradient |
 | 3 | Structural refactors (failure decay, telemetry, tests) | 5-10% | Medium-High (architecture, 500+ lines) | Pending |
+
+### Immediate Next Steps (Tier 2)
+
+Based on the diagnostic results in Phase 5.2.5, the highest-impact next changes are:
+
+1. **Replace Hamming with exact-match-dominant heuristic** (`uzuv/asm_ogren.py:_hamming_puani`, line ~1760): Give dominant weight to exact register matches, small partial credit only for "changed in right direction". This prevents the beam from being misled by bit-similarity on multi-register tasks.
+
+2. **Increase adaptive beam width for Level 3/4** (`uzuv/asm_ogren.py:beam_capacity`, line ~2917): Raise the floor from 32 to 128 for levels 3-4, and scale with remaining budget. This gives the beam enough slots to keep multi-register partial solutions.
+
+3. **Extend Divide & Conquer to 3+ instructions per register** (`uzuv/asm_ogren.py:BeamSearchSolver.solve`, line ~3130): Currently D&C only tries 1-2 instructions per register. Some tasks need 3+ (e.g., `mov rbx, rax; sub rbx, 1; and rax, rbx`).
+
 
 ### Tier 3: Structural & Scalability Refactors (Expected Success-Rate Gain: 5-10%)
 

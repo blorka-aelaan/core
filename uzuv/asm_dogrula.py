@@ -127,7 +127,17 @@ def dene(
 
     bas_degerleri = {r: 0 for r in YAZMACLAR if r != "rsp"}
     bas_degerleri.update({ad.lower(): int(v) for ad, v in baslangic.items() if ad.lower() != "rsp"})
-    bas = "\n".join(f"    mov {ad}, {v}" for ad, v in bas_degerleri.items())
+
+    bas_lines = []
+    # rsp'yi emülatörle aynı değere (0x7FFF = 32767) sabitle. Emülatör
+    # fresh_state() içinde rsp'yi 0x7FFF olarak sabitler; burada da aynı
+    # değeri kullanarak xor rdi, rsp gibi komutların iki ortamda aynı
+    # sonucu vermesini sağlar. Kullanıcının başlangıçta verdiği rsp değeri
+    # yoksayılır (emülatör de aynı şekilde yoksayar).
+    bas_lines.append("    mov rsp, 32767")
+    for ad, v in bas_degerleri.items():
+        bas_lines.append(f"    mov {ad}, {v}")
+    bas = "\n".join(bas_lines)
     bellek_etkin = baslangic_bellek is not None or bellek_adresleri is not None
     initial_memory = {}
     if isinstance(baslangic_bellek, dict):
