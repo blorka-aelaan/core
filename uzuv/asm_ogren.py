@@ -1797,11 +1797,12 @@ class Emulator:
 
         ek_puanlar: List[float] = []
         bayraklar = [flag for flag in ("ZF", "CF", "OF") if flag in expected]
-        if bayraklar and yazmac_puani is None:
-            ek_puanlar.append(
-                sum(res.get(flag) == expected[flag] for flag in bayraklar)
-                / len(bayraklar)
-            )
+        if bayraklar:
+            # Bayrak eşleşmesi her zaman dahil edilir (yazmac değişimiyle
+            # bağımsız), çünkü flag-only görevlerde yazmac puanı 1.0 olabilir
+            # ama flag yanlışsa çözüm geçersizdir.
+            flag_score = sum(res.get(flag) == expected[flag] for flag in bayraklar) / len(bayraklar)
+            ek_puanlar.append(flag_score * 2.0)  # Bayrağa daha yüksek ağırlık
 
         expected_memory = expected.get("bellek")
         actual_memory = res.get("bellek")
@@ -2934,10 +2935,12 @@ class BeamSearchSolver:
             level_weights = [2 if current == 1 else 1 for current in levels]
             current_weight = 2 if depth == 1 else 1
             remaining_budget = max(1, budget - explored[0])
+            # Level 4 için daha geniş beam: arama uzayı çok büyük (5234 op)
+            floor = 128 if level == 4 else 32
             return min(
                 BEAM_WIDTH,
                 max(
-                    32,  # Safe floor: never collapse below width 32 for Level 3/4
+                    floor,
                     remaining_budget * current_weight
                     // (max(1, len(beam_ops)) * sum(level_weights)),
                 ),
@@ -3865,9 +3868,9 @@ SOGUMA: int = 100
 
 BFS_ON_ASAMA: bool = os.environ.get("ASM_BFS", "1") != "0"
 """Davranışsal denklik BFS ön aşaması. Kapatmak için ortam değişkeni ASM_BFS=0."""
-BFS_MAKS_SEVIYE: int = 3
-"""BFS yalnızca bu seviyeye kadar kullanılır (Seviye 1-3: yazmaç, bayrak, bellek)."""
-BFS_DERINLIK: int = 3
+BFS_MAKS_SEVIYE: int = 4
+"""BFS yalnızca bu seviyeye kadar kullanılır (Seviye 1-4: yazmaç, bayrak, bellek)."""
+BFS_DERINLIK: int = 4
 """En fazla bu uzunlukta programlar kapsamlı aranır (saf Python'da pratik sınır)."""
 BFS_SURE: float = 40.0
 """Görev başına BFS süre sınırı (sn); aşılırsa beam search'e düşülür."""
