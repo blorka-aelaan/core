@@ -26,7 +26,9 @@ class YasamDongusu:
     dogum_tik : int
         Organizmanın doğduğu tik sayacı değeri.
     maks_yas_tik : int
-        Bu değeri aşan bir organizma "yas_siniri" sebebiyle sonlandırılır.
+        Maksimum yaş sınırı (tik). Şu an aktif ölüm sebebi değildir;
+        organizma sadece kendi hatasıyla (enerji bitişi) ölür.
+        Geriye dönük uyumluluk için saklanmıştır.
     cocuk_sayisi : int
         Şu ana kadar üretilen çocuk sayısı (maksimum 3).
     olum_bilgisi : dict | None
@@ -62,7 +64,10 @@ class YasamDongusu:
         return max(0, int(simdiki_tik) - self.dogum_tik)
 
     def yaslaniyor_mu(self, simdiki_tik: int) -> bool:
-        return self.yas(simdiki_tik) >= self.maks_yas_tik
+        """Yaş sınırı artık ölüm sebebi değildir; organizma sadece kendi
+        hatasıyla (enerji bitişi) ölür. Bu metod geriye dönük uyumluluk için
+        tutulur ancak her zaman False döner."""
+        return False
 
     def ureme_mumkun_mu(self, drives: Any, simdiki_tik: int) -> bool:
         """Üreme koşulları:
@@ -86,13 +91,13 @@ class YasamDongusu:
         """Ölüm sebebini döndürür; organizma hâlâ yaşıyorsa None.
 
         Sebepler:
-        * "enerji_bitisi" — drives.energy <= 0 (metabolizma ölümlü)
-        * "yas_siniri" — maks_yas_tik aşıldı (biyolojik ömür)
+        * "enerji_bitisi" — drives.energy <= 0 (metabolizma ölümlü, kendi hatası)
+
+        Yaş sınırı artık ölüm sebebi değildir; organizma sadece kendi
+        hatasıyla ölür.
         """
         if not getattr(drives, "alive", True):
             return "enerji_bitisi"
-        if self.yaslaniyor_mu(simdiki_tik):
-            return "yas_siniri"
         return None
 
     def kaydet_olum(self, sebep: str, simdiki_tik: int) -> None:

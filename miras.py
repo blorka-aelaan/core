@@ -197,7 +197,6 @@ def olum_risk_sinyali(drives, yasam) -> float:
       * enerji / energy_cap oranı (düşük = yüksek risk)
       * açlık (yüksek = yüksek risk)
       * acı (yüksek = yüksek risk)
-      * yaş / maks_yas oranı (yüksek = yüksek risk)
 
     Döner: 0.0 (güvenli) .. 1.0 (kritik risk)
     """
@@ -211,22 +210,10 @@ def olum_risk_sinyali(drives, yasam) -> float:
         pain = 0.0
     pain = max(0.0, min(1.0, pain))
 
-    # Yaş oranı
-    yas_orani = 0.0
-    if yasam is not None:
-        try:
-            yas = float(yasam.yas(0))  # şu anki tik bilinmiyor, 0 bazlı
-            maks = float(yasam.maks_yas_tik)
-            if maks > 0:
-                yas_orani = max(0.0, min(1.0, yas / maks))
-        except Exception:
-            yas_orani = 0.0
-
-    # Ağırlıklı toplam: enerji %40, açlık %30, acı %20, yaş %10
+    # Ağırlıklı toplam: enerji %50, açlık %30, acı %20
     risk = (
-        0.40 * (1.0 - energy)
+        0.50 * (1.0 - energy)
         + 0.30 * hunger
         + 0.20 * pain
-        + 0.10 * yas_orani
     )
     return max(0.0, min(1.0, risk))

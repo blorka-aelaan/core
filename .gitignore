@@ -20,11 +20,11 @@ body.json
 ag_kapsam.json
 damak_rapor.json
 gorev.json
-
+asm_log.jsonl*
 # Node
 web/node_modules/
 web/dist/
-
+snapshot/
 # Python
 __pycache__/
 *.pyc

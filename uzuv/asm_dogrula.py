@@ -98,7 +98,11 @@ def _hata_ayikla(stderr):
 
 
 def _sinir():
-    resource.setrlimit(resource.RLIMIT_CPU, (1, 2))
+    # CPU süresi sınırı: 5 saniye soft, 10 saniye hard.
+    # 1 saniye çok kısa; karmaşık programlar (döngüler, bellek erişimi)
+    # bu sınırı aşabilir. 5 saniye, sonsuz döngüleri yakalayacak kadar kısa
+    # ancak gerçek hesaplamalar için yeterlidir.
+    resource.setrlimit(resource.RLIMIT_CPU, (5, 10))
     resource.setrlimit(resource.RLIMIT_AS, (MAX_ADDRESS_SPACE, MAX_ADDRESS_SPACE))
     resource.setrlimit(resource.RLIMIT_FSIZE, (1024 * 1024, 1024 * 1024))
 

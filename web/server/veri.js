@@ -77,6 +77,15 @@ function sifirla() {
     sonKapanis: 0,
     sonAct: null,
     sikilma: 0,
+    // ---------- Yeni: Yaşam durumu (periyodik) ----------
+    yasam_durum: null,
+    // ---------- Yeni: Yaşam / Ölüm olayları ----------
+    ureme: null,
+    olum_riski: null,
+    son_dusunce: null,
+    yasam_istegi_kritik: null,
+    olum: null,
+    canlanma: null,
     // ---------- Yeni: Bu bilgisayarın bedeni (Aşama 8) ----------
     beden: { insan_var: false, sistem_saati: 0, disk_yuzde: 0, bellek_yuzde: 0 },
     // ---------- Yeni: USB — kernel seviyesinde (Aşama 10) ----------
@@ -221,6 +230,50 @@ function isle(k) {
         odul: k.odul, guven: k.guven,
       });
       if (D.hatalar.length > 20) D.hatalar.splice(20);
+      break;
+    case "yasam_durum":
+      D.yasam_durum = {
+        t: k.t, yas: k.yas, bilgelik: k.bilgelik,
+        deneyim_sayisi: k.deneyim_sayisi,
+        hedef_basari_orani: k.hedef_basari_orani,
+        cocuk_sayisi: k.cocuk_sayisi,
+        cocuk_siniri: k.cocuk_siniri,
+        tik: k.tik,
+      };
+      break;
+    case "ureme":
+      D.ureme = {
+        t: k.t, cocuk_no: k.cocuk_no, tik: k.tik,
+        yas: k.yas, enerji: k.enerji, ucret: k.ucret,
+      };
+      break;
+    case "olum_riski_proaktif":
+      D.olum_riski = {
+        t: k.t, risk: k.risk, tik: k.tik,
+        yas: k.yas, enerji: k.enerji, aciklik: k.aciklik,
+      };
+      break;
+    case "son_dusunce":
+      D.son_dusunce = {
+        t: k.t, sebep: k.sebep, tik: k.tik, icerik: k.icerik,
+      };
+      break;
+    case "yasam_istegi_kritik_kisitla":
+      D.yasam_istegi_kritik = {
+        t: k.t, engelli: k.engelli, kalan: k.kalan,
+      };
+      break;
+    case "olum":
+      D.olum = {
+        t: k.t, sebep: k.sebep, yas: k.yas,
+        cocuk: k.cocuk, tik: k.tik,
+      };
+      break;
+    case "canlanma":
+      D.canlanma = {
+        t: k.t, sayi: k.sayi, sebep: k.sebep,
+        yas: k.yas, yasam_istegi: k.yasam_istegi,
+      };
       break;
     case "neden":
       D.neden.push({
@@ -402,7 +455,15 @@ export function baslat() {
 function jsonOk(yol, yedek = null) {
   try {
     return JSON.parse(fs.readFileSync(yol, "utf-8"));
-  } catch {
+  } catch (e) {
+    // Dosya yok veya bozuk: yedek değeri döndür, ama uyarı ver
+    // (salt okuma veri katmanı; sessizce başarısız olmak yerine
+    //  işleticiye bilgi vermek daha iyidir)
+    if (e.code === "ENOENT") {
+      // Dosya yok — normal, yedek döndür
+    } else {
+      console.error(`veri.js: jsonOk okunamadı ${yol}: ${e.message}`);
+    }
     return yedek;
   }
 }
@@ -785,18 +846,26 @@ export function durum() {
     konsolidasyon: D.konsolidasyon,
     // ---------- Yaşam deneyimi ve bilgelik (Aşama: Yaşayan Deneyim) ----------
     yasam: (() => {
-      const yasamKayitlari = D.hatalar.filter(k => k.tur === "yasam_durum");
-      const son = yasamKayitlari[yasamKayitlari.length - 1] || {};
+      const y = D.yasam_durum || {};
       return {
-        yas: son.yas ?? 0,
-        bilgelik: son.bilgelik ?? 0.0,
-        deneyim_sayisi: son.deneyim_sayisi ?? 0,
-        hedef_basari_orani: son.hedef_basari_orani ?? 0.0,
-        cocuk_sayisi: son.cocuk_sayisi ?? 0,
-        cocuk_siniri: son.cocuk_siniri ?? 0,
-        tik: son.tik ?? 0,
+        yas: y.yas ?? 0,
+        bilgelik: y.bilgelik ?? 0.0,
+        deneyim_sayisi: y.deneyim_sayisi ?? 0,
+        hedef_basari_orani: y.hedef_basari_orani ?? 0.0,
+        cocuk_sayisi: y.cocuk_sayisi ?? 0,
+        cocuk_siniri: y.cocuk_siniri ?? 0,
+        tik: y.tik ?? 0,
       };
     })(),
+    // ---------- Yaşam / Ölüm olayları (canlı) ----------
+    yasam_olaylar: {
+      ureme: D.ureme,
+      olum_riski: D.olum_riski,
+      son_dusunce: D.son_dusunce,
+      yasam_istegi_kritik: D.yasam_istegi_kritik,
+      olum: D.olum,
+      canlanma: D.canlanma,
+    },
     degerProfili: degerProfili?.deger_profili || {},
   };
 }

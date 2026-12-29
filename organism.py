@@ -280,6 +280,7 @@ class Organism:
             journal=journal,
             dusun=dusun,  # Faz 4: durum tahmini
             ag_beyin=self.ag_beyin,  # Ağ keşif entegrasyonu
+            yasam=self.yasam,  # Yaşam döngüsü: bilgelik ve hedef başarı oranı
         )
         # Üst beyin'e ag_beyin referansını bağla (scan_hazir_mi, scan_calistir, scan_odulu_besle)
         ust.ag_beyin = self.ag_beyin
@@ -409,6 +410,8 @@ class Organism:
         # Kara liste önbelleği (her tikte diskten okumamak için)
         self._kara_liste: List[str] = []
         self._kara_liste_yukle()
+        # Ölüm riski proaktif önlemi bayrağı (yüksek riskte keşif kısıtlanır)
+        self._olum_onlemi_aktif: bool = False
 
     def _kara_liste_yukle(self) -> None:
         """Kara listesini zeka/kara_liste.json'dan belleğe yükler."""
@@ -828,38 +831,115 @@ class Organism:
                     self.drives.yasam_istegi_guncelle(
                         0.01 * md, "miras_degeri_yuksek"
                     )
+                # Ölüm riski yüksekse yaşam isteğini azalt (ölüm bilinci)
+                try:
+                    risk = self.miras.olum_risk_sinyali(self.drives, self.yasam)
+                    if risk > 0.6:
+                        self.drives.yasam_istegi_guncelle(
+                            -0.02 * risk, "olum_riski_yuksek"
+                        )
+                except Exception:
+                    pass
             except Exception:
                 pass
         except Exception:
             pass
 
-        if olum_sebe == "yas_siniri":
-            self.yasam.kaydet_olum("yas_siniri", tik)
-            # ---------- Ölüm anında final miras ----------
-            try:
-                self.miras.kaydet_olum(
-                    sebep="yas_siniri",
+        # ---------- Üreme (çoğalma) ----------
+        # Yüksek enerji, düşük açlık, ergen yaş, çocuk sınırı ve yeterli bilgelik
+        # olduğunda organizma bir cocuk üretebilir. Üreme enerji maliyetlidir ve
+        # anne'nin mirasini cocuga aktarir.
+        try:
+            if self.yasam.ureme_mumkun_mu(self.drives, tik):
+                ucret = float(self.cfg.get("metabolism", {}).get("ureme_maliyet", 60.0))
+                if self.drives.energy > ucret + self.drives.pain_threshold:
+                    cocuk_no = self.yasam.arttir_cocuk(
+                        anne_oz_hedef=self.oz,
+                        anne_deger_profili=getattr(self.drives, "mood", None),
+                    )
+                    self.drives.spend(ucret)
+                    self.miras.guncelle_hedefler(
+                        getattr(self.oz, "hedef_deposu", [])
+                        if hasattr(self.oz, "hedef_deposu")
+                        else []
+                    )
+                    self.miras.kaydet()
+                    self.jour.log(
+                        "ureme",
+                        cocuk_no=cocuk_no,
+                        tik=tik,
+                        yas=self.yasam.yas(tik),
+                        enerji=self.drives.energy,
+                        ucret=ucret,
+                        **self._status(),
+                    )
+                    # Üreme sonrasi yorgunluk: biraz dinlenme gerekir
+                    self.drives.yasam_istegi_guncelle(
+                        0.02, "ureme_basarili"
+                    )
+        except Exception:
+            pass
+
+        # ---------- Ölüm beyni: proaktif risk denetimi ----------
+        # Ölüm gerçekleşmeden önce yüksek riskte önlem al: keşfi kısıtla,
+        # güvenli moda geç ve checkpoint yap. Bu, ölüm sonrası tepkiye göre
+        # erken müdahale sağlar.
+        try:
+            risk = self.miras.olum_risk_sinyali(self.drives, self.yasam)
+            if risk > 0.8 and not self.drives.hayatta_kalma_modu:
+                self.jour.log(
+                    "olum_riski_proaktif",
+                    risk=round(risk, 3),
                     tik=tik,
                     yas=self.yasam.yas(tik),
-                    cocuk_sayisi=self.yasam.cocuk_sayisi,
+                    enerji=self.drives.energy,
+                    aciklik=self.drives.hunger,
                 )
-                # Biyografi özetini mirasa yaz
-                bio = oz_biyografi_mod.OzBiyografi(self.root / "journal.jsonl")
-                rapor = bio.rapor_uret(tik, oz_durum=self.oz.durum())
-                self.miras.guncelle_biyografi({"rapor": rapor, "tik": tik})
-                self.miras.kaydet()
-                self.jour.log("miras_yazildi", sebep="yas_siniri", tik=tik)
-            except Exception as exc:
-                self.jour.log("miras_yazma_hata", hata=str(exc)[:200])
-            self.jour.log(
-                "olum",
-                sebep="yas_siniri",
-                yas=self.yasam.yas(tik),
-                cocuk=self.yasam.cocuk_sayisi,
-                **self._status(),
-            )
-            return False  # kalıcı ölüm: organizma dirilmez
+                # Hayatta kalma moduna zorla: sadece temel eylemler
+                self._olum_onlemi_aktif = True
+                self.drives.yasam_istegi_guncelle(
+                    -0.05, "olum_riski_kritik_onlem"
+                )
+        except Exception:
+            pass
+
         if olum_sebe == "enerji_bitisi" and not self.drives.alive:
+            # Maksimum canlanma sayısı aşıldığında enerji bitişi kalıcı olur
+            max_canlanma = int(self.cfg.get("metabolism", {}).get("max_canlanma", 3))
+            if self.canlanma_sayisi >= max_canlanma:
+                self.yasam.kaydet_olum("enerji_bitisi", tik)
+                self.jour.log(
+                    "olum",
+                    sebep="enerji_bitisi_canlanma_siniri",
+                    canlanma_sayisi=self.canlanma_sayisi,
+                    yas=self.yasam.yas(tik),
+                    **self._status(),
+                )
+                # ---------- Son söz: ölüm anındaki final yansıma ----------
+                try:
+                    mood = self.drives.mood
+                    son_dusunce = (
+                        f"Yaşam sona erdi (canlanma hakkı bitti, #{self.canlanma_sayisi}). "
+                        f"Son durum: mutluluk={mood.get('mutluluk',0)}, "
+                        f"korku={mood.get('korku',0)}, "
+                        f"bilgelik={self.yasam.bilgelik:.2f}, "
+                        f"cocuk={self.yasam.cocuk_sayisi}."
+                    )
+                    self.miras.ekle_ders(
+                        "son_dusunce",
+                        son_dusunce,
+                        onem=1.0,
+                    )
+                    self.miras.kaydet()
+                    self.jour.log(
+                        "son_dusunce",
+                        sebep="enerji_bitisi_canlanma_siniri",
+                        icerik=son_dusunce,
+                        tik=tik,
+                    )
+                except Exception:
+                    pass
+                return False  # kalıcı ölüm: canlanma hakkı bitti
             metabolism = self.cfg["metabolism"]
             self.drives.energy = float(metabolism["energy_start"])
             self.drives.hunger = float(metabolism.get("hunger_start", 10))
@@ -898,10 +978,22 @@ class Organism:
         self.bod.tick(energy=self.drives.energy)
         self.atolye.tikla(tik)
         world_cfg = self.cfg.get("world", {})
+        # Yaş etkisi: yaşlı organizmanın metabolizması daha hızlı çalışır
+        # (enerji decay'i artar). Maks yaşta %50 daha hızlı.
+        yas_orani = 0.0
+        if self.yasam is not None:
+            try:
+                yas = float(self.yasam.yas(tik))
+                maks = float(self.yasam.maks_yas_tik)
+                if maks > 0:
+                    yas_orani = max(0.0, min(1.0, yas / maks))
+            except Exception:
+                yas_orani = 0.0
+        yas_etkisi = 1.0 + yas_orani * 0.5
         self.drives.decay_factor = (
-            float(world_cfg.get("shelter_factor", 1.0))
+            float(world_cfg.get("shelter_factor", 1.0)) * yas_etkisi
             if self.bod.has_nest()
-            else 1.0
+            else yas_etkisi
         )
         self._yerel_surecleri_izle(tik)
         self._kaynak_baskisini_yonet()
@@ -917,6 +1009,24 @@ class Organism:
         self._yemek_var_ust = (
             bool(self.bod.find_food()) if self.drives.needs_food else False
         )
+        # ---------- Yaşam durumu periyodik günlüğü (web paneli için) ----------
+        if tik and tik % 100 == 0:
+            try:
+                self.jour.log(
+                    "yasam_durum",
+                    tik=tik,
+                    yas=self.yasam.yas(tik),
+                    bilgelik=self.yasam.bilgelik,
+                    deneyim_sayisi=len(self.yasam.deneyim_kaydi),
+                    hedef_basari_orani=(
+                        self.yasam.hedef_basarisiyari["basarili"]
+                        / max(1, self.yasam.hedef_basarisiyari["toplam"])
+                    ),
+                    cocuk_sayisi=self.yasam.cocuk_sayisi,
+                    cocuk_siniri=self.yasam.cocuk_siniri,
+                )
+            except Exception:
+                pass
         if tik and tik % 200 == 0:
             self._guvenli_dsl_denetle(tik)
             try:
@@ -2007,10 +2117,12 @@ class Organism:
             if self.decision.override_aktif and self.decision.komut_ust != ust_beyn_mod.KOMUT_YOK:
                 _komut_gerceklestirildi = False
                 if self.decision.komut_ust == ust_beyn_mod.KOMUT_ASM_OGREN:
-                    # ASM: bu tik başlatıldıysa gerçekleştirilmiş sayılır
+                    # ASM: override 3 tik sürer; ilk tikte başlatılan öğrenme
+                    # arka planda çalışmaya devam eder. Pencere içindeyse
+                    # gerçekleştirilmiş sayılır.
                     _komut_gerceklestirildi = (
                         self._asm_pending is not None
-                        and self._asm_pending.get("tik") == tik
+                        and 0 <= tik - self._asm_pending.get("tik", -1) <= 3
                     )
                 elif self.decision.komut_ust == act:
                     _komut_gerceklestirildi = True

@@ -101,6 +101,7 @@ class Drives:
             and self.energy / e_cap >= 0.70
             and self.hunger <= 30.0
             and self.homeostaz_puani() >= 0.65
+            and not self.yasam_istegi_kritik
         )
 
     # ------------------------------------------------- Yeni: Homeostaz
@@ -411,52 +412,4 @@ class Drives:
             "usb_keşif_süresi": self.usb_keşif_süresi,
         }
 
-    def mood_etki(self):
-        """Duyguya dayalı lr ve epsilon çarpanı (0.5 .. 1.5)."""
-        m = self._mood_guncelle()
-        t_lr = 1.0
-        t_eps = 1.0
-        if m["korku"] > 0.6:
-            t_lr *= 0.75
-            t_eps *= 0.80
-        if m["mutluluk"] > 0.7:
-            t_lr *= 0.85
-            t_eps *= 0.85
-        if m["merak"] > 0.6:
-            t_eps *= 1.20
-        if m["guven"] < 0.3:
-            t_eps *= 1.15
-        # Yaşam isteği düşükse daha temkinli (daha az keşif, daha düşük lr)
-        if m["yasam_istegi"] < 0.3:
-            t_lr *= 0.80
-            t_eps *= 0.85
-        elif m["yasam_istegi"] > 0.7:
-            t_eps *= 1.10
-        return max(0.5, min(1.5, t_lr)), max(0.5, min(1.5, t_eps))
-
-    def state(self):
-        self._mood_guncelle()
-        return {
-            "energy": round(self.energy, 1),
-            "hunger": round(self.hunger, 1),
-            "alive": self.alive,
-            # ---------- Yeni: Homeostaz durumu ----------
-            "homeostaz": round(self.homeostaz_puani(), 2),
-            "hayatta_kalma": self.hayatta_kalma_modu,
-            "hayatta_kalma_tik": self.hayatta_kalma_tik,
-            # ---------- Yeni: Duygu ----------
-            "mood": self.mood,
-            "mood_dominant": self.mood_dominant,
-            # ---------- Yeni: Bu bilgisayarın bedeni (Aşama 8) ----------
-            "insan_var": self.insan_var,
-            "sistem_saati": self.sistem_saati,
-            "disk_yuzde": self.disk_yuzde,
-            "bellek_yuzde": self.bellek_yuzde,
-            # ---------- Yeni: USB — kernel seviyesinde (Aşama 10) ----------
-            "usb_cihaz_sayisi": self.usb_cihaz_sayisi,
-            "usb_node_sayisi": self.usb_node_sayisi,
-            # ---------- Yeni: USB keşif bonusu (Aşama 11) ----------
-            "usb_keşif_bonusu": round(self.usb_keşif_bonusu, 3),
-            "usb_keşif_süresi": self.usb_keşif_süresi,
-        }
 

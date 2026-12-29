@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { getLanguage, setLanguage as saveLanguage, t } from "./i18n.js";
 import {
   al, post, Vital, Evren, Atolye, Kullan, Ag, Beyin, Uyku, Uzuv, Ders, Kapi, Akim, UstBeyn, AsmOgren, KodDurum, sure,
-  YerelSurec, SurecPolitikasi, Hatalar, Neden, DisSal, Organizma, KomutBeyni,
+  YerelSurec, SurecPolitikasi, Hatalar, Neden, DisSal, Organizma, KomutBeyni, YasamOlum,
 } from "./panels.jsx";
 
 // ---------- canlı pano bağlamı: SSE + ilk yükleme ----------
@@ -133,6 +133,7 @@ export default function App() {
         <div className="sutun">
           <Vital d={durum} />
           {durum && <Organizma d={durum} />}
+          {durum && <YasamOlum d={durum} />}
           {durum && <Evren d={durum} />}
           {durum && <YerelSurec d={durum} />}
           <SurecPolitikasi />

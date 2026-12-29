@@ -540,7 +540,14 @@
   "toplam_secim",
   "komut_tehlike",
   "intent_komut_skorlari",
-  "komut_kullanim_gecmisi"
+  "komut_kullanim_gecmisi",
+  "kapasite_bonusu",
+  "kefedilen_sensorler",
+  "weights",
+  "failures",
+  "primitives",
+  "programs",
+  "adapter"
  ],
  "aday": {
   "timeout": {
@@ -3055,9 +3062,10 @@
    ]
   },
   "uzuv_dir": {
-   "sayi": 1,
+   "sayi": 2,
    "defler": [
-    "AsmUzuv.__init__"
+    "AsmUzuv.__init__",
+    "_FakeAsm.__init__"
    ]
   },
   "beyn_path": {
@@ -3154,78 +3162,57 @@
    ]
   },
   "level_max_length": {
-   "sayi": 2,
-   "defler": [
-    "LearningState.load",
-    "LearningState.save"
-   ]
-  },
-  "weights": {
    "sayi": 4,
    "defler": [
     "LearningState.load",
     "LearningState.save",
-    "TestCov.test_aweights",
-    "TestCov.test_unit_fweights_and_aweights"
-   ]
-  },
-  "failures": {
-   "sayi": 3,
-   "defler": [
-    "LearningState.load",
-    "LearningState.save",
-    "MultipleDoctestFailures.__init__"
+    "LearningState._durum_yukle",
+    "LearningState.yedekle"
    ]
   },
   "history": {
-   "sayi": 2,
+   "sayi": 4,
    "defler": [
     "LearningState.load",
-    "LearningState.save"
+    "LearningState.save",
+    "LearningState._durum_yukle",
+    "LearningState.yedekle"
    ]
   },
   "level_start_idx": {
-   "sayi": 2,
+   "sayi": 4,
    "defler": [
     "LearningState.load",
-    "LearningState.save"
+    "LearningState.save",
+    "LearningState._durum_yukle",
+    "LearningState.yedekle"
    ]
   },
   "max_length": {
-   "sayi": 2,
+   "sayi": 4,
    "defler": [
     "LearningState.load",
-    "LearningState.save"
+    "LearningState.save",
+    "LearningState._durum_yukle",
+    "LearningState.yedekle"
    ]
   },
   "max_level": {
-   "sayi": 2,
-   "defler": [
-    "LearningState.load",
-    "LearningState.save"
-   ]
-  },
-  "primitives": {
-   "sayi": 3,
+   "sayi": 4,
    "defler": [
     "LearningState.load",
     "LearningState.save",
-    "LearningState.remember_program"
-   ]
-  },
-  "programs": {
-   "sayi": 3,
-   "defler": [
-    "LearningState.load",
-    "LearningState.save",
-    "LearningState.remember_program"
+    "LearningState._durum_yukle",
+    "LearningState.yedekle"
    ]
   },
   "total_tasks": {
-   "sayi": 2,
+   "sayi": 4,
    "defler": [
     "LearningState.load",
-    "LearningState.save"
+    "LearningState.save",
+    "LearningState._durum_yukle",
+    "LearningState.yedekle"
    ]
   },
   "asm": {
@@ -3255,22 +3242,6 @@
    "sayi": 1,
    "defler": [
     "AssemblyLearner.__init__"
-   ]
-  },
-  "kapasite_bonusu": {
-   "sayi": 3,
-   "defler": [
-    "SensorKesifMotoru.__init__",
-    "SensorKesifMotoru.kesfet",
-    "SensorKesifMotoru.rapor"
-   ]
-  },
-  "kefedilen_sensorler": {
-   "sayi": 3,
-   "defler": [
-    "SensorKesifMotoru.__init__",
-    "SensorKesifMotoru.kesfet",
-    "SensorKesifMotoru.rapor"
    ]
   },
   "toplam_odul": {
@@ -3481,15 +3452,6 @@
     "AsmUzuv.__init__",
     "AsmUzuv.dene_kod",
     "AsmUzuv.test_kod"
-   ]
-  },
-  "adapter": {
-   "sayi": 4,
-   "defler": [
-    "TaskGenerator.__init__",
-    "BeamSearchSolver.__init__",
-    "BeamSearchSolver.solve",
-    "AssemblyLearner.__init__"
    ]
   },
   "pruner": {
@@ -13771,6 +13733,122 @@
    "defler": [
     "_KomutTehlike.__init__",
     "_KomutTehlike.tahmin"
+   ]
+  },
+  "kaydedildi": {
+   "sayi": 2,
+   "defler": [
+    "_FakeAsm.__init__",
+    "_FakeAsm.program_kaydet"
+   ]
+  },
+  "tekrar_yolu": {
+   "sayi": 2,
+   "defler": [
+    "AssemblyLearner.__init__",
+    "AssemblyLearner._tekrar_kaydet"
+   ]
+  },
+  "sensor_motoru": {
+   "sayi": 3,
+   "defler": [
+    "AssemblyLearner.__init__",
+    "AssemblyLearner._sensor_kesif_adim_calistir",
+    "AssemblyLearner._sensor_keisf_basarili_uygula"
+   ]
+  },
+  "YEDEK_DOSYA_ADI": {
+   "sayi": 1,
+   "defler": [
+    "LearningState.yedek_dosya"
+   ]
+  },
+  "failure_types": {
+   "sayi": 3,
+   "defler": [
+    "LearningState._durum_yukle",
+    "LearningState.yedekle",
+    "LearningState.save"
+   ]
+  },
+  "yedek_dosya": {
+   "sayi": 2,
+   "defler": [
+    "LearningState.yedekten_yukle",
+    "LearningState.yedekle"
+   ]
+  },
+  "YEDEK_ARALIGI": {
+   "sayi": 1,
+   "defler": [
+    "LearningState.save"
+   ]
+  },
+  "yedek_sayaci": {
+   "sayi": 1,
+   "defler": [
+    "LearningState.save"
+   ]
+  },
+  "prefer_flag_change": {
+   "sayi": 2,
+   "defler": [
+    "AdapterFilterStrategy.__init__",
+    "AdapterFilterStrategy.order_ops"
+   ]
+  },
+  "strategies": {
+   "sayi": 4,
+   "defler": [
+    "CompositeStrategy.__init__",
+    "CompositeStrategy.order_ops",
+    "BeamSearchSolver.__init__",
+    "BeamSearchSolver.solve"
+   ]
+  },
+  "attempts": {
+   "sayi": 3,
+   "defler": [
+    "BeamSearchMetrics.record_attempt",
+    "BeamSearchMetrics.get_success_rate",
+    "BeamSearchMetrics.get_report"
+   ]
+  },
+  "strategy_attempts": {
+   "sayi": 2,
+   "defler": [
+    "BeamSearchMetrics.record_attempt",
+    "BeamSearchMetrics.get_report"
+   ]
+  },
+  "strategy_successes": {
+   "sayi": 2,
+   "defler": [
+    "BeamSearchMetrics.record_success",
+    "BeamSearchMetrics.get_report"
+   ]
+  },
+  "successes": {
+   "sayi": 3,
+   "defler": [
+    "BeamSearchMetrics.record_success",
+    "BeamSearchMetrics.get_success_rate",
+    "BeamSearchMetrics.get_report"
+   ]
+  },
+  "metrics": {
+   "sayi": 4,
+   "defler": [
+    "BeamSearchSolver.__init__",
+    "BeamSearchSolver.solve",
+    "BeamSearchSolver.solve.try_candidate",
+    "BeamSearchSolver._try_level4_templates"
+   ]
+  },
+  "yasam_istegi_kritik": {
+   "sayi": 1,
+   "defler": [
+    "Drives.safe_to_explore"
    ]
   }
  }

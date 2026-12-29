@@ -33,6 +33,7 @@ class DecisionEngine:
         journal: Any,
         dusun: Any = None,
         ag_beyin: Any = None,
+        yasam: Any = None,
     ) -> None:
         self.ust = ust
         self.mind = mind
@@ -43,6 +44,7 @@ class DecisionEngine:
         self.journal = journal
         self.dusun = dusun  # Faz 4: durum tahmini için
         self.ag_beyin = ag_beyin  # AgBeyin entegrasyonu (ağ keşif)
+        self.yasam = yasam  # Yaşam döngüsü: bilgelik ve hedef başarı oranı için
 
         # Override durumu
         self._komut_ust: Optional[str] = ust_beyn_mod.KOMUT_YOK
@@ -231,13 +233,28 @@ class DecisionEngine:
                     onceki = len(feasible)
                     feasible = [a for a in feasible if a not in engelli]
                     if len(feasible) < onceki:
-                        self.jour.log(
+                        self.journal.log(
                             "kopru_engelli_komut_cikarildi",
                             engelli=engelli,
                             cikarilan=onceki - len(feasible),
                         )
             except Exception as hata:
-                self.jour.log("kopru_engeli_hata", hata=str(hata)[:200])
+                self.journal.log("kopru_engeli_hata", hata=str(hata)[:200])
+
+        # Yaşam isteği kritikse: sadece hayatta kalma eylemlerine izin ver
+        if (
+            self.yasam is not None
+            and getattr(self.yasam, "yasam_istegi_kritik", False)
+        ):
+            guvenli = ["wander", "eat", "rest", "sense_self", "nest"]
+            onceki = len(feasible)
+            feasible = [a for a in feasible if a in guvenli]
+            if len(feasible) < onceki:
+                self.journal.log(
+                    "yasam_istegi_kritik_kisitla",
+                    engelli=onceki - len(feasible),
+                    kalan=len(feasible),
+                )
 
         # Özhedef entegrasyonu
         oz_h = self.oz.mevcut_hedef()
@@ -251,6 +268,14 @@ class DecisionEngine:
             if eylem in feasible:
                 hedef_bonus = HEDEF_BONUS
                 hedef_act = eylem
+
+        # Bilgelik etkisi: bilgeli organizma daha iyi hedef seçer (0.5 baz)
+        if self.yasam is not None:
+            try:
+                bilgelik = float(getattr(self.yasam, "bilgelik", 0.5))
+                hedef_bonus += (bilgelik - 0.5) * 0.2
+            except Exception:
+                pass
 
         # Eylem seçimi (öz-hedef eylemine küçük bonus)
         act = self.mind.decide(

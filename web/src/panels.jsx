@@ -179,9 +179,9 @@ export function Vital({ d }) {
             <Cubuk etiket={t("bilgelik")} deger={Math.round(c.yasam.bilgelik * 100)} maks={100}
               renk="var(--mavi)"
               sag={Math.round(c.yasam.bilgelik * 100) + " %"} />
-            <Cubuk etiket={t("yaşam isteği")} deger={Math.round((c.act?.yasam_istegi ?? 0) * 100)} maks={100}
+            <Cubuk etiket={t("yaşam isteği")} deger={Math.round((c.mood?.yasam_istegi ?? 0) * 100)} maks={100}
               renk="var(--yesil)"
-              sag={Math.round((c.act?.yasam_istegi ?? 0) * 100) + " %"} />
+              sag={Math.round((c.mood?.yasam_istegi ?? 0) * 100) + " %"} />
           </div>
         </>
       )}
@@ -2085,6 +2085,123 @@ export function KomutBeyni({ d }) {
             {t("epsilon")}: {kb.epsilon?.toFixed(3)} ·
             {t("son güncelleme")}: {saat(kb.zaman)}
           </div>
+    </div>
+  );
+}
+
+// ---------- Yaşam / Ölüm (canlı yaşam durumu, ölüm riski, çoğalma) ----------
+
+export function YasamOlum({ d }) {
+  const o = d?.yasam_olaylar || {};
+  const y = d?.yasam || {};
+  const c = d?.canli || {};
+  const m = c.mood || {};
+  const a = c.act || {};
+
+  return (
+    <div className="kart">
+      <h2>{t("Yaşam / Ölüm")}</h2>
+
+      <div className="istat" style={{ marginTop: 6 }}>
+        <div>
+          <div className="sayi">{y.yas ?? "—"}</div>
+          <div className="alt">{t("YAŞ")}</div>
+        </div>
+        <div>
+          <div className="sayi">{Math.round((y.bilgelik ?? 0) * 100)}%</div>
+          <div className="alt">{t("BİLGELİK")}</div>
+        </div>
+        <div>
+          <div className="sayi">{Math.round((a?.mood_yasam_istegi ?? 0) * 100)}%</div>
+          <div className="alt">{t("YAŞAM İSTEĞİ")}</div>
+        </div>
+        <div>
+          <div className="sayi">{y.cocuk_sayisi ?? "—"}</div>
+          <div className="alt">{t("ÇOCUK")}</div>
+        </div>
+      </div>
+
+      {/* Ölüm riski (proaktif) */}
+      {o.olum_riski && (
+        <div className="not11 soluk" style={{ marginTop: 8 }}>
+          <div style={{ fontWeight: 'bold', marginBottom: 4 }}>{t("Ölüm Riski (Proaktif)")}</div>
+          <div style={{ fontSize: '0.85rem', marginBottom: 2 }}>
+            {t("risk")}: {(o.olum_riski.risk * 100).toFixed(1)}% ·
+            {t("yaş")}: {o.olum_riski.yas} ·
+            {t("enerji")}: {o.olum_riski.enerji?.toFixed(1)} ·
+            {t("açlık")}: {o.olum_riski.aciklik}
+          </div>
+          <Cubuk etiket={t("ölüm riski")} deger={o.olum_riski.risk * 100} maks={100}
+            renk={o.olum_riski.risk > 0.8 ? "var(--kirmizi)" : o.olum_riski.risk > 0.6 ? "var(--sari)" : "var(--yesil)"}
+            sag={(o.olum_riski.risk * 100).toFixed(1) + " %"} />
+          <span className="not11 soluk">{saat(o.olum_riski.t)}</span>
+        </div>
+      )}
+
+      {/* Üreme */}
+      {o.ureme && (
+        <div className="not11 soluk" style={{ marginTop: 8 }}>
+          <div style={{ fontWeight: 'bold', marginBottom: 4 }}>{t("Çoğalma")}</div>
+          <div style={{ fontSize: '0.85rem', marginBottom: 2 }}>
+            {t("cocuk_no")}: {o.ureme.cocuk_no} ·
+            {t("yaş")}: {o.ureme.yas} ·
+            {t("enerji")}: {o.ureme.enerji?.toFixed(1)} ·
+            {t("maliyet")}: {o.ureme.ucret}
+          </div>
+          <span className="not11 soluk">{saat(o.ureme.t)}</span>
+        </div>
+      )}
+
+      {/* Yaşam isteği kısıtlaması */}
+      {o.yasam_istegi_kritik && (
+        <div className="not11 hata" style={{ marginTop: 8 }}>
+          <div style={{ fontWeight: 'bold', marginBottom: 4 }}>{t("Yaşam İsteği Kritik — Keşif Kısıtlandı")}</div>
+          <div style={{ fontSize: '0.85rem', marginBottom: 2 }}>
+            {t("engelli")}: {o.yasam_istegi_kritik.engelli} ·
+            {t("kalan")}: {o.yasam_istegi_kritik.kalan}
+          </div>
+          <span className="not11 soluk">{saat(o.yasam_istegi_kritik.t)}</span>
+        </div>
+      )}
+
+      {/* Son düşünce (ölüm anında) */}
+      {o.son_dusunce && (
+        <div className="not11 soluk" style={{ marginTop: 8, borderTop: '1px solid rgba(255,255,255,0.1)', paddingTop: 8 }}>
+          <div style={{ fontWeight: 'bold', marginBottom: 4 }}>{t("Son Düşunce")}</div>
+          <div style={{ fontSize: '0.85rem', marginBottom: 2 }}>{o.son_dusunce.icerik}</div>
+          <span className="not11 soluk">{t("sebep")}: {o.son_dusunce.sebep} · {saat(o.son_dusunce.t)}</span>
+        </div>
+      )}
+
+      {/* Ölüm */}
+      {o.olum && (
+        <div className="not11 hata" style={{ marginTop: 8 }}>
+          <div style={{ fontWeight: 'bold', marginBottom: 4 }}>{t("ÖLÜM")}</div>
+          <div style={{ fontSize: '0.85rem', marginBottom: 2 }}>
+            {t("sebep")}: {o.olum.sebep} ·
+            {t("yaş")}: {o.olum.yas} ·
+            {t("cocuk")}: {o.olum.cocuk}
+          </div>
+          <span className="not11 soluk">{saat(o.olum.t)}</span>
+        </div>
+      )}
+
+      {/* Canlanma */}
+      {o.canlanma && (
+        <div className="not11 ok" style={{ marginTop: 8 }}>
+          <div style={{ fontWeight: 'bold', marginBottom: 4 }}>{t("Canlanma")}</div>
+          <div style={{ fontSize: '0.85rem', marginBottom: 2 }}>
+            {t("sayi")}: {o.canlanma.sayi} ·
+            {t("sebep")}: {o.canlanma.sebep} ·
+            {t("yaşam_istegi")}: {(o.canlanma.yasam_istegi ?? 0).toFixed(2)}
+          </div>
+          <span className="not11 soluk">{saat(o.canlanma.t)}</span>
+        </div>
+      )}
+
+      {!o.olum_riski && !o.ureme && !o.yasam_istegi_kritik && !o.son_dusunce && !o.olum && !o.canlanma && (
+        <div className="not11 soluk">{t("henüz yaşam / ölüm olayı yok")}</div>
+      )}
     </div>
   );
 }

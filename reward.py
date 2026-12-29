@@ -178,7 +178,9 @@ class OdulHesaplayici:
                 if act.startswith("go:") and ".bite" in res.get("obs", "")
                 else 0.0
             )
-            + (self.W_REST_NEST if act in ("rest", "nest") else 0.0)
+            # rest/nest zaten 0 enerji maliyetli; +1.0 sabit bonusu pasiflik
+            # tuzağı oluşturduğundan kaldırıldı (T1.1). Enerji kazanımı
+            # gain terimiyle zaten yansıtılıyor.
         )
         # ---------- Yeni: Beden duyuları ödülü (Aşama 2) ----------
         _beden_baski = _as_float(res.get("beden_baski", 0.0))   # 0..1, yüksek = kötü

@@ -1,7 +1,7 @@
 {
  "versiyon": "1.1.0",
- "olusturma": "2026-12-26T20:48:35.646290+00:00",
- "son_tarama": "2026-12-26T20:48:35.646290+00:00",
+ "olusturma": "2026-12-29T01:37:00.761866+00:00",
+ "son_tarama": "2026-12-29T01:37:00.761866+00:00",
  "envanter": {
   "/home/emrah/Genel/core/home_world.py": {
    "sinif": 2,
@@ -5000,10 +5000,10 @@
    "def": 22,
    "imzalar": {
     "DecisionEngine": "17961304e732",
-    "DecisionEngine.__init__": "57e078610dbb",
+    "DecisionEngine.__init__": "90be76cab1e0",
     "DecisionEngine.sec_override": "08842ecace22",
     "DecisionEngine._kopru_bildir": "a2c775dc87aa",
-    "DecisionEngine.duzenle_feasible": "d7b282ef43ad",
+    "DecisionEngine.duzenle_feasible": "5484a774e640",
     "DecisionEngine._filtrele_tehlikeli_feasible": "926322ff2131",
     "DecisionEngine.komut_baslat": "c6569f6154ef",
     "DecisionEngine.komut_sifirla": "367408ef8097",
@@ -5043,7 +5043,8 @@
       "journal",
       "mind",
       "oz",
-      "ust"
+      "ust",
+      "yasam"
      ],
      "cagirir": []
     },
@@ -5099,11 +5100,13 @@
       "journal",
       "mind",
       "oz",
-      "ust"
+      "ust",
+      "yasam"
      ],
      "yazar": [],
      "cagirir": [
       "_filtrele_tehlikeli_feasible",
+      "float",
       "getattr",
       "len",
       "str"
@@ -18455,7 +18458,7 @@
    "imzalar": {
     "_asm_worker_gorevi": "423bfee245f4",
     "Organism": "4a0a840d1f9d",
-    "Organism.__init__": "a5c9767780f3",
+    "Organism.__init__": "3c0a58ccf409",
     "Organism._kara_liste_yukle": "376dfa109872",
     "Organism.teshis_sorun_kaniti_ayarla": "35ff749f5952",
     "Organism.teshis_engel_coz": "ef43b86ee32d",
@@ -18469,7 +18472,7 @@
     "Organism._door_kuyrugunu_isle": "a0292e605248",
     "Organism._soklari_isle": "4f0a34776973",
     "Organism._saglik_snapshot_yaz": "8aed4f8742b5",
-    "Organism.tik_at": "7ceb03b2e3fa",
+    "Organism.tik_at": "f76c2cb15616",
     "Organism._beyin_saglik_guncelle": "75d2342d688b",
     "Organism._hesapla_feasible": "91a20bc52f41",
     "Organism._hedef_ilerleme_dogrulandi": "215a3ce69402",
@@ -18536,6 +18539,7 @@
       "_hedef_tamamlama_gecmisi",
       "_home_world_signature",
       "_kara_liste",
+      "_olum_onlemi_aktif",
       "_onceki_act",
       "_onceki_akt",
       "_onceki_sinyal_v",
@@ -18721,6 +18725,7 @@
       "_door_ac_talebi",
       "_hedef_ilerleme_tik",
       "_odul_ust",
+      "_olum_onlemi_aktif",
       "_onceki_act",
       "_onceki_akt",
       "_onceki_sinyal_v",
@@ -19615,7 +19620,7 @@
   },
   "/home/emrah/Genel/core/drives.py": {
    "sinif": 1,
-   "def": 28,
+   "def": 26,
    "imzalar": {
     "Drives": "fb6703ec6375",
     "Drives.__init__": "ba585ed580d2",
@@ -19623,7 +19628,7 @@
     "Drives.pain": "d589626e5b06",
     "Drives.in_danger": "d487cc99c4c9",
     "Drives.needs_food": "55613bc5344c",
-    "Drives.safe_to_explore": "4168d38acc51",
+    "Drives.safe_to_explore": "6fc4741ce6cf",
     "Drives.homeostaz_puani": "692b89527918",
     "Drives.hayatta_kalma_modu": "285f07f3c7c2",
     "Drives.uyari_modu": "06b3910868c6",
@@ -19643,7 +19648,7 @@
     "Drives.bins": "0e48cabec187",
     "Drives._mood_guncelle": "ef5f22aefb6b",
     "Drives.mood_etki": "cfb44fdb248d",
-    "Drives.state": "5ae1b068988c"
+    "Drives.state": "a66b7f5436de"
    },
    "etki": {
     "Drives.__init__": {
@@ -19734,7 +19739,8 @@
       "energy",
       "energy_cap",
       "hunger",
-      "in_danger"
+      "in_danger",
+      "yasam_istegi_kritik"
      ],
      "yazar": [],
      "cagirir": [
@@ -19979,6 +19985,9 @@
      "yazar": [],
      "cagirir": [
       "_mood_guncelle",
+      "bool",
+      "float",
+      "getattr",
       "homeostaz_puani",
       "round"
      ]
@@ -22862,8 +22871,9 @@
   },
   "/home/emrah/Genel/core/uzuv/asm_ogren.py": {
    "sinif": 13,
-   "def": 137,
+   "def": 142,
    "imzalar": {
+    "_termal_sensor_yolu": "c5bdb13cdac6",
     "_extract_registers": "83039e6dab4c",
     "_family_of": "fc3656d69792",
     "_mov_reg": "6dc659f41bcd",
@@ -22983,6 +22993,8 @@
     "BeamSearchSolver._verify_independent": "5b684d55fca2",
     "BeamSearchSolver.solve_bfs": "3ec5f90b402b",
     "BeamSearchSolver.solve_bfs._kabul": "6a10ffbba4d2",
+    "BeamSearchSolver.solve_esdeger": "e0acecda989a",
+    "BeamSearchSolver.solve_esdeger._kabul": "6a10ffbba4d2",
     "BeamSearchSolver.solve": "62a3732bb3d9",
     "BeamSearchSolver.solve.exhausted": "b0724abc0d12",
     "BeamSearchSolver.solve._rsp_hedef_mi": "d2a010f242d3",
@@ -22998,11 +23010,13 @@
     "seviye_karari": "8544034cf619",
     "_normalize_memory_mapping": "9891c77c0161",
     "AssemblyLearner": "45c80f0fdbd8",
-    "AssemblyLearner.__init__": "c44add63e3d0",
+    "AssemblyLearner.__init__": "5ee8bae2625d",
     "AssemblyLearner.solve_examples": "a80477ffb020",
     "AssemblyLearner.solve_examples.normalize": "cc8a578ebc3c",
-    "AssemblyLearner.run": "1b86379446de",
-    "AssemblyLearner._bfs_cozumunu_kaydet": "cfe207468569",
+    "AssemblyLearner.run": "35d98168b94f",
+    "AssemblyLearner._sensor_kesif_adim_calistir": "28ce6d8a8cd9",
+    "AssemblyLearner._sensor_keisf_basarili_uygula": "a5e1f0191232",
+    "AssemblyLearner._bfs_cozumunu_kaydet": "eb129e06ade8",
     "AssemblyLearner._ogretim_modelini_egit": "b41ede0e88a2",
     "AssemblyLearner._mutate_immediate_values": "0cba173e7e78",
     "AssemblyLearner._try_cached_program_mutation": "1ac388bb16eb",
@@ -23792,6 +23806,10 @@
       "_durum_kilidi",
       "_ogretim_islenen_kayit",
       "_ogretim_son_gorev_sayisi",
+      "_sensor_adim_no",
+      "_sensor_budget_bonusu",
+      "_sensor_journal",
+      "_sensor_tamamlanan_adimlar",
       "adapter",
       "asm",
       "bfs_cozum_kayitlari",
@@ -23802,6 +23820,7 @@
       "ogretim_modeli",
       "ops",
       "rng",
+      "sensor_motoru",
       "solver",
       "state",
       "verify_cache"
@@ -23809,9 +23828,12 @@
      "cagirir": [
       "ASMOgretimModel",
       "BeamSearchSolver",
+      "SensorKesifMotoru",
       "TaskGenerator",
+      "_Journal",
       "_durum_raporu_uret",
-      "max"
+      "max",
+      "set"
      ]
     },
     "AssemblyLearner.solve_examples": {
@@ -23853,6 +23875,7 @@
      "okur": [
       "_nn_asm_teach_count",
       "_ogretim_son_gorev_sayisi",
+      "_sensor_budget_bonusu",
       "asm",
       "bfs_cozum_kayitlari",
       "curriculum",
@@ -23875,6 +23898,7 @@
       "_gorev_ozellik_vektoru",
       "_ogretim_modelini_egit",
       "_prefix_to_nn_category",
+      "_sensor_kesif_adim_calistir",
       "_try_cached_program_mutation",
       "_verified_family_evidence",
       "context_key",
@@ -24515,6 +24539,64 @@
       "len",
       "list"
      ]
+    },
+    "_termal_sensor_yolu": {
+     "okur": [],
+     "yazar": [],
+     "cagirir": [
+      "str"
+     ]
+    },
+    "BeamSearchSolver.solve_esdeger": {
+     "okur": [
+      "curriculum",
+      "emulator"
+     ],
+     "yazar": [],
+     "cagirir": [
+      "SolveResult",
+      "_verify_independent",
+      "_verify_real_all",
+      "any",
+      "bool",
+      "context_key",
+      "dict",
+      "getattr",
+      "int",
+      "list",
+      "min"
+     ]
+    },
+    "BeamSearchSolver.solve_esdeger._kabul": {
+     "okur": [
+      "emulator"
+     ],
+     "yazar": [],
+     "cagirir": []
+    },
+    "AssemblyLearner._sensor_kesif_adim_calistir": {
+     "okur": [
+      "_sensor_tamamlanan_adimlar",
+      "sensor_motoru"
+     ],
+     "yazar": [],
+     "cagirir": [
+      "_sensor_keisf_basarili_uygula",
+      "int"
+     ]
+    },
+    "AssemblyLearner._sensor_keisf_basarili_uygula": {
+     "okur": [
+      "_sensor_journal",
+      "sensor_motoru",
+      "state"
+     ],
+     "yazar": [
+      "_sensor_budget_bonusu"
+     ],
+     "cagirir": [
+      "int"
+     ]
     }
    },
    "durum": "degisti"
@@ -24610,7 +24692,7 @@
    "def": 4,
    "imzalar": {
     "_hata_ayikla": "3e5efb95043c",
-    "_sinir": "936c2f7054f8",
+    "_sinir": "39b5bd985710",
     "dene": "31f3facadd8f",
     "karsilastir": "731bcbe1ca17"
    },
@@ -24651,7 +24733,7 @@
      "cagirir": []
     }
    },
-   "durum": "ayni"
+   "durum": "degisti"
   },
   "/home/emrah/Genel/core/uzuv/asm_uzuv.py": {
    "sinif": 1,
@@ -25128,10 +25210,13 @@
   },
   "/home/emrah/Genel/core/uzuv/asm_dogrula_beden.py": {
    "sinif": 0,
-   "def": 2,
+   "def": 5,
    "imzalar": {
-    "dene_beden": "4246883aa88b",
-    "karsilastir_beden": "c9aaf57996bf"
+    "_hata_ayikla": "371b8058cad3",
+    "_oracle": "27d9f4ba45c8",
+    "_devre_disi": "1c9ae12d51c1",
+    "dene_beden": "b14cf363f69b",
+    "karsilastir_beden": "7b6a722c5404"
    },
    "etki": {
     "_bpf_instr_load_abs": {
@@ -25184,7 +25269,12 @@
     "dene_beden": {
      "okur": [],
      "yazar": [],
-     "cagirir": []
+     "cagirir": [
+      "_devre_disi",
+      "_hata_ayikla",
+      "_oracle",
+      "open"
+     ]
     },
     "dene_beden._preexec": {
      "okur": [],
@@ -25200,6 +25290,23 @@
      "cagirir": []
     },
     "karsilastir_beden": {
+     "okur": [],
+     "yazar": [],
+     "cagirir": []
+    },
+    "_hata_ayikla": {
+     "okur": [],
+     "yazar": [],
+     "cagirir": []
+    },
+    "_oracle": {
+     "okur": [],
+     "yazar": [],
+     "cagirir": [
+      "open"
+     ]
+    },
+    "_devre_disi": {
      "okur": [],
      "yazar": [],
      "cagirir": []
@@ -26805,7 +26912,7 @@
     "test_command_catalog_matches_dpkg_symlink_paths": "e118413c2ebc",
     "test_command_learner_uses_catalog_entries": "e5229d787503",
     "test_command_catalog_refresh_runs_in_background": "1b56df57c412",
-    "test_asm_host_access_verification_is_disabled": "5bbe72a63430"
+    "test_asm_host_access_verification_is_disabled": "efb6a79d0ae1"
    },
    "etki": {
     "_bare_body": {
@@ -102117,12 +102224,12 @@
    "sinif": 1,
    "def": 13,
    "imzalar": {
-    "YasamDongusu": "993ed62b20c5",
+    "YasamDongusu": "0bdd73c09588",
     "YasamDongusu.__init__": "03f86ba94edd",
     "YasamDongusu.yas": "b586bf220bef",
-    "YasamDongusu.yaslaniyor_mu": "ffa1b192c6b0",
+    "YasamDongusu.yaslaniyor_mu": "6db6f7337ef4",
     "YasamDongusu.ureme_mumkun_mu": "e6c05603f98a",
-    "YasamDongusu.sonuclandi": "c70da02be255",
+    "YasamDongusu.sonuclandi": "219279d3c6e8",
     "YasamDongusu.kaydet_olum": "22707743e8be",
     "YasamDongusu.arttir_cocuk": "1bddefd88188",
     "YasamDongusu.deneyim_kaydet": "9657e14a0fcf",
@@ -102161,13 +102268,9 @@
      ]
     },
     "YasamDongusu.yaslaniyor_mu": {
-     "okur": [
-      "maks_yas_tik"
-     ],
+     "okur": [],
      "yazar": [],
-     "cagirir": [
-      "yas"
-     ]
+     "cagirir": []
     },
     "YasamDongusu.ureme_mumkun_mu": {
      "okur": [
@@ -102186,8 +102289,7 @@
      "okur": [],
      "yazar": [],
      "cagirir": [
-      "getattr",
-      "yaslaniyor_mu"
+      "getattr"
      ]
     },
     "YasamDongusu.kaydet_olum": {
@@ -217203,7 +217305,7 @@
     "Miras.durum": "5686ac252ba4",
     "Miras.miras_oku": "b7c36114b945",
     "Miras.miras_degeri": "21c03d86bc27",
-    "olum_risk_sinyali": "8ea1bd27a40b"
+    "olum_risk_sinyali": "12bc7e0d9096"
    },
    "etki": {
     "Miras.__init__": {
@@ -219634,6 +219736,3585 @@
     }
    },
    "durum": "bekliyor"
+  },
+  "/home/emrah/Genel/core/test_asm_ogren.py": {
+   "sinif": 2,
+   "def": 59,
+   "imzalar": {
+    "_FakeAsm": "31e560391812",
+    "_FakeAsm.tahmin_dene": "b644eb51c579",
+    "_FakeAsm._calistir": "5cb56b7729db",
+    "_FakeAsm.program_kaydet": "474c3bb3a646",
+    "_FakeAdapter": "29d55bcd1a88",
+    "_FakeAdapter.validate_form": "cab964e2f996",
+    "_FakeAdapter.rank_ops": "35b8734ea9c2",
+    "_FakeAdapter.get_flows": "3c4e6a1fe723",
+    "_op_by_code": "2886fa27c783",
+    "_make_training_example": "98e6836d2474",
+    "test_build_ops_returns_nonempty_list": "7e3823933df4",
+    "test_build_ops_op_structure_valid": "d7b3136a9a59",
+    "test_build_ops_codes_unique": "1ec1c34f8261",
+    "test_build_ops_expected_prefixes_present": "593fa3a52a77",
+    "test_ops_for_level_each_level_returns_ops": "fa1ccc60546a",
+    "test_ops_for_level_counts_increase_with_level": "3de82575dc7c",
+    "test_ops_for_level_only_allowed_registers_and_prefixes": "e49803103d47",
+    "test_ops_for_level_invalid_level_raises_keyerror": "88107022f5d6",
+    "test_context_key_returns_tuple_of_strings": "954aa88c4f6c",
+    "test_context_key_fine_and_coarse_formats": "5b3382bacaef",
+    "test_context_key_coarse_unknown_without_level": "bdbf82bf80f0",
+    "test_context_key_deterministic_and_sensitive": "0a6bba2420b2",
+    "test_feature_vector_has_48_elements": "838473a88f1a",
+    "test_feature_vector_values_in_unit_range": "821d64f3602b",
+    "test_feature_vector_level_one_hot_and_deterministic": "c575e2037376",
+    "test_feature_vector_memory_and_empty_training": "b60f692f865a",
+    "test_weight_table_notr_constant_and_empty": "2fd5fd515464",
+    "test_weight_table_record_attempts_updates_weights": "a418c7e193d9",
+    "test_weight_table_unknown_family_returns_notr": "efa0e882cea5",
+    "test_weight_table_record_attempts_rejects_invalid": "4d30ede1b8e9",
+    "test_model_add_and_tahmin_et": "ca7538f29d19",
+    "test_model_tahmin_et_rejects_wrong_length": "5f50d76ef55a",
+    "test_model_add_dedupes_and_rejects_invalid": "e122005339ed",
+    "test_model_save_load_roundtrip_and_missing_file": "b7a700363fc3",
+    "test_model_load_unsupported_version_raises": "84455e2b77b8",
+    "test_learning_state_save_load_roundtrip": "e0eb493684b1",
+    "test_learning_state_load_missing_file_no_crash": "fe1947879769",
+    "test_remember_program_stores_program_and_primitive": "f35ef303f568",
+    "test_emulator_fresh_state_initializes_registers": "49f75cd323f9",
+    "test_emulator_run_executes_simple_program": "8818823fafdc",
+    "test_emulator_run_infinite_loop_returns_none": "78331b6098c5",
+    "test_emulator_matches_and_score": "3a1919ae8cee",
+    "test_sparse_memory_read_write_u64_roundtrip": "ee4033d5b83c",
+    "test_sparse_memory_snapshot_and_initial": "bce4270f3d7c",
+    "test_sparse_memory_out_of_bounds_raises": "14596b0200ab",
+    "_generate_task": "165de0ee1d2e",
+    "test_task_generator_generate_level_one": "3332f83b7d44",
+    "test_task_generator_generate_all_levels": "caf9d705caaf",
+    "test_task_generator_deterministic_with_seed": "c9a4b1b5ed9a",
+    "test_task_generator_empty_ops_returns_none": "f3dc2a62351e",
+    "test_beam_search_solver_returns_solve_result": "e0e418e70bee",
+    "test_beam_search_solver_small_budget_bounds_attempts": "a501d29f97b3",
+    "test_beam_search_solver_timed_out_flag": "1dfb14ae1013",
+    "test_beam_search_solver_state_remembers_solution": "7c68bda7a061",
+    "test_assembly_learner_solve_examples": "1e9511dcbd57",
+    "test_assembly_learner_solve_examples_validation_errors": "265d9decf9ad",
+    "test_assembly_learner_durum_raporu_structure": "40937cf8be47",
+    "test_flow_pruner_flow_ops": "94d22e4fe801",
+    "test_flow_pruner_level_one_and_flag_conflict": "3d8758ed51da",
+    "test_build_flow_tasks_creates_tasks": "7c71e2f6c87d",
+    "test_build_flow_tasks_max_tasks_and_empty": "629d55744f38"
+   },
+   "etki": {
+    "_FakeAsm.tahmin_dene": {
+     "okur": [],
+     "yazar": [],
+     "cagirir": []
+    },
+    "_FakeAsm._calistir": {
+     "okur": [],
+     "yazar": [],
+     "cagirir": []
+    },
+    "_FakeAsm.program_kaydet": {
+     "okur": [],
+     "yazar": [],
+     "cagirir": []
+    },
+    "_FakeAdapter.validate_form": {
+     "okur": [],
+     "yazar": [],
+     "cagirir": []
+    },
+    "_FakeAdapter.rank_ops": {
+     "okur": [],
+     "yazar": [],
+     "cagirir": [
+      "list"
+     ]
+    },
+    "_FakeAdapter.get_flows": {
+     "okur": [],
+     "yazar": [],
+     "cagirir": []
+    },
+    "_op_by_code": {
+     "okur": [],
+     "yazar": [],
+     "cagirir": [
+      "next"
+     ]
+    },
+    "_make_training_example": {
+     "okur": [],
+     "yazar": [],
+     "cagirir": [
+      "dict"
+     ]
+    },
+    "test_build_ops_returns_nonempty_list": {
+     "okur": [],
+     "yazar": [],
+     "cagirir": [
+      "build_ops",
+      "isinstance",
+      "len"
+     ]
+    },
+    "test_build_ops_op_structure_valid": {
+     "okur": [],
+     "yazar": [],
+     "cagirir": [
+      "build_ops",
+      "callable",
+      "isinstance"
+     ]
+    },
+    "test_build_ops_codes_unique": {
+     "okur": [],
+     "yazar": [],
+     "cagirir": [
+      "build_ops",
+      "len",
+      "set"
+     ]
+    },
+    "test_build_ops_expected_prefixes_present": {
+     "okur": [],
+     "yazar": [],
+     "cagirir": [
+      "build_ops"
+     ]
+    },
+    "test_ops_for_level_each_level_returns_ops": {
+     "okur": [],
+     "yazar": [],
+     "cagirir": [
+      "isinstance",
+      "len",
+      "ops_for_level",
+      "range"
+     ]
+    },
+    "test_ops_for_level_counts_increase_with_level": {
+     "okur": [],
+     "yazar": [],
+     "cagirir": [
+      "len",
+      "ops_for_level",
+      "range"
+     ]
+    },
+    "test_ops_for_level_only_allowed_registers_and_prefixes": {
+     "okur": [],
+     "yazar": [],
+     "cagirir": [
+      "_extract_registers",
+      "any",
+      "ops_for_level",
+      "range",
+      "set"
+     ]
+    },
+    "test_ops_for_level_invalid_level_raises_keyerror": {
+     "okur": [],
+     "yazar": [],
+     "cagirir": [
+      "ops_for_level"
+     ]
+    },
+    "test_context_key_returns_tuple_of_strings": {
+     "okur": [],
+     "yazar": [],
+     "cagirir": [
+      "_make_training_example",
+      "context_key",
+      "isinstance"
+     ]
+    },
+    "test_context_key_fine_and_coarse_formats": {
+     "okur": [],
+     "yazar": [],
+     "cagirir": [
+      "_make_training_example",
+      "context_key"
+     ]
+    },
+    "test_context_key_coarse_unknown_without_level": {
+     "okur": [],
+     "yazar": [],
+     "cagirir": [
+      "_make_training_example",
+      "context_key"
+     ]
+    },
+    "test_context_key_deterministic_and_sensitive": {
+     "okur": [],
+     "yazar": [],
+     "cagirir": [
+      "_make_training_example",
+      "context_key"
+     ]
+    },
+    "test_feature_vector_has_48_elements": {
+     "okur": [],
+     "yazar": [],
+     "cagirir": [
+      "_gorev_ozellik_vektoru",
+      "_make_training_example",
+      "isinstance",
+      "len"
+     ]
+    },
+    "test_feature_vector_values_in_unit_range": {
+     "okur": [],
+     "yazar": [],
+     "cagirir": [
+      "_gorev_ozellik_vektoru",
+      "_make_training_example",
+      "all",
+      "isinstance"
+     ]
+    },
+    "test_feature_vector_level_one_hot_and_deterministic": {
+     "okur": [],
+     "yazar": [],
+     "cagirir": [
+      "_gorev_ozellik_vektoru",
+      "_make_training_example",
+      "sum"
+     ]
+    },
+    "test_feature_vector_memory_and_empty_training": {
+     "okur": [],
+     "yazar": [],
+     "cagirir": [
+      "_gorev_ozellik_vektoru",
+      "_make_training_example",
+      "all",
+      "len",
+      "sum"
+     ]
+    },
+    "test_weight_table_notr_constant_and_empty": {
+     "okur": [],
+     "yazar": [],
+     "cagirir": [
+      "WeightTable"
+     ]
+    },
+    "test_weight_table_record_attempts_updates_weights": {
+     "okur": [],
+     "yazar": [],
+     "cagirir": [
+      "WeightTable",
+      "all"
+     ]
+    },
+    "test_weight_table_unknown_family_returns_notr": {
+     "okur": [],
+     "yazar": [],
+     "cagirir": [
+      "WeightTable"
+     ]
+    },
+    "test_weight_table_record_attempts_rejects_invalid": {
+     "okur": [],
+     "yazar": [],
+     "cagirir": [
+      "WeightTable"
+     ]
+    },
+    "test_model_add_and_tahmin_et": {
+     "okur": [],
+     "yazar": [],
+     "cagirir": [
+      "ASMOgretimModel",
+      "isinstance",
+      "len",
+      "sorted"
+     ]
+    },
+    "test_model_tahmin_et_rejects_wrong_length": {
+     "okur": [],
+     "yazar": [],
+     "cagirir": [
+      "ASMOgretimModel",
+      "float"
+     ]
+    },
+    "test_model_add_dedupes_and_rejects_invalid": {
+     "okur": [],
+     "yazar": [],
+     "cagirir": [
+      "ASMOgretimModel",
+      "float",
+      "len"
+     ]
+    },
+    "test_model_save_load_roundtrip_and_missing_file": {
+     "okur": [],
+     "yazar": [],
+     "cagirir": [
+      "ASMOgretimModel",
+      "Path",
+      "len"
+     ]
+    },
+    "test_model_load_unsupported_version_raises": {
+     "okur": [],
+     "yazar": [],
+     "cagirir": [
+      "Path"
+     ]
+    },
+    "test_learning_state_save_load_roundtrip": {
+     "okur": [],
+     "yazar": [],
+     "cagirir": [
+      "LearningState",
+      "Path"
+     ]
+    },
+    "test_learning_state_load_missing_file_no_crash": {
+     "okur": [],
+     "yazar": [],
+     "cagirir": [
+      "LearningState",
+      "Path"
+     ]
+    },
+    "test_remember_program_stores_program_and_primitive": {
+     "okur": [],
+     "yazar": [],
+     "cagirir": [
+      "LearningState",
+      "Path"
+     ]
+    },
+    "test_emulator_fresh_state_initializes_registers": {
+     "okur": [],
+     "yazar": [],
+     "cagirir": [
+      "Emulator",
+      "isinstance"
+     ]
+    },
+    "test_emulator_run_executes_simple_program": {
+     "okur": [],
+     "yazar": [],
+     "cagirir": [
+      "Emulator",
+      "_op_by_code"
+     ]
+    },
+    "test_emulator_run_infinite_loop_returns_none": {
+     "okur": [],
+     "yazar": [],
+     "cagirir": [
+      "Emulator",
+      "_op_by_code"
+     ]
+    },
+    "test_emulator_matches_and_score": {
+     "okur": [],
+     "yazar": [],
+     "cagirir": [
+      "Emulator",
+      "_op_by_code"
+     ]
+    },
+    "test_sparse_memory_read_write_u64_roundtrip": {
+     "okur": [],
+     "yazar": [],
+     "cagirir": [
+      "SparseMemory"
+     ]
+    },
+    "test_sparse_memory_snapshot_and_initial": {
+     "okur": [],
+     "yazar": [],
+     "cagirir": [
+      "SparseMemory",
+      "isinstance"
+     ]
+    },
+    "test_sparse_memory_out_of_bounds_raises": {
+     "okur": [],
+     "yazar": [],
+     "cagirir": [
+      "SparseMemory"
+     ]
+    },
+    "_generate_task": {
+     "okur": [],
+     "yazar": [],
+     "cagirir": [
+      "range"
+     ]
+    },
+    "test_task_generator_generate_level_one": {
+     "okur": [],
+     "yazar": [],
+     "cagirir": [
+      "Emulator",
+      "TaskGenerator",
+      "_generate_task",
+      "isinstance"
+     ]
+    },
+    "test_task_generator_generate_all_levels": {
+     "okur": [],
+     "yazar": [],
+     "cagirir": [
+      "Emulator",
+      "TaskGenerator",
+      "_generate_task",
+      "range"
+     ]
+    },
+    "test_task_generator_deterministic_with_seed": {
+     "okur": [],
+     "yazar": [],
+     "cagirir": [
+      "Emulator",
+      "TaskGenerator"
+     ]
+    },
+    "test_task_generator_empty_ops_returns_none": {
+     "okur": [],
+     "yazar": [],
+     "cagirir": [
+      "Emulator",
+      "TaskGenerator"
+     ]
+    },
+    "test_beam_search_solver_returns_solve_result": {
+     "okur": [],
+     "yazar": [],
+     "cagirir": [
+      "BeamSearchSolver",
+      "Emulator",
+      "Task",
+      "WeightTable",
+      "_FakeAsm",
+      "_make_training_example",
+      "isinstance"
+     ]
+    },
+    "test_beam_search_solver_small_budget_bounds_attempts": {
+     "okur": [],
+     "yazar": [],
+     "cagirir": [
+      "BeamSearchSolver",
+      "Emulator",
+      "Task",
+      "WeightTable",
+      "_FakeAsm",
+      "_make_training_example",
+      "isinstance"
+     ]
+    },
+    "test_beam_search_solver_timed_out_flag": {
+     "okur": [],
+     "yazar": [],
+     "cagirir": [
+      "BeamSearchSolver",
+      "Emulator",
+      "Task",
+      "WeightTable",
+      "_FakeAsm",
+      "_make_training_example"
+     ]
+    },
+    "test_beam_search_solver_state_remembers_solution": {
+     "okur": [],
+     "yazar": [],
+     "cagirir": [
+      "BeamSearchSolver",
+      "Emulator",
+      "LearningState",
+      "Path",
+      "Task",
+      "WeightTable",
+      "_FakeAsm",
+      "_make_training_example",
+      "context_key"
+     ]
+    },
+    "test_assembly_learner_solve_examples": {
+     "okur": [],
+     "yazar": [],
+     "cagirir": [
+      "AssemblyLearner",
+      "Emulator",
+      "LearningState",
+      "Path",
+      "_FakeAsm",
+      "isinstance"
+     ]
+    },
+    "test_assembly_learner_solve_examples_validation_errors": {
+     "okur": [],
+     "yazar": [],
+     "cagirir": [
+      "AssemblyLearner",
+      "Emulator",
+      "LearningState",
+      "Path",
+      "_FakeAsm"
+     ]
+    },
+    "test_assembly_learner_durum_raporu_structure": {
+     "okur": [],
+     "yazar": [],
+     "cagirir": [
+      "AssemblyLearner",
+      "Emulator",
+      "LearningState",
+      "Path",
+      "_FakeAsm",
+      "isinstance"
+     ]
+    },
+    "test_flow_pruner_flow_ops": {
+     "okur": [],
+     "yazar": [],
+     "cagirir": [
+      "SymbolicFlowPruner",
+      "set"
+     ]
+    },
+    "test_flow_pruner_level_one_and_flag_conflict": {
+     "okur": [],
+     "yazar": [],
+     "cagirir": [
+      "SymbolicFlowPruner"
+     ]
+    },
+    "test_build_flow_tasks_creates_tasks": {
+     "okur": [],
+     "yazar": [],
+     "cagirir": [
+      "build_flow_tasks",
+      "len"
+     ]
+    },
+    "test_build_flow_tasks_max_tasks_and_empty": {
+     "okur": [],
+     "yazar": [],
+     "cagirir": [
+      "build_flow_tasks",
+      "len",
+      "range"
+     ]
+    }
+   },
+   "durum": "bekliyor"
+  },
+  "/home/emrah/Genel/core/test_esdeger_genel_entegre.py": {
+   "sinif": 1,
+   "def": 19,
+   "imzalar": {
+    "_uret": "a875343d07ce",
+    "_FakeAsm": "76090113aa6f",
+    "_FakeAsm.__init__": "a3d6cde8f140",
+    "_FakeAsm.tahmin_dene": "b644eb51c579",
+    "_FakeAsm._calistir": "5cb56b7729db",
+    "_FakeAsm.program_kaydet": "7d5ff9cd8780",
+    "test_coz_genel_dondurulen_sozluk_beklenen_anahtarlara_sahip": "77b6b9227465",
+    "test_coz_genel_program_none_olabilir": "b2d83978d385",
+    "test_problem_baslatilir_kayit_ve_stride_tutarlidir": "ad7287371cc3",
+    "test_problem_belleksiz_seviyede_bellek_islemleri_dahil_degil": "2823085c0329",
+    "_solver_ve_gorev": "e5fe20235484",
+    "test_solve_esdeger_cozum_bulunca_kaynak_esdeger": "82e095e65fda",
+    "test_solve_esdeger_cozum_bulunca_kaynak_esdeger.fake_coz": "5bbd9e2c9223",
+    "test_solve_esdeger_cozum_yoksa_none_doner": "6acc93bff056",
+    "test_solve_esdeger_dogrulama_basarisizsa_none": "15ea3e4781b6",
+    "test_solve_esdeger_gercek_makineyle_dogrulanir": "e88b7e9111ee",
+    "test_solve_esdeger_bayrak_false_ise_none": "139c3c8f1c84",
+    "test_solve_esdeger_maks_seviye_asildiginda_none": "aba290376b20",
+    "test_esdeger_on_asama_env_degeri_importta_okunur": "40ad5d668c90",
+    "test_run_dongusu_esdeger_on_asamasinda_cozuler_kaydi_eder": "efcae8200e43"
+   },
+   "etki": {
+    "_uret": {
+     "okur": [],
+     "yazar": [],
+     "cagirir": [
+      "AsmUzuv",
+      "Emulator",
+      "Path",
+      "TaskGenerator",
+      "len"
+     ]
+    },
+    "_FakeAsm.__init__": {
+     "okur": [],
+     "yazar": [
+      "kaydedildi"
+     ],
+     "cagirir": []
+    },
+    "_FakeAsm.tahmin_dene": {
+     "okur": [],
+     "yazar": [],
+     "cagirir": []
+    },
+    "_FakeAsm._calistir": {
+     "okur": [],
+     "yazar": [],
+     "cagirir": []
+    },
+    "_FakeAsm.program_kaydet": {
+     "okur": [],
+     "yazar": [
+      "kaydedildi"
+     ],
+     "cagirir": []
+    },
+    "test_coz_genel_dondurulen_sozluk_beklenen_anahtarlara_sahip": {
+     "okur": [],
+     "yazar": [],
+     "cagirir": [
+      "_uret",
+      "coz_genel",
+      "isinstance"
+     ]
+    },
+    "test_coz_genel_program_none_olabilir": {
+     "okur": [],
+     "yazar": [],
+     "cagirir": [
+      "_uret",
+      "coz_genel",
+      "isinstance"
+     ]
+    },
+    "test_problem_baslatilir_kayit_ve_stride_tutarlidir": {
+     "okur": [],
+     "yazar": [],
+     "cagirir": [
+      "Problem",
+      "_uret",
+      "isinstance",
+      "len",
+      "tuple"
+     ]
+    },
+    "test_problem_belleksiz_seviyede_bellek_islemleri_dahil_degil": {
+     "okur": [],
+     "yazar": [],
+     "cagirir": [
+      "Problem",
+      "_uret",
+      "all",
+      "any",
+      "next"
+     ]
+    },
+    "_solver_ve_gorev": {
+     "okur": [],
+     "yazar": [],
+     "cagirir": [
+      "BeamSearchSolver",
+      "Emulator",
+      "_uret"
+     ]
+    },
+    "test_solve_esdeger_cozum_bulunca_kaynak_esdeger": {
+     "okur": [],
+     "yazar": [],
+     "cagirir": [
+      "_FakeAsm",
+      "_solver_ve_gorev",
+      "isinstance",
+      "ops_for_level"
+     ]
+    },
+    "test_solve_esdeger_cozum_bulunca_kaynak_esdeger.fake_coz": {
+     "okur": [],
+     "yazar": [],
+     "cagirir": []
+    },
+    "test_solve_esdeger_cozum_yoksa_none_doner": {
+     "okur": [],
+     "yazar": [],
+     "cagirir": [
+      "_FakeAsm",
+      "_solver_ve_gorev"
+     ]
+    },
+    "test_solve_esdeger_dogrulama_basarisizsa_none": {
+     "okur": [],
+     "yazar": [],
+     "cagirir": [
+      "_FakeAsm",
+      "_solver_ve_gorev",
+      "ops_for_level"
+     ]
+    },
+    "test_solve_esdeger_gercek_makineyle_dogrulanir": {
+     "okur": [],
+     "yazar": [],
+     "cagirir": [
+      "AsmUzuv",
+      "BeamSearchSolver",
+      "Emulator",
+      "Path",
+      "TaskGenerator",
+      "ops_for_level",
+      "range"
+     ]
+    },
+    "test_solve_esdeger_bayrak_false_ise_none": {
+     "okur": [],
+     "yazar": [],
+     "cagirir": [
+      "_FakeAsm",
+      "_solver_ve_gorev"
+     ]
+    },
+    "test_solve_esdeger_maks_seviye_asildiginda_none": {
+     "okur": [],
+     "yazar": [],
+     "cagirir": [
+      "_FakeAsm",
+      "_solver_ve_gorev"
+     ]
+    },
+    "test_esdeger_on_asama_env_degeri_importta_okunur": {
+     "okur": [],
+     "yazar": [],
+     "cagirir": [
+      "dict"
+     ]
+    },
+    "test_run_dongusu_esdeger_on_asamasinda_cozuler_kaydi_eder": {
+     "okur": [],
+     "yazar": [],
+     "cagirir": [
+      "AsmUzuv",
+      "AssemblyLearner",
+      "Emulator",
+      "LearningState",
+      "Path",
+      "SolveResult",
+      "all"
+     ]
+    }
+   },
+   "durum": "bekliyor"
+  },
+  "/home/emrah/Genel/core/test_asm_ogren_yedek.py": {
+   "sinif": 0,
+   "def": 10,
+   "imzalar": {
+    "_dolu_state": "835db9479cc1",
+    "_assert_yedek_yuklendi": "7e31e4a039df",
+    "test_yedekle_creates_backup_file": "e86d138770b8",
+    "test_yedekten_yukle_restores_state": "94c43b340cb8",
+    "test_yedekten_yukle_returns_false_when_backup_missing": "db6cd798076b",
+    "test_load_falls_back_to_backup_when_main_missing": "6e4f667e16a5",
+    "test_load_falls_back_to_backup_when_main_corrupt": "684dc7363fed",
+    "test_load_main_file_takes_precedence_over_backup": "493f39d4f67a",
+    "test_periodic_backup_every_n_saves": "cba58db2bd4a",
+    "test_backup_and_main_in_sync_after_save": "d4f9f15a57cc"
+   },
+   "etki": {
+    "_dolu_state": {
+     "okur": [],
+     "yazar": [],
+     "cagirir": [
+      "LearningState"
+     ]
+    },
+    "_assert_yedek_yuklendi": {
+     "okur": [],
+     "yazar": [],
+     "cagirir": [
+      "set"
+     ]
+    },
+    "test_yedekle_creates_backup_file": {
+     "okur": [],
+     "yazar": [],
+     "cagirir": [
+      "Path",
+      "_dolu_state",
+      "set"
+     ]
+    },
+    "test_yedekten_yukle_restores_state": {
+     "okur": [],
+     "yazar": [],
+     "cagirir": [
+      "LearningState",
+      "Path",
+      "_assert_yedek_yuklendi",
+      "_dolu_state"
+     ]
+    },
+    "test_yedekten_yukle_returns_false_when_backup_missing": {
+     "okur": [],
+     "yazar": [],
+     "cagirir": [
+      "LearningState",
+      "Path"
+     ]
+    },
+    "test_load_falls_back_to_backup_when_main_missing": {
+     "okur": [],
+     "yazar": [],
+     "cagirir": [
+      "LearningState",
+      "Path",
+      "_assert_yedek_yuklendi",
+      "_dolu_state"
+     ]
+    },
+    "test_load_falls_back_to_backup_when_main_corrupt": {
+     "okur": [],
+     "yazar": [],
+     "cagirir": [
+      "LearningState",
+      "Path",
+      "_assert_yedek_yuklendi",
+      "_dolu_state"
+     ]
+    },
+    "test_load_main_file_takes_precedence_over_backup": {
+     "okur": [],
+     "yazar": [],
+     "cagirir": [
+      "LearningState",
+      "Path",
+      "_dolu_state"
+     ]
+    },
+    "test_periodic_backup_every_n_saves": {
+     "okur": [],
+     "yazar": [],
+     "cagirir": [
+      "LearningState",
+      "Path"
+     ]
+    },
+    "test_backup_and_main_in_sync_after_save": {
+     "okur": [],
+     "yazar": [],
+     "cagirir": [
+      "Path",
+      "_dolu_state"
+     ]
+    }
+   },
+   "durum": "bekliyor"
+  },
+  "/home/emrah/Genel/core/test_asm_golden_suite.py": {
+   "sinif": 0,
+   "def": 7,
+   "imzalar": {
+    "_make_example": "f60689d698c0",
+    "_run_level": "e5bc14ac31f0",
+    "test_golden_level1": "8829d6ae266f",
+    "test_golden_level2": "1b55085a7250",
+    "test_golden_level3": "288f9a3c369f",
+    "test_golden_level4": "8642deef44b1",
+    "test_golden_all_levels_summary": "fa041f7f6335"
+   },
+   "etki": {
+    "_make_example": {
+     "okur": [],
+     "yazar": [],
+     "cagirir": [
+      "dict"
+     ]
+    },
+    "_run_level": {
+     "okur": [],
+     "yazar": [],
+     "cagirir": [
+      "AsmUzuv",
+      "AssemblyLearner",
+      "Emulator",
+      "LearningState",
+      "Path"
+     ]
+    },
+    "test_golden_level1": {
+     "okur": [],
+     "yazar": [],
+     "cagirir": [
+      "_make_example",
+      "_run_level"
+     ]
+    },
+    "test_golden_level2": {
+     "okur": [],
+     "yazar": [],
+     "cagirir": [
+      "_make_example",
+      "_run_level"
+     ]
+    },
+    "test_golden_level3": {
+     "okur": [],
+     "yazar": [],
+     "cagirir": [
+      "_make_example",
+      "_run_level"
+     ]
+    },
+    "test_golden_level4": {
+     "okur": [],
+     "yazar": [],
+     "cagirir": [
+      "_make_example",
+      "_run_level"
+     ]
+    },
+    "test_golden_all_levels_summary": {
+     "okur": [],
+     "yazar": [],
+     "cagirir": [
+      "_make_example",
+      "_run_level"
+     ]
+    }
+   },
+   "durum": "bekliyor"
+  },
+  "/home/emrah/Genel/core/test_sensor_kesif_entegre.py": {
+   "sinif": 2,
+   "def": 16,
+   "imzalar": {
+    "_FakeAsm": "31e560391812",
+    "_FakeAsm.__init__": "be31a9e12a4f",
+    "_FakeAsm.tahmin_dene": "b644eb51c579",
+    "_FakeAsm._calistir": "5cb56b7729db",
+    "_FakeAsm.program_kaydet": "474c3bb3a646",
+    "_FakeAsm.log": "474c3bb3a646",
+    "_FakeSensorMotor": "3f75668c1134",
+    "_FakeSensorMotor.__init__": "59f686bebe12",
+    "_FakeSensorMotor._asm_kodu_yukle": "85bee9e656ff",
+    "_FakeSensorMotor.kesfet": "0925977c753f",
+    "_make_learner": "3172195c9373",
+    "test_sensor_motoru_initializes_correctly": "380f11bc9b4a",
+    "test_kesfet_adim1_basarili": "a547e34b646b",
+    "test_kesfet_adim1_gercek_when_sys_mevcut": "c5cd012a98f5",
+    "test_sensor_kesif_entegre_ogrenme_dongusu": "d1d2a2562af1",
+    "test_kapasite_bonusu_uygulanir": "c6c21b98aa05",
+    "test_tamamlanan_adimlar_kefedilmez": "c92f0030f7b3",
+    "test_sensor_keisf_on_asama_false_devre_disi": "55c0dfdf0867"
+   },
+   "etki": {
+    "_FakeAsm.__init__": {
+     "okur": [],
+     "yazar": [
+      "hata_dersleri",
+      "uzuv_dir"
+     ],
+     "cagirir": [
+      "Path"
+     ]
+    },
+    "_FakeAsm.tahmin_dene": {
+     "okur": [],
+     "yazar": [],
+     "cagirir": []
+    },
+    "_FakeAsm._calistir": {
+     "okur": [],
+     "yazar": [],
+     "cagirir": []
+    },
+    "_FakeAsm.program_kaydet": {
+     "okur": [],
+     "yazar": [],
+     "cagirir": []
+    },
+    "_FakeAsm.log": {
+     "okur": [],
+     "yazar": [],
+     "cagirir": []
+    },
+    "_FakeSensorMotor.__init__": {
+     "okur": [],
+     "yazar": [
+      "calls",
+      "kapasite_bonusu",
+      "kefedilen_sensorler"
+     ],
+     "cagirir": []
+    },
+    "_FakeSensorMotor._asm_kodu_yukle": {
+     "okur": [],
+     "yazar": [],
+     "cagirir": []
+    },
+    "_FakeSensorMotor.kesfet": {
+     "okur": [
+      "calls",
+      "kapasite_bonusu",
+      "kefedilen_sensorler"
+     ],
+     "yazar": [],
+     "cagirir": []
+    },
+    "_make_learner": {
+     "okur": [],
+     "yazar": [],
+     "cagirir": [
+      "AssemblyLearner",
+      "Emulator",
+      "LearningState",
+      "Path",
+      "_FakeAsm"
+     ]
+    },
+    "test_sensor_motoru_initializes_correctly": {
+     "okur": [],
+     "yazar": [],
+     "cagirir": [
+      "SensorKesifMotoru",
+      "hasattr"
+     ]
+    },
+    "test_kesfet_adim1_basarili": {
+     "okur": [],
+     "yazar": [],
+     "cagirir": [
+      "Path",
+      "SensorKesifMotoru"
+     ]
+    },
+    "test_kesfet_adim1_gercek_when_sys_mevcut": {
+     "okur": [],
+     "yazar": [],
+     "cagirir": [
+      "Path",
+      "SensorKesifMotoru"
+     ]
+    },
+    "test_sensor_kesif_entegre_ogrenme_dongusu": {
+     "okur": [],
+     "yazar": [],
+     "cagirir": [
+      "Journal",
+      "_FakeSensorMotor",
+      "_make_learner",
+      "any",
+      "set"
+     ]
+    },
+    "test_kapasite_bonusu_uygulanir": {
+     "okur": [],
+     "yazar": [],
+     "cagirir": [
+      "_FakeSensorMotor",
+      "_make_learner",
+      "set"
+     ]
+    },
+    "test_tamamlanan_adimlar_kefedilmez": {
+     "okur": [],
+     "yazar": [],
+     "cagirir": [
+      "_FakeSensorMotor",
+      "_make_learner",
+      "set"
+     ]
+    },
+    "test_sensor_keisf_on_asama_false_devre_disi": {
+     "okur": [],
+     "yazar": [],
+     "cagirir": [
+      "AssemblyLearner",
+      "Emulator",
+      "LearningState",
+      "_FakeAsm",
+      "set"
+     ]
+    }
+   },
+   "durum": "bekliyor"
+  },
+  "/home/emrah/Genel/core/test_asm_dogrula_beden.py": {
+   "sinif": 0,
+   "def": 5,
+   "imzalar": {
+    "test_gecerli_basit_asm_tamam_true": "6fd78c6abd30",
+    "test_gecersiz_asm_tamam_false_ile_hata": "6cba38de539c",
+    "test_karsilastir_eslesme_true": "8a6d867b1cda",
+    "test_karsilastir_eslesme_false": "37ab805f8a26",
+    "test_devre_disi_modu_hala_calisti": "41b41ba1aa3c"
+   },
+   "etki": {
+    "test_gecerli_basit_asm_tamam_true": {
+     "okur": [],
+     "yazar": [],
+     "cagirir": [
+      "dene_beden"
+     ]
+    },
+    "test_gecersiz_asm_tamam_false_ile_hata": {
+     "okur": [],
+     "yazar": [],
+     "cagirir": [
+      "dene_beden"
+     ]
+    },
+    "test_karsilastir_eslesme_true": {
+     "okur": [],
+     "yazar": [],
+     "cagirir": [
+      "karsilastir_beden"
+     ]
+    },
+    "test_karsilastir_eslesme_false": {
+     "okur": [],
+     "yazar": [],
+     "cagirir": [
+      "karsilastir_beden"
+     ]
+    },
+    "test_devre_disi_modu_hala_calisti": {
+     "okur": [],
+     "yazar": [],
+     "cagirir": [
+      "dene_beden"
+     ]
+    }
+   },
+   "durum": "bekliyor"
+  },
+  "/home/emrah/Genel/core/uzuv/asm_ogren_learner.py": {
+   "sinif": 1,
+   "def": 27,
+   "imzalar": {
+    "_bilgilendirici": "3e2747956496",
+    "_gecmis_kaydi_gecerli": "ee329058c3de",
+    "_metrik_kayit": "fea7547bee2b",
+    "_metrik_ozet": "6ea4a052cb18",
+    "seviye_karari": "2bbc6ca2212e",
+    "AssemblyLearner": "fb6703ec6375",
+    "AssemblyLearner.__init__": "a86349de42c8",
+    "AssemblyLearner.solve_examples": "622314b77381",
+    "AssemblyLearner.solve_examples.normalize": "1584b14f206f",
+    "AssemblyLearner.run": "a21be50d9e3b",
+    "AssemblyLearner._sensor_kesif_adim_calistir": "cb95883d28af",
+    "AssemblyLearner._sensor_keisf_basarili_uygula": "096460cb2f8d",
+    "AssemblyLearner._tekrar_kaydet": "81a81d5f0a4f",
+    "AssemblyLearner._bfs_cozumunu_kaydet": "a4884f619817",
+    "AssemblyLearner._ogretim_modelini_egit": "4ce6d38e59bd",
+    "AssemblyLearner._mutate_immediate_values": "07cd8c0fdb4b",
+    "AssemblyLearner._try_cached_program_mutation": "9cfa2527a04b",
+    "AssemblyLearner._determine_failure_type": "3ee9d6e37793",
+    "AssemblyLearner._verify_real_all": "2a8f2e72bf14",
+    "AssemblyLearner._durum_raporu_uret": "c477b39be06d",
+    "AssemblyLearner._durum_raporu_guncelle": "243a320d91ac",
+    "AssemblyLearner.durum_raporu": "ed2bb5ac5357",
+    "AssemblyLearner.report": "c33d2b13d749",
+    "_sonuc_to_metrik": "b42761bd7ca2",
+    "compare": "5977d9767939",
+    "_cozum_aciklamasi": "eda39841f3fa",
+    "build_parser": "9e5fef2c3e44",
+    "main": "1b21da6fa061"
+   },
+   "etki": {
+    "_bilgilendirici": {
+     "okur": [],
+     "yazar": [],
+     "cagirir": [
+      "isinstance"
+     ]
+    },
+    "_gecmis_kaydi_gecerli": {
+     "okur": [],
+     "yazar": [],
+     "cagirir": [
+      "isinstance"
+     ]
+    },
+    "_metrik_kayit": {
+     "okur": [],
+     "yazar": [],
+     "cagirir": [
+      "_bilgilendirici",
+      "bool",
+      "int"
+     ]
+    },
+    "_metrik_ozet": {
+     "okur": [],
+     "yazar": [],
+     "cagirir": [
+      "_metrik_kayit",
+      "len",
+      "sorted",
+      "sum"
+     ]
+    },
+    "seviye_karari": {
+     "okur": [],
+     "yazar": [],
+     "cagirir": [
+      "_bilgilendirici",
+      "isinstance",
+      "len",
+      "range",
+      "reversed",
+      "sum"
+     ]
+    },
+    "AssemblyLearner.__init__": {
+     "okur": [
+      "_tekrar",
+      "ogretim_model_yolu",
+      "ogretim_modeli",
+      "state",
+      "tekrar_yolu"
+     ],
+     "yazar": [
+      "_durum_cache",
+      "_durum_kilidi",
+      "_ogretim_islenen_kayit",
+      "_ogretim_son_gorev_sayisi",
+      "_sensor_adim_no",
+      "_sensor_budget_bonusu",
+      "_sensor_journal",
+      "_sensor_tamamlanan_adimlar",
+      "_tekrar",
+      "adapter",
+      "asm",
+      "bfs_cozum_kayitlari",
+      "curriculum",
+      "emulator",
+      "generator",
+      "ogretim_model_yolu",
+      "ogretim_modeli",
+      "ops",
+      "rng",
+      "sensor_motoru",
+      "solver",
+      "state",
+      "tekrar_yolu",
+      "verify_cache"
+     ],
+     "cagirir": [
+      "ASMOgretimModel",
+      "BeamSearchSolver",
+      "Path",
+      "SensorKesifMotoru",
+      "TaskGenerator",
+      "_J",
+      "_durum_raporu_uret",
+      "max",
+      "set"
+     ]
+    },
+    "AssemblyLearner.solve_examples": {
+     "okur": [
+      "asm",
+      "curriculum",
+      "solver",
+      "state"
+     ],
+     "yazar": [],
+     "cagirir": [
+      "Task",
+      "ValueError",
+      "_durum_raporu_guncelle",
+      "_normalize_memory_mapping",
+      "_verified_family_evidence",
+      "context_key",
+      "enumerate",
+      "float",
+      "isinstance",
+      "len",
+      "normalize",
+      "set",
+      "tuple"
+     ]
+    },
+    "AssemblyLearner.solve_examples.normalize": {
+     "okur": [],
+     "yazar": [],
+     "cagirir": [
+      "ValueError",
+      "_normalize_memory_mapping",
+      "enumerate",
+      "isinstance",
+      "set"
+     ]
+    },
+    "AssemblyLearner.run": {
+     "okur": [
+      "_nn_asm_taught",
+      "_nn_asm_teach_count",
+      "_ogretim_son_gorev_sayisi",
+      "_sensor_budget_bonusu",
+      "_tekrar",
+      "asm",
+      "bfs_cozum_kayitlari",
+      "curriculum",
+      "generator",
+      "ogretim_modeli",
+      "rng",
+      "solver",
+      "state"
+     ],
+     "yazar": [
+      "_nn_asm_taught",
+      "_nn_asm_teach_count",
+      "_ogretim_son_gorev_sayisi"
+     ],
+     "cagirir": [
+      "NNWeightBlender",
+      "SolveResult",
+      "_bfs_cozumunu_kaydet",
+      "_bilgilendirici",
+      "_durum_raporu_guncelle",
+      "_family_of",
+      "_gorev_ozellik_vektoru",
+      "_ogretim_modelini_egit",
+      "_prefix_to_nn_category",
+      "_sensor_kesif_adim_calistir",
+      "_tekrar_kaydet",
+      "_try_cached_program_mutation",
+      "_verified_family_evidence",
+      "context_key",
+      "float",
+      "getattr",
+      "hasattr",
+      "isinstance",
+      "len",
+      "list",
+      "max",
+      "min",
+      "open",
+      "report",
+      "round",
+      "set",
+      "seviye_karari",
+      "sum",
+      "tuple"
+     ]
+    },
+    "AssemblyLearner._sensor_kesif_adim_calistir": {
+     "okur": [
+      "_sensor_tamamlanan_adimlar",
+      "sensor_motoru"
+     ],
+     "yazar": [],
+     "cagirir": [
+      "_sensor_keisf_basarili_uygula",
+      "int"
+     ]
+    },
+    "AssemblyLearner._sensor_keisf_basarili_uygula": {
+     "okur": [
+      "_sensor_journal",
+      "sensor_motoru",
+      "state"
+     ],
+     "yazar": [
+      "_sensor_budget_bonusu"
+     ],
+     "cagirir": [
+      "int"
+     ]
+    },
+    "AssemblyLearner._tekrar_kaydet": {
+     "okur": [
+      "_tekrar",
+      "tekrar_yolu"
+     ],
+     "yazar": [],
+     "cagirir": []
+    },
+    "AssemblyLearner._bfs_cozumunu_kaydet": {
+     "okur": [
+      "bfs_cozum_kayitlari",
+      "state"
+     ],
+     "yazar": [],
+     "cagirir": [
+      "_gorev_ozellik_vektoru",
+      "context_key",
+      "list"
+     ]
+    },
+    "AssemblyLearner._ogretim_modelini_egit": {
+     "okur": [
+      "_ogretim_islenen_kayit",
+      "bfs_cozum_kayitlari",
+      "ogretim_model_yolu",
+      "ogretim_modeli"
+     ],
+     "yazar": [
+      "_ogretim_islenen_kayit",
+      "ogretim_modeli"
+     ],
+     "cagirir": [
+      "ASMOgretimModel",
+      "_family_of",
+      "len"
+     ]
+    },
+    "AssemblyLearner._mutate_immediate_values": {
+     "okur": [],
+     "yazar": [],
+     "cagirir": [
+      "enumerate",
+      "int",
+      "list",
+      "str"
+     ]
+    },
+    "AssemblyLearner._try_cached_program_mutation": {
+     "okur": [
+      "curriculum",
+      "state"
+     ],
+     "yazar": [],
+     "cagirir": [
+      "SolveResult",
+      "_mutate_immediate_values",
+      "_verify_real_all",
+      "context_key",
+      "dict",
+      "len",
+      "list"
+     ]
+    },
+    "AssemblyLearner._determine_failure_type": {
+     "okur": [],
+     "yazar": [],
+     "cagirir": []
+    },
+    "AssemblyLearner._verify_real_all": {
+     "okur": [],
+     "yazar": [],
+     "cagirir": [
+      "_determine_failure_type",
+      "isinstance",
+      "karsilastir",
+      "sorted",
+      "tuple"
+     ]
+    },
+    "AssemblyLearner._durum_raporu_uret": {
+     "okur": [
+      "ogretim_modeli",
+      "state"
+     ],
+     "yazar": [],
+     "cagirir": [
+      "_metrik_ozet",
+      "isinstance",
+      "len",
+      "sum"
+     ]
+    },
+    "AssemblyLearner._durum_raporu_guncelle": {
+     "okur": [
+      "_durum_kilidi"
+     ],
+     "yazar": [
+      "_durum_cache"
+     ],
+     "cagirir": [
+      "_durum_raporu_uret"
+     ]
+    },
+    "AssemblyLearner.durum_raporu": {
+     "okur": [
+      "_durum_cache",
+      "_durum_kilidi"
+     ],
+     "yazar": [],
+     "cagirir": [
+      "dict"
+     ]
+    },
+    "AssemblyLearner.report": {
+     "okur": [
+      "state"
+     ],
+     "yazar": [],
+     "cagirir": [
+      "_metrik_ozet",
+      "dict",
+      "len",
+      "print",
+      "sorted",
+      "sum"
+     ]
+    },
+    "_sonuc_to_metrik": {
+     "okur": [],
+     "yazar": [],
+     "cagirir": [
+      "_metrik_kayit",
+      "getattr"
+     ]
+    },
+    "compare": {
+     "okur": [],
+     "yazar": [],
+     "cagirir": [
+      "BeamSearchSolver",
+      "Emulator",
+      "TaskGenerator",
+      "_metrik_ozet",
+      "_sonuc_to_metrik",
+      "context_key",
+      "dict",
+      "enumerate",
+      "len",
+      "min",
+      "print",
+      "range",
+      "sorted",
+      "zip"
+     ]
+    },
+    "_cozum_aciklamasi": {
+     "okur": [],
+     "yazar": [],
+     "cagirir": [
+      "_family_of",
+      "_prefix_to_nn_category",
+      "enumerate"
+     ]
+    },
+    "build_parser": {
+     "okur": [],
+     "yazar": [],
+     "cagirir": []
+    },
+    "main": {
+     "okur": [],
+     "yazar": [],
+     "cagirir": [
+      "AsmUzuv",
+      "AssemblyLearner",
+      "Emulator",
+      "LearningState",
+      "Path",
+      "ValueError",
+      "_cozum_aciklamasi",
+      "build_parser",
+      "compare",
+      "isinstance",
+      "len",
+      "print",
+      "sorted",
+      "str",
+      "sum"
+     ]
+    }
+   },
+   "durum": "ayni"
+  },
+  "/home/emrah/Genel/core/uzuv/asm_ogren_curriculum.py": {
+   "sinif": 1,
+   "def": 3,
+   "imzalar": {
+    "CurriculumLevel": "8ac60f0b129b",
+    "CurriculumLevel.allowed_registers": "25cf33739896",
+    "_curriculum": "6b963bb373ed",
+    "ops_for_level": "db6b67effaaf"
+   },
+   "etki": {
+    "CurriculumLevel.allowed_registers": {
+     "okur": [
+      "registers"
+     ],
+     "yazar": [],
+     "cagirir": [
+      "set"
+     ]
+    },
+    "_curriculum": {
+     "okur": [],
+     "yazar": [],
+     "cagirir": [
+      "CurriculumLevel",
+      "tuple"
+     ]
+    },
+    "ops_for_level": {
+     "okur": [],
+     "yazar": [],
+     "cagirir": [
+      "_extract_registers",
+      "any",
+      "set"
+     ]
+    }
+   },
+   "durum": "bekliyor"
+  },
+  "/home/emrah/Genel/core/uzuv/asm_ogren_nn.py": {
+   "sinif": 2,
+   "def": 12,
+   "imzalar": {
+    "nn_predict_op_weights": "3f3129ca9951",
+    "NNWeightBlender": "fb6703ec6375",
+    "NNWeightBlender.__init__": "4c16f067b7d7",
+    "NNWeightBlender.set_context_keys": "9ce5c1d7cdaa",
+    "NNWeightBlender.report_result": "2578f654f2f7",
+    "NNWeightBlender.weights": "0f21def4452e",
+    "ASMOgretimModel": "a90428afb6f7",
+    "ASMOgretimModel.__post_init__": "477d8b903758",
+    "ASMOgretimModel.add": "b9fe5873481c",
+    "ASMOgretimModel.öğren": "34006552167e",
+    "ASMOgretimModel.kaydet": "d74d05dafa5d",
+    "ASMOgretimModel.tahmin_et": "f79f5350aaf4",
+    "ASMOgretimModel.save": "9efb2542ccff",
+    "ASMOgretimModel.load": "f46fb77e734a"
+   },
+   "etki": {
+    "nn_predict_op_weights": {
+     "okur": [],
+     "yazar": [],
+     "cagirir": [
+      "_prefix_to_nn_category",
+      "enumerate",
+      "float",
+      "len",
+      "max",
+      "min"
+     ]
+    },
+    "NNWeightBlender.__init__": {
+     "okur": [
+      "alpha_base"
+     ],
+     "yazar": [
+      "_nn_cache",
+      "_success_count",
+      "_total_count",
+      "alpha",
+      "alpha_base",
+      "nn_ana",
+      "stim_features",
+      "weight_table"
+     ],
+     "cagirir": [
+      "list",
+      "max",
+      "min"
+     ]
+    },
+    "NNWeightBlender.set_context_keys": {
+     "okur": [],
+     "yazar": [
+      "_ctx_coarse",
+      "_ctx_fine"
+     ],
+     "cagirir": []
+    },
+    "NNWeightBlender.report_result": {
+     "okur": [
+      "_success_count",
+      "_total_count"
+     ],
+     "yazar": [
+      "_success_count",
+      "_total_count",
+      "alpha"
+     ],
+     "cagirir": [
+      "max",
+      "min"
+     ]
+    },
+    "NNWeightBlender.weights": {
+     "okur": [
+      "_nn_cache",
+      "alpha",
+      "nn_ana",
+      "stim_features",
+      "weight_table"
+     ],
+     "yazar": [],
+     "cagirir": [
+      "float",
+      "list",
+      "nn_predict_op_weights"
+     ]
+    },
+    "ASMOgretimModel.__post_init__": {
+     "okur": [
+      "samples"
+     ],
+     "yazar": [
+      "samples"
+     ],
+     "cagirir": [
+      "add",
+      "list"
+     ]
+    },
+    "ASMOgretimModel.add": {
+     "okur": [
+      "_sample_keys",
+      "max_samples",
+      "samples"
+     ],
+     "yazar": [],
+     "cagirir": [
+      "all",
+      "float",
+      "len",
+      "list",
+      "tuple"
+     ]
+    },
+    "ASMOgretimModel.öğren": {
+     "okur": [
+      "yol"
+     ],
+     "yazar": [],
+     "cagirir": [
+      "add",
+      "len",
+      "list",
+      "max",
+      "min",
+      "range",
+      "save"
+     ]
+    },
+    "ASMOgretimModel.kaydet": {
+     "okur": [
+      "yol"
+     ],
+     "yazar": [],
+     "cagirir": [
+      "save"
+     ]
+    },
+    "ASMOgretimModel.tahmin_et": {
+     "okur": [
+      "samples"
+     ],
+     "yazar": [],
+     "cagirir": [
+      "all",
+      "float",
+      "len",
+      "max",
+      "sorted",
+      "sum",
+      "zip"
+     ]
+    },
+    "ASMOgretimModel.save": {
+     "okur": [
+      "samples"
+     ],
+     "yazar": [],
+     "cagirir": []
+    },
+    "ASMOgretimModel.load": {
+     "okur": [],
+     "yazar": [],
+     "cagirir": [
+      "ValueError",
+      "cls",
+      "isinstance"
+     ]
+    }
+   },
+   "durum": "bekliyor"
+  },
+  "/home/emrah/Genel/core/uzuv/asm_ogren_emulator.py": {
+   "sinif": 2,
+   "def": 46,
+   "imzalar": {
+    "_mov_reg": "6dc659f41bcd",
+    "_mov_reg.fn": "7d16e5ad2edf",
+    "_mov_imm": "aa44efd0cde9",
+    "_mov_imm.fn": "8d1098789785",
+    "_update_alu_flags": "3e18bd0d76a6",
+    "_binary_op": "5b376d49926d",
+    "_binary_op.fn": "73a613cf0706",
+    "_binary_imm": "2695c1eed3eb",
+    "_binary_imm.fn": "3c9c29cc5bc9",
+    "_binary_mem_read": "f0a56a059bf2",
+    "_binary_mem_read.fn": "8b74745eb92c",
+    "_lea": "aef32434cb27",
+    "_lea.fn": "08df8f43260b",
+    "_shift_imm": "58578306fe22",
+    "_shift_imm.fn": "8c13b5c123ea",
+    "_sar_imm": "2de759997b3e",
+    "_sar_imm.fn": "9aef8e64b51c",
+    "_xchg_reg": "7e204e2b5aea",
+    "_xchg_reg.fn": "66323298c50c",
+    "_unary": "a32d38062efc",
+    "_unary.fn": "f1394c3baf06",
+    "SparseMemory": "dbbd11714c7f",
+    "SparseMemory.__init__": "288408383fa6",
+    "SparseMemory._check": "103051f0287d",
+    "SparseMemory.read_u64": "96e266b958f2",
+    "SparseMemory.write_u64": "cb951c840551",
+    "SparseMemory.snapshot": "94923856c802",
+    "_mem_write_imm": "2c16c4a1d852",
+    "_mem_write_imm.fn": "60812f9f105f",
+    "_mem_read_reg": "95d497bc5870",
+    "_mem_read_reg.fn": "b3d7d020d807",
+    "_mem_write_reg": "d6979a47ecec",
+    "_mem_write_reg.fn": "70ee080cfa1d",
+    "build_ops": "e26c0e9a82c4",
+    "build_ops.add": "e74b89ea88a7",
+    "build_ops._cmp": "216acf119f3c",
+    "build_ops._test": "5591e06118b7",
+    "build_ops._syscall": "1fe8aa64426e",
+    "_family_of": "a734c1bbcaca",
+    "Emulator": "810fdd68354a",
+    "Emulator.__init__": "df8771ccf31f",
+    "Emulator.label_positions": "59757c59992c",
+    "Emulator.fresh_state": "df8928952546",
+    "Emulator.run": "033eccf117ef",
+    "Emulator.matches": "cb9fece272aa",
+    "Emulator.score": "0ceddf4729d4",
+    "Emulator.score_yogun": "f5091ed21d9c",
+    "Emulator._hamming_puani": "2a07247eea9b"
+   },
+   "etki": {
+    "_mov_reg": {
+     "okur": [],
+     "yazar": [],
+     "cagirir": []
+    },
+    "_mov_reg.fn": {
+     "okur": [],
+     "yazar": [],
+     "cagirir": []
+    },
+    "_mov_imm": {
+     "okur": [],
+     "yazar": [],
+     "cagirir": []
+    },
+    "_mov_imm.fn": {
+     "okur": [],
+     "yazar": [],
+     "cagirir": []
+    },
+    "_update_alu_flags": {
+     "okur": [],
+     "yazar": [],
+     "cagirir": [
+      "bool",
+      "int"
+     ]
+    },
+    "_binary_op": {
+     "okur": [],
+     "yazar": [],
+     "cagirir": [
+      "_update_alu_flags",
+      "op"
+     ]
+    },
+    "_binary_op.fn": {
+     "okur": [],
+     "yazar": [],
+     "cagirir": [
+      "_update_alu_flags",
+      "op"
+     ]
+    },
+    "_binary_imm": {
+     "okur": [],
+     "yazar": [],
+     "cagirir": [
+      "_update_alu_flags",
+      "op"
+     ]
+    },
+    "_binary_imm.fn": {
+     "okur": [],
+     "yazar": [],
+     "cagirir": [
+      "_update_alu_flags",
+      "op"
+     ]
+    },
+    "_binary_mem_read": {
+     "okur": [],
+     "yazar": [],
+     "cagirir": [
+      "_update_alu_flags",
+      "op"
+     ]
+    },
+    "_binary_mem_read.fn": {
+     "okur": [],
+     "yazar": [],
+     "cagirir": [
+      "_update_alu_flags",
+      "op"
+     ]
+    },
+    "_lea": {
+     "okur": [],
+     "yazar": [],
+     "cagirir": []
+    },
+    "_lea.fn": {
+     "okur": [],
+     "yazar": [],
+     "cagirir": []
+    },
+    "_shift_imm": {
+     "okur": [],
+     "yazar": [],
+     "cagirir": []
+    },
+    "_shift_imm.fn": {
+     "okur": [],
+     "yazar": [],
+     "cagirir": []
+    },
+    "_sar_imm": {
+     "okur": [],
+     "yazar": [],
+     "cagirir": []
+    },
+    "_sar_imm.fn": {
+     "okur": [],
+     "yazar": [],
+     "cagirir": []
+    },
+    "_xchg_reg": {
+     "okur": [],
+     "yazar": [],
+     "cagirir": []
+    },
+    "_xchg_reg.fn": {
+     "okur": [],
+     "yazar": [],
+     "cagirir": []
+    },
+    "_unary": {
+     "okur": [],
+     "yazar": [],
+     "cagirir": [
+      "op"
+     ]
+    },
+    "_unary.fn": {
+     "okur": [],
+     "yazar": [],
+     "cagirir": [
+      "op"
+     ]
+    },
+    "SparseMemory.__init__": {
+     "okur": [
+      "data"
+     ],
+     "yazar": [
+      "data",
+      "limit",
+      "touched"
+     ],
+     "cagirir": [
+      "ValueError",
+      "enumerate",
+      "isinstance",
+      "set"
+     ]
+    },
+    "SparseMemory._check": {
+     "okur": [
+      "limit",
+      "touched"
+     ],
+     "yazar": [],
+     "cagirir": [
+      "IndexError",
+      "range"
+     ]
+    },
+    "SparseMemory.read_u64": {
+     "okur": [
+      "data"
+     ],
+     "yazar": [],
+     "cagirir": [
+      "_check",
+      "range",
+      "sum"
+     ]
+    },
+    "SparseMemory.write_u64": {
+     "okur": [
+      "data"
+     ],
+     "yazar": [],
+     "cagirir": [
+      "_check",
+      "enumerate"
+     ]
+    },
+    "SparseMemory.snapshot": {
+     "okur": [
+      "data",
+      "touched"
+     ],
+     "yazar": [],
+     "cagirir": [
+      "sorted"
+     ]
+    },
+    "_mem_write_imm": {
+     "okur": [],
+     "yazar": [],
+     "cagirir": []
+    },
+    "_mem_write_imm.fn": {
+     "okur": [],
+     "yazar": [],
+     "cagirir": []
+    },
+    "_mem_read_reg": {
+     "okur": [],
+     "yazar": [],
+     "cagirir": []
+    },
+    "_mem_read_reg.fn": {
+     "okur": [],
+     "yazar": [],
+     "cagirir": []
+    },
+    "_mem_write_reg": {
+     "okur": [],
+     "yazar": [],
+     "cagirir": []
+    },
+    "_mem_write_reg.fn": {
+     "okur": [],
+     "yazar": [],
+     "cagirir": []
+    },
+    "build_ops": {
+     "okur": [],
+     "yazar": [],
+     "cagirir": [
+      "_binary_imm",
+      "_binary_mem_read",
+      "_binary_op",
+      "_cmp",
+      "_lea",
+      "_mem_read_reg",
+      "_mem_write_imm",
+      "_mem_write_reg",
+      "_mov_imm",
+      "_mov_reg",
+      "_sar_imm",
+      "_shift_imm",
+      "_test",
+      "_unary",
+      "_xchg_reg",
+      "add"
+     ]
+    },
+    "build_ops.add": {
+     "okur": [],
+     "yazar": [],
+     "cagirir": []
+    },
+    "build_ops._cmp": {
+     "okur": [],
+     "yazar": [],
+     "cagirir": []
+    },
+    "build_ops._test": {
+     "okur": [],
+     "yazar": [],
+     "cagirir": []
+    },
+    "build_ops._syscall": {
+     "okur": [],
+     "yazar": [],
+     "cagirir": []
+    },
+    "_family_of": {
+     "okur": [],
+     "yazar": [],
+     "cagirir": []
+    },
+    "Emulator.__init__": {
+     "okur": [],
+     "yazar": [
+      "registers"
+     ],
+     "cagirir": [
+      "tuple"
+     ]
+    },
+    "Emulator.label_positions": {
+     "okur": [],
+     "yazar": [],
+     "cagirir": [
+      "enumerate",
+      "len"
+     ]
+    },
+    "Emulator.fresh_state": {
+     "okur": [
+      "registers"
+     ],
+     "yazar": [],
+     "cagirir": [
+      "SparseMemory"
+     ]
+    },
+    "Emulator.run": {
+     "okur": [
+      "registers"
+     ],
+     "yazar": [],
+     "cagirir": [
+      "fn",
+      "fresh_state",
+      "label_positions",
+      "len"
+     ]
+    },
+    "Emulator.matches": {
+     "okur": [],
+     "yazar": [],
+     "cagirir": [
+      "any",
+      "run"
+     ]
+    },
+    "Emulator.score": {
+     "okur": [],
+     "yazar": [],
+     "cagirir": [
+      "any",
+      "len",
+      "max",
+      "run",
+      "sum"
+     ]
+    },
+    "Emulator.score_yogun": {
+     "okur": [],
+     "yazar": [],
+     "cagirir": [
+      "any",
+      "float",
+      "len",
+      "run",
+      "set",
+      "sum"
+     ]
+    },
+    "Emulator._hamming_puani": {
+     "okur": [],
+     "yazar": [],
+     "cagirir": [
+      "bin",
+      "isinstance",
+      "len",
+      "set",
+      "sum"
+     ]
+    }
+   },
+   "durum": "bekliyor"
+  },
+  "/home/emrah/Genel/core/uzuv/asm_ogren_learning_state.py": {
+   "sinif": 1,
+   "def": 9,
+   "imzalar": {
+    "LearningState": "41835065ec24",
+    "LearningState.__post_init__": "0bd2f720da52",
+    "LearningState.yedek_dosya": "f3f77a92c1c0",
+    "LearningState.__deepcopy__": "dad5c699e320",
+    "LearningState.remember_program": "79d7cf7719a2",
+    "LearningState._durum_yukle": "c9c1b3683172",
+    "LearningState.load": "b4f1190d2b6c",
+    "LearningState.yedekten_yukle": "aa431ed1a6b2",
+    "LearningState.yedekle": "15d8c336a8f9",
+    "LearningState.save": "e0dd7d91e348"
+   },
+   "etki": {
+    "LearningState.__post_init__": {
+     "okur": [],
+     "yazar": [
+      "_kilit"
+     ],
+     "cagirir": []
+    },
+    "LearningState.yedek_dosya": {
+     "okur": [
+      "YEDEK_DOSYA_ADI",
+      "path"
+     ],
+     "yazar": [],
+     "cagirir": []
+    },
+    "LearningState.__deepcopy__": {
+     "okur": [
+      "__class__",
+      "__dict__"
+     ],
+     "yazar": [],
+     "cagirir": [
+      "id",
+      "setattr"
+     ]
+    },
+    "LearningState.remember_program": {
+     "okur": [
+      "primitives",
+      "programs"
+     ],
+     "yazar": [],
+     "cagirir": [
+      "len",
+      "list"
+     ]
+    },
+    "LearningState._durum_yukle": {
+     "okur": [
+      "failure_types",
+      "failures",
+      "level_max_length",
+      "primitives",
+      "programs",
+      "weights"
+     ],
+     "yazar": [
+      "failure_types",
+      "failures",
+      "history",
+      "level_max_length",
+      "level_start_idx",
+      "max_length",
+      "max_level",
+      "primitives",
+      "programs",
+      "total_tasks"
+     ],
+     "cagirir": [
+      "_gecmis_kaydi_gecerli",
+      "all",
+      "dict",
+      "int",
+      "isinstance",
+      "list",
+      "set",
+      "str",
+      "tuple"
+     ]
+    },
+    "LearningState.load": {
+     "okur": [
+      "_kilit",
+      "path"
+     ],
+     "yazar": [],
+     "cagirir": [
+      "_durum_yukle",
+      "yedekten_yukle"
+     ]
+    },
+    "LearningState.yedekten_yukle": {
+     "okur": [
+      "_kilit",
+      "yedek_dosya"
+     ],
+     "yazar": [],
+     "cagirir": [
+      "_durum_yukle"
+     ]
+    },
+    "LearningState.yedekle": {
+     "okur": [
+      "_kilit",
+      "failure_types",
+      "failures",
+      "history",
+      "level_max_length",
+      "level_start_idx",
+      "max_length",
+      "max_level",
+      "primitives",
+      "programs",
+      "total_tasks",
+      "weights",
+      "yedek_dosya"
+     ],
+     "yazar": [],
+     "cagirir": [
+      "list"
+     ]
+    },
+    "LearningState.save": {
+     "okur": [
+      "YEDEK_ARALIGI",
+      "_kilit",
+      "failure_types",
+      "failures",
+      "history",
+      "level_max_length",
+      "level_start_idx",
+      "max_length",
+      "max_level",
+      "path",
+      "primitives",
+      "programs",
+      "total_tasks",
+      "weights",
+      "yedek_sayaci"
+     ],
+     "yazar": [
+      "yedek_sayaci"
+     ],
+     "cagirir": [
+      "dict",
+      "isinstance",
+      "len",
+      "list",
+      "set",
+      "sorted",
+      "sum",
+      "yedekle"
+     ]
+    }
+   },
+   "durum": "bekliyor"
+  },
+  "/home/emrah/Genel/core/uzuv/asm_ogren_constants.py": {
+   "sinif": 0,
+   "def": 16,
+   "imzalar": {
+    "_termal_sensor_yolu": "6f3a75cfd5be",
+    "_l4_mov_imm_add_imm": "61196f78b118",
+    "_l4_xor_reg_add_imm": "8c5fdb371d9c",
+    "_l4_mov_reg_add_imm": "121149f9aca2",
+    "_l4_shl_reg_add_imm": "487e2b85c79c",
+    "_l4_mov_mem_add_imm": "5d9c313376fe",
+    "_l4_push_pop": "8f76ebcbb9ba",
+    "_l4_cmp_reg_jz": "a03a1b42aa28",
+    "_l4_add_reg_sub_imm": "55be68c5f0c1",
+    "_l4_lea_reg_add_imm": "73cff3a2ee98",
+    "_l4_mov_reg_xor_imm": "862d41492f67",
+    "_l4_imul_reg_add_imm": "b351a95b2012",
+    "_l4_xor_reg_add_reg": "7055ccbd2460",
+    "_cmp_imm": "2f2a90779407",
+    "_build_level4_templates": "421fd00faedb",
+    "_extract_registers": "83039e6dab4c"
+   },
+   "etki": {
+    "_termal_sensor_yolu": {
+     "okur": [],
+     "yazar": [],
+     "cagirir": [
+      "str"
+     ]
+    },
+    "_extract_registers": {
+     "okur": [],
+     "yazar": [],
+     "cagirir": []
+    },
+    "_l4_mov_imm_add_imm": {
+     "okur": [],
+     "yazar": [],
+     "cagirir": [
+      "_binary_imm",
+      "_mov_imm"
+     ]
+    },
+    "_l4_xor_reg_add_imm": {
+     "okur": [],
+     "yazar": [],
+     "cagirir": [
+      "_binary_imm",
+      "_binary_op"
+     ]
+    },
+    "_l4_mov_reg_add_imm": {
+     "okur": [],
+     "yazar": [],
+     "cagirir": [
+      "_binary_imm",
+      "_mov_reg"
+     ]
+    },
+    "_l4_shl_reg_add_imm": {
+     "okur": [],
+     "yazar": [],
+     "cagirir": [
+      "_binary_imm",
+      "_shift_imm"
+     ]
+    },
+    "_l4_mov_mem_add_imm": {
+     "okur": [],
+     "yazar": [],
+     "cagirir": [
+      "_binary_mem_read"
+     ]
+    },
+    "_l4_push_pop": {
+     "okur": [],
+     "yazar": [],
+     "cagirir": []
+    },
+    "_l4_cmp_reg_jz": {
+     "okur": [],
+     "yazar": [],
+     "cagirir": [
+      "_cmp_imm"
+     ]
+    },
+    "_l4_add_reg_sub_imm": {
+     "okur": [],
+     "yazar": [],
+     "cagirir": [
+      "_binary_imm",
+      "_binary_op"
+     ]
+    },
+    "_l4_lea_reg_add_imm": {
+     "okur": [],
+     "yazar": [],
+     "cagirir": [
+      "_binary_imm",
+      "_lea"
+     ]
+    },
+    "_l4_mov_reg_xor_imm": {
+     "okur": [],
+     "yazar": [],
+     "cagirir": [
+      "_binary_imm",
+      "_mov_reg"
+     ]
+    },
+    "_l4_imul_reg_add_imm": {
+     "okur": [],
+     "yazar": [],
+     "cagirir": [
+      "_binary_imm",
+      "_binary_op"
+     ]
+    },
+    "_l4_xor_reg_add_reg": {
+     "okur": [],
+     "yazar": [],
+     "cagirir": [
+      "_binary_op"
+     ]
+    },
+    "_cmp_imm": {
+     "okur": [],
+     "yazar": [],
+     "cagirir": []
+    },
+    "_build_level4_templates": {
+     "okur": [],
+     "yazar": [],
+     "cagirir": [
+      "_l4_add_reg_sub_imm",
+      "_l4_cmp_reg_jz",
+      "_l4_imul_reg_add_imm",
+      "_l4_lea_reg_add_imm",
+      "_l4_mov_imm_add_imm",
+      "_l4_mov_reg_add_imm",
+      "_l4_mov_reg_xor_imm",
+      "_l4_push_pop",
+      "_l4_shl_reg_add_imm",
+      "_l4_xor_reg_add_imm",
+      "_l4_xor_reg_add_reg"
+     ]
+    }
+   },
+   "durum": "degisti"
+  },
+  "/home/emrah/Genel/core/uzuv/asm_ogren_weight_table.py": {
+   "sinif": 1,
+   "def": 5,
+   "imzalar": {
+    "WeightTable": "cc6afe59a935",
+    "WeightTable.weights": "a49e0f6bb4bd",
+    "WeightTable.weights.valid_counts": "5f1fed9bb9b2",
+    "WeightTable.weights.weighted_counts": "bd5f3b26c662",
+    "WeightTable.weights.family_weight": "1fefc5c0faf5",
+    "WeightTable.record_attempts": "4a4e9d780ab8"
+   },
+   "etki": {
+    "WeightTable.weights": {
+     "okur": [
+      "LIFT_ALT",
+      "LIFT_ONSEL",
+      "LIFT_UST",
+      "NOTR",
+      "records"
+     ],
+     "yazar": [],
+     "cagirir": [
+      "family_weight",
+      "isinstance",
+      "len",
+      "max",
+      "min",
+      "sum",
+      "tuple",
+      "valid_counts",
+      "weighted_counts"
+     ]
+    },
+    "WeightTable.weights.valid_counts": {
+     "okur": [],
+     "yazar": [],
+     "cagirir": [
+      "isinstance",
+      "len",
+      "min"
+     ]
+    },
+    "WeightTable.weights.weighted_counts": {
+     "okur": [],
+     "yazar": [],
+     "cagirir": [
+      "sum"
+     ]
+    },
+    "WeightTable.weights.family_weight": {
+     "okur": [
+      "LIFT_ALT",
+      "LIFT_ONSEL",
+      "LIFT_UST",
+      "NOTR"
+     ],
+     "yazar": [],
+     "cagirir": [
+      "max",
+      "min"
+     ]
+    },
+    "WeightTable.record_attempts": {
+     "okur": [
+      "records"
+     ],
+     "yazar": [],
+     "cagirir": [
+      "TypeError",
+      "ValueError",
+      "any",
+      "bool",
+      "int",
+      "isinstance",
+      "len",
+      "max",
+      "min"
+     ]
+    }
+   },
+   "durum": "bekliyor"
+  },
+  "/home/emrah/Genel/core/uzuv/asm_ogren_core.py": {
+   "sinif": 2,
+   "def": 11,
+   "imzalar": {
+    "Task": "bf8a589ce482",
+    "SolveResult": "e42db7a9607b",
+    "_verified_family_evidence": "4016d1044ea6",
+    "_iliski_turu": "791253f6708c",
+    "context_key": "d0e25dc72948",
+    "_gorev_ozellik_vektoru": "b61482e37443",
+    "_operand_form_tipi": "d3e665d81239",
+    "_extract_op_and_form": "060d10cac3cb",
+    "filter_and_rank_candidates": "51672ef76103",
+    "filter_and_rank_candidates._weight_score": "c6b9a2286c49",
+    "_prefix_to_nn_category": "ccaa076a31dc",
+    "_gecmis_kaydi_gecerli": "ee329058c3de",
+    "_normalize_memory_mapping": "ce78fcfaf527"
+   },
+   "etki": {
+    "_verified_family_evidence": {
+     "okur": [],
+     "yazar": [],
+     "cagirir": [
+      "_family_of",
+      "int"
+     ]
+    },
+    "_iliski_turu": {
+     "okur": [],
+     "yazar": [],
+     "cagirir": [
+      "int",
+      "sorted"
+     ]
+    },
+    "context_key": {
+     "okur": [],
+     "yazar": [],
+     "cagirir": [
+      "_iliski_turu",
+      "all",
+      "any",
+      "len",
+      "set",
+      "str",
+      "tuple",
+      "zip"
+     ]
+    },
+    "_gorev_ozellik_vektoru": {
+     "okur": [],
+     "yazar": [],
+     "cagirir": [
+      "_iliski_turu",
+      "any",
+      "enumerate",
+      "len",
+      "max",
+      "min",
+      "range"
+     ]
+    },
+    "_operand_form_tipi": {
+     "okur": [],
+     "yazar": [],
+     "cagirir": []
+    },
+    "_extract_op_and_form": {
+     "okur": [],
+     "yazar": [],
+     "cagirir": [
+      "_operand_form_tipi",
+      "isinstance",
+      "len",
+      "str"
+     ]
+    },
+    "filter_and_rank_candidates": {
+     "okur": [],
+     "yazar": [],
+     "cagirir": [
+      "_extract_op_and_form",
+      "_weight_score",
+      "enumerate",
+      "float",
+      "hasattr",
+      "isinstance",
+      "len",
+      "list",
+      "max",
+      "sorted",
+      "str"
+     ]
+    },
+    "filter_and_rank_candidates._weight_score": {
+     "okur": [],
+     "yazar": [],
+     "cagirir": [
+      "_extract_op_and_form",
+      "float",
+      "hasattr",
+      "isinstance"
+     ]
+    },
+    "_prefix_to_nn_category": {
+     "okur": [],
+     "yazar": [],
+     "cagirir": []
+    },
+    "_gecmis_kaydi_gecerli": {
+     "okur": [],
+     "yazar": [],
+     "cagirir": [
+      "isinstance"
+     ]
+    },
+    "_normalize_memory_mapping": {
+     "okur": [],
+     "yazar": [],
+     "cagirir": [
+      "ValueError",
+      "int",
+      "isinstance"
+     ]
+    }
+   },
+   "durum": "bekliyor"
+  },
+  "/home/emrah/Genel/core/uzuv/asm_ogren_cli.py": {
+   "sinif": 0,
+   "def": 0,
+   "imzalar": {},
+   "etki": {},
+   "durum": "bekliyor"
+  },
+  "/home/emrah/Genel/core/uzuv/asm_ogren_beam_search.py": {
+   "sinif": 12,
+   "def": 60,
+   "imzalar": {
+    "BeamSearchStrategy": "fb6703ec6375",
+    "BeamSearchStrategy.order_ops": "f418889b9216",
+    "BeamSearchStrategy.on_attempt": "9b402982894f",
+    "BeamSearchStrategy.on_success": "9b402982894f",
+    "FamilyScatteringStrategy": "dfb4bbc324c9",
+    "FamilyScatteringStrategy.order_ops": "4fb656419a91",
+    "TargetRegisterBiasStrategy": "dfb4bbc324c9",
+    "TargetRegisterBiasStrategy.order_ops": "79f9eaf6d481",
+    "TargetRegisterBiasStrategy.order_ops._key": "91302ec1d020",
+    "RandomExplorationStrategy": "dfb4bbc324c9",
+    "RandomExplorationStrategy.order_ops": "672bcd3805a4",
+    "ModelSuggestionStrategy": "dfb4bbc324c9",
+    "ModelSuggestionStrategy.__init__": "0137363986b4",
+    "ModelSuggestionStrategy.order_ops": "e1ad9710164b",
+    "AdapterFilterStrategy": "dfb4bbc324c9",
+    "AdapterFilterStrategy.__init__": "303040e6cbc1",
+    "AdapterFilterStrategy.order_ops": "343e3bafa3d3",
+    "Level4LabelRestrictionStrategy": "dfb4bbc324c9",
+    "Level4LabelRestrictionStrategy.order_ops": "d28677e461a9",
+    "Level3ScratchRegisterStrategy": "dfb4bbc324c9",
+    "Level3ScratchRegisterStrategy.order_ops": "125963f7cefe",
+    "Level3ScratchRegisterStrategy.order_ops._hedef": "0e24a2fcd798",
+    "CompositeStrategy": "dfb4bbc324c9",
+    "CompositeStrategy.__init__": "a81954be21aa",
+    "CompositeStrategy.order_ops": "88526f07a724",
+    "_w": "c759448e9eae",
+    "BeamSearchMetrics": "276c8400940a",
+    "BeamSearchMetrics.record_attempt": "02fbdf06d81e",
+    "BeamSearchMetrics.record_success": "da82d0c85555",
+    "BeamSearchMetrics.get_success_rate": "1edd821f167a",
+    "BeamSearchMetrics.get_report": "6e1e79a10582",
+    "_dedup_uygun": "a534c93283e4",
+    "score_yogun": "e08c2d507b26",
+    "_cached_program_mutations": "d557efa7fcf8",
+    "_cached_program_mutations.add_imm": "2b673ec5f7bf",
+    "_limit_diverse_beam": "0be33dd5fb98",
+    "_limit_diverse_beam.signature": "5e0aa4716ec2",
+    "_select_beam_ops": "57bab8db5f90",
+    "SymbolicFlowPruner": "fb6703ec6375",
+    "SymbolicFlowPruner.__init__": "e51e88b8ec09",
+    "SymbolicFlowPruner._normalize_op": "2d145b9462c6",
+    "SymbolicFlowPruner._extract_flow_ops": "b353b86a419a",
+    "SymbolicFlowPruner.flow_ops": "9441f1c6cce7",
+    "SymbolicFlowPruner.should_prune": "5a255332d2c6",
+    "build_flow_tasks": "5db01e81d999",
+    "BeamSearchSolver": "fb6703ec6375",
+    "BeamSearchSolver.__init__": "a18ca8d3acf8",
+    "BeamSearchSolver._default_strategies": "beeeab71b77e",
+    "BeamSearchSolver._selected_ops": "53d9e8a2f86f",
+    "BeamSearchSolver._limiti_sec": "62eecd52731a",
+    "BeamSearchSolver._kayitla_basarisizlik": "9e5e99fa536a",
+    "BeamSearchSolver._determine_failure_type": "3ee9d6e37793",
+    "BeamSearchSolver._verify_real_all": "569d8c071c2a",
+    "BeamSearchSolver._verify_independent": "fd23c1fd6268",
+    "BeamSearchSolver.solve_bfs": "3adf5a58523d",
+    "BeamSearchSolver.solve_bfs.kabul": "8cc6881f5af8",
+    "BeamSearchSolver.solve_esdeger": "508b17e98226",
+    "BeamSearchSolver.solve_esdeger.kabul": "8cc6881f5af8",
+    "BeamSearchSolver.solve": "f9ce0bf3f4d2",
+    "BeamSearchSolver.solve.exhausted": "a46def8e9d27",
+    "BeamSearchSolver.solve._rsp_hedef": "8a4827d005ea",
+    "BeamSearchSolver.solve._h": "0e24a2fcd798",
+    "BeamSearchSolver.solve.beam_cap": "d024f033d992",
+    "BeamSearchSolver.solve.remember": "145160a1499b",
+    "BeamSearchSolver.solve.try_candidate": "d5342d6ef7a5",
+    "BeamSearchSolver.solve.bf_bitti_2": "2db507be9414",
+    "BeamSearchSolver.solve.bf_bitti_34": "66cf241b3a62",
+    "BeamSearchSolver._try_sketch_solutions": "c6984c97316d",
+    "BeamSearchSolver._try_level4_templates": "461cad9bf7ed",
+    "BeamSearchSolver._verify_single": "12a7e7e13108",
+    "BeamSearchSolver._build_result": "db0472028f4e",
+    "_bfs_yukle": "b86aa7493c8f"
+   },
+   "etki": {
+    "BeamSearchStrategy.order_ops": {
+     "okur": [],
+     "yazar": [],
+     "cagirir": []
+    },
+    "BeamSearchStrategy.on_attempt": {
+     "okur": [],
+     "yazar": [],
+     "cagirir": []
+    },
+    "BeamSearchStrategy.on_success": {
+     "okur": [],
+     "yazar": [],
+     "cagirir": []
+    },
+    "FamilyScatteringStrategy.order_ops": {
+     "okur": [],
+     "yazar": [],
+     "cagirir": [
+      "_w",
+      "len",
+      "min",
+      "sorted"
+     ]
+    },
+    "TargetRegisterBiasStrategy.order_ops": {
+     "okur": [],
+     "yazar": [],
+     "cagirir": [
+      "len",
+      "list",
+      "sorted"
+     ]
+    },
+    "TargetRegisterBiasStrategy.order_ops._key": {
+     "okur": [],
+     "yazar": [],
+     "cagirir": [
+      "len"
+     ]
+    },
+    "RandomExplorationStrategy.order_ops": {
+     "okur": [],
+     "yazar": [],
+     "cagirir": [
+      "list"
+     ]
+    },
+    "ModelSuggestionStrategy.__init__": {
+     "okur": [],
+     "yazar": [
+      "ogretim_modeli"
+     ],
+     "cagirir": []
+    },
+    "ModelSuggestionStrategy.order_ops": {
+     "okur": [
+      "ogretim_modeli"
+     ],
+     "yazar": [],
+     "cagirir": [
+      "_gorev_ozellik_vektoru",
+      "enumerate",
+      "len",
+      "list",
+      "sorted"
+     ]
+    },
+    "AdapterFilterStrategy.__init__": {
+     "okur": [],
+     "yazar": [
+      "adapter",
+      "prefer_flag_change"
+     ],
+     "cagirir": []
+    },
+    "AdapterFilterStrategy.order_ops": {
+     "okur": [
+      "adapter",
+      "prefer_flag_change"
+     ],
+     "yazar": [],
+     "cagirir": [
+      "filter_and_rank_candidates",
+      "list"
+     ]
+    },
+    "Level4LabelRestrictionStrategy.order_ops": {
+     "okur": [],
+     "yazar": [],
+     "cagirir": [
+      "list"
+     ]
+    },
+    "Level3ScratchRegisterStrategy.order_ops": {
+     "okur": [],
+     "yazar": [],
+     "cagirir": [
+      "_hedef",
+      "len",
+      "list",
+      "set"
+     ]
+    },
+    "Level3ScratchRegisterStrategy.order_ops._hedef": {
+     "okur": [],
+     "yazar": [],
+     "cagirir": [
+      "len"
+     ]
+    },
+    "CompositeStrategy.__init__": {
+     "okur": [],
+     "yazar": [
+      "strategies"
+     ],
+     "cagirir": [
+      "list"
+     ]
+    },
+    "CompositeStrategy.order_ops": {
+     "okur": [
+      "strategies"
+     ],
+     "yazar": [],
+     "cagirir": [
+      "list"
+     ]
+    },
+    "_w": {
+     "okur": [],
+     "yazar": [],
+     "cagirir": [
+      "float",
+      "hasattr"
+     ]
+    },
+    "BeamSearchMetrics.record_attempt": {
+     "okur": [
+      "attempts",
+      "strategy_attempts"
+     ],
+     "yazar": [],
+     "cagirir": []
+    },
+    "BeamSearchMetrics.record_success": {
+     "okur": [
+      "strategy_successes",
+      "successes"
+     ],
+     "yazar": [],
+     "cagirir": []
+    },
+    "BeamSearchMetrics.get_success_rate": {
+     "okur": [
+      "attempts",
+      "successes"
+     ],
+     "yazar": [],
+     "cagirir": []
+    },
+    "BeamSearchMetrics.get_report": {
+     "okur": [
+      "attempts",
+      "strategy_attempts",
+      "strategy_successes",
+      "successes"
+     ],
+     "yazar": [],
+     "cagirir": [
+      "dict",
+      "get_success_rate"
+     ]
+    },
+    "_dedup_uygun": {
+     "okur": [],
+     "yazar": [],
+     "cagirir": [
+      "_dedup_uygun",
+      "all",
+      "any",
+      "isinstance"
+     ]
+    },
+    "score_yogun": {
+     "okur": [],
+     "yazar": [],
+     "cagirir": [
+      "bool",
+      "len",
+      "max",
+      "set",
+      "sorted",
+      "tuple"
+     ]
+    },
+    "_cached_program_mutations": {
+     "okur": [],
+     "yazar": [],
+     "cagirir": [
+      "add_imm",
+      "enumerate",
+      "int",
+      "len",
+      "list",
+      "set",
+      "str",
+      "tuple",
+      "zip"
+     ]
+    },
+    "_cached_program_mutations.add_imm": {
+     "okur": [],
+     "yazar": [],
+     "cagirir": []
+    },
+    "_limit_diverse_beam": {
+     "okur": [],
+     "yazar": [],
+     "cagirir": [
+      "all",
+      "id",
+      "len",
+      "set",
+      "signature",
+      "sorted",
+      "tuple"
+     ]
+    },
+    "_limit_diverse_beam.signature": {
+     "okur": [],
+     "yazar": [],
+     "cagirir": [
+      "len",
+      "tuple"
+     ]
+    },
+    "_select_beam_ops": {
+     "okur": [],
+     "yazar": [],
+     "cagirir": [
+      "len",
+      "list",
+      "set",
+      "sorted"
+     ]
+    },
+    "SymbolicFlowPruner.__init__": {
+     "okur": [
+      "_all_flow_ops",
+      "_flow_ops_by_id"
+     ],
+     "yazar": [
+      "_all_flow_ops",
+      "_flow_ops_by_id",
+      "flows"
+     ],
+     "cagirir": [
+      "_extract_flow_ops",
+      "set",
+      "str"
+     ]
+    },
+    "SymbolicFlowPruner._normalize_op": {
+     "okur": [],
+     "yazar": [],
+     "cagirir": [
+      "str"
+     ]
+    },
+    "SymbolicFlowPruner._extract_flow_ops": {
+     "okur": [],
+     "yazar": [],
+     "cagirir": [
+      "isinstance",
+      "set"
+     ]
+    },
+    "SymbolicFlowPruner.flow_ops": {
+     "okur": [
+      "_flow_ops_by_id"
+     ],
+     "yazar": [],
+     "cagirir": [
+      "set"
+     ]
+    },
+    "SymbolicFlowPruner.should_prune": {
+     "okur": [],
+     "yazar": [],
+     "cagirir": [
+      "_normalize_op",
+      "len"
+     ]
+    },
+    "build_flow_tasks": {
+     "okur": [],
+     "yazar": [],
+     "cagirir": [
+      "dict",
+      "enumerate",
+      "int",
+      "isinstance",
+      "len",
+      "list",
+      "str"
+     ]
+    },
+    "BeamSearchSolver.__init__": {
+     "okur": [],
+     "yazar": [
+      "_bfs_exhausted",
+      "_deneme_sayaci",
+      "adapter",
+      "curriculum",
+      "emulator",
+      "metrics",
+      "ogretim_modeli",
+      "ops",
+      "pruner",
+      "strategies"
+     ],
+     "cagirir": [
+      "BeamSearchMetrics",
+      "_default_strategies",
+      "list"
+     ]
+    },
+    "BeamSearchSolver._default_strategies": {
+     "okur": [
+      "adapter",
+      "ogretim_modeli"
+     ],
+     "yazar": [],
+     "cagirir": [
+      "AdapterFilterStrategy",
+      "FamilyScatteringStrategy",
+      "Level3ScratchRegisterStrategy",
+      "Level4LabelRestrictionStrategy",
+      "ModelSuggestionStrategy",
+      "RandomExplorationStrategy",
+      "TargetRegisterBiasStrategy"
+     ]
+    },
+    "BeamSearchSolver._selected_ops": {
+     "okur": [
+      "curriculum",
+      "ops"
+     ],
+     "yazar": [],
+     "cagirir": [
+      "ops_for_level"
+     ]
+    },
+    "BeamSearchSolver._limiti_sec": {
+     "okur": [
+      "_deneme_sayaci"
+     ],
+     "yazar": [],
+     "cagirir": [
+      "len",
+      "set",
+      "sorted"
+     ]
+    },
+    "BeamSearchSolver._kayitla_basarisizlik": {
+     "okur": [
+      "_deneme_sayaci"
+     ],
+     "yazar": [],
+     "cagirir": [
+      "_limiti_sec",
+      "len",
+      "set"
+     ]
+    },
+    "BeamSearchSolver._determine_failure_type": {
+     "okur": [],
+     "yazar": [],
+     "cagirir": []
+    },
+    "BeamSearchSolver._verify_real_all": {
+     "okur": [],
+     "yazar": [],
+     "cagirir": [
+      "_determine_failure_type",
+      "isinstance",
+      "karsilastir",
+      "sorted",
+      "tuple"
+     ]
+    },
+    "BeamSearchSolver._verify_independent": {
+     "okur": [
+      "emulator"
+     ],
+     "yazar": [],
+     "cagirir": [
+      "_selected_ops",
+      "_verify_real_all",
+      "any",
+      "bool",
+      "enumerate",
+      "len",
+      "max",
+      "range",
+      "set",
+      "sorted",
+      "tuple"
+     ]
+    },
+    "BeamSearchSolver.solve_bfs": {
+     "okur": [
+      "curriculum",
+      "emulator"
+     ],
+     "yazar": [
+      "_bfs_exhausted"
+     ],
+     "cagirir": [
+      "SolveResult",
+      "_bfs_yukle",
+      "_verify_independent",
+      "_verify_real_all",
+      "bool",
+      "cg",
+      "context_key",
+      "dict",
+      "int",
+      "list",
+      "min"
+     ]
+    },
+    "BeamSearchSolver.solve_bfs.kabul": {
+     "okur": [
+      "emulator"
+     ],
+     "yazar": [],
+     "cagirir": []
+    },
+    "BeamSearchSolver.solve_esdeger": {
+     "okur": [
+      "curriculum",
+      "emulator"
+     ],
+     "yazar": [],
+     "cagirir": [
+      "Problem",
+      "SolveResult",
+      "_verify_independent",
+      "_verify_real_all",
+      "any",
+      "bool",
+      "context_key",
+      "dict",
+      "eg_coz",
+      "getattr",
+      "int",
+      "list",
+      "min"
+     ]
+    },
+    "BeamSearchSolver.solve_esdeger.kabul": {
+     "okur": [
+      "emulator"
+     ],
+     "yazar": [],
+     "cagirir": []
+    },
+    "BeamSearchSolver.solve": {
+     "okur": [
+      "adapter",
+      "curriculum",
+      "emulator",
+      "metrics",
+      "pruner",
+      "strategies"
+     ],
+     "yazar": [
+      "pruner"
+     ],
+     "cagirir": [
+      "SolveResult",
+      "SymbolicFlowPruner",
+      "_cached_program_mutations",
+      "_dedup_uygun",
+      "_h",
+      "_kayitla_basarisizlik",
+      "_limit_diverse_beam",
+      "_odak_sirala",
+      "_okunan_yazmac_sayisi",
+      "_rsp_hedef",
+      "_select_beam_ops",
+      "_selected_ops",
+      "_try_level4_templates",
+      "_try_sketch_solutions",
+      "_verify_independent",
+      "_verify_real_all",
+      "_w",
+      "all",
+      "any",
+      "beam_cap",
+      "bf_bitti_2",
+      "bf_bitti_34",
+      "bool",
+      "context_key",
+      "enumerate",
+      "exhausted",
+      "getattr",
+      "int",
+      "len",
+      "list",
+      "max",
+      "min",
+      "pre_exhausted",
+      "range",
+      "remember",
+      "reversed",
+      "set",
+      "sorted",
+      "sum",
+      "try_candidate",
+      "tuple"
+     ]
+    },
+    "BeamSearchSolver.solve.exhausted": {
+     "okur": [],
+     "yazar": [],
+     "cagirir": []
+    },
+    "BeamSearchSolver.solve._rsp_hedef": {
+     "okur": [],
+     "yazar": [],
+     "cagirir": [
+      "len"
+     ]
+    },
+    "BeamSearchSolver.solve._h": {
+     "okur": [],
+     "yazar": [],
+     "cagirir": [
+      "len"
+     ]
+    },
+    "BeamSearchSolver.solve.beam_cap": {
+     "okur": [],
+     "yazar": [],
+     "cagirir": [
+      "len",
+      "list",
+      "max",
+      "min",
+      "range",
+      "sum"
+     ]
+    },
+    "BeamSearchSolver.solve.remember": {
+     "okur": [],
+     "yazar": [],
+     "cagirir": []
+    },
+    "BeamSearchSolver.solve.try_candidate": {
+     "okur": [
+      "emulator",
+      "metrics"
+     ],
+     "yazar": [],
+     "cagirir": [
+      "exhausted"
+     ]
+    },
+    "BeamSearchSolver.solve.bf_bitti_2": {
+     "okur": [],
+     "yazar": [],
+     "cagirir": [
+      "exhausted"
+     ]
+    },
+    "BeamSearchSolver.solve.bf_bitti_34": {
+     "okur": [],
+     "yazar": [],
+     "cagirir": [
+      "exhausted"
+     ]
+    },
+    "BeamSearchSolver._try_sketch_solutions": {
+     "okur": [
+      "curriculum",
+      "emulator"
+     ],
+     "yazar": [],
+     "cagirir": [
+      "_binary_imm",
+      "_binary_op",
+      "_build_result",
+      "_mov_imm",
+      "_mov_reg",
+      "_shift_imm",
+      "_unary",
+      "_verify_single",
+      "all",
+      "any",
+      "len",
+      "list",
+      "min",
+      "mk_op",
+      "set",
+      "sorted"
+     ]
+    },
+    "BeamSearchSolver._verify_single": {
+     "okur": [],
+     "yazar": [],
+     "cagirir": [
+      "_verify_independent",
+      "_verify_real_all"
+     ]
+    },
+    "BeamSearchSolver._build_result": {
+     "okur": [],
+     "yazar": [],
+     "cagirir": [
+      "SolveResult",
+      "dict"
+     ]
+    },
+    "_bfs_yukle": {
+     "okur": [],
+     "yazar": [],
+     "cagirir": []
+    },
+    "BeamSearchSolver._try_level4_templates": {
+     "okur": [
+      "curriculum",
+      "emulator",
+      "metrics"
+     ],
+     "yazar": [],
+     "cagirir": [
+      "_build_result",
+      "_verify_independent",
+      "_verify_real_all",
+      "all",
+      "exhausted",
+      "len",
+      "list",
+      "min",
+      "mk_ops"
+     ]
+    }
+   },
+   "durum": "degisti"
+  },
+  "/home/emrah/Genel/core/uzuv/asm_ogren_task_generator.py": {
+   "sinif": 1,
+   "def": 9,
+   "imzalar": {
+    "TaskGenerator": "fb6703ec6375",
+    "TaskGenerator.__init__": "630baf86605a",
+    "TaskGenerator._selected_ops": "53d9e8a2f86f",
+    "TaskGenerator._reducible": "bd2f62c6db24",
+    "TaskGenerator._normalize_flow_line": "9204395a943b",
+    "TaskGenerator._resolve_dynamic_op": "5dcae1a3e202",
+    "TaskGenerator._resolve_dynamic_op._cmp_imm": "f1b8e6aa89da",
+    "TaskGenerator._resolve_dynamic_op._test_imm": "382e39437b58",
+    "TaskGenerator._flow_task_to_task": "3f9490126233",
+    "TaskGenerator.generate": "202f57735831"
+   },
+   "etki": {
+    "TaskGenerator.__init__": {
+     "okur": [],
+     "yazar": [
+      "_flow_idx",
+      "_flow_task_specs",
+      "adapter",
+      "curriculum",
+      "emulator",
+      "ops"
+     ],
+     "cagirir": [
+      "build_flow_tasks"
+     ]
+    },
+    "TaskGenerator._selected_ops": {
+     "okur": [
+      "curriculum",
+      "ops"
+     ],
+     "yazar": [],
+     "cagirir": [
+      "ops_for_level"
+     ]
+    },
+    "TaskGenerator._reducible": {
+     "okur": [
+      "emulator",
+      "ops"
+     ],
+     "yazar": [],
+     "cagirir": []
+    },
+    "TaskGenerator._normalize_flow_line": {
+     "okur": [],
+     "yazar": [],
+     "cagirir": []
+    },
+    "TaskGenerator._resolve_dynamic_op": {
+     "okur": [],
+     "yazar": [],
+     "cagirir": [
+      "_binary_imm",
+      "_mov_imm",
+      "_sar_imm",
+      "_shift_imm",
+      "int"
+     ]
+    },
+    "TaskGenerator._resolve_dynamic_op._cmp_imm": {
+     "okur": [],
+     "yazar": [],
+     "cagirir": []
+    },
+    "TaskGenerator._resolve_dynamic_op._test_imm": {
+     "okur": [],
+     "yazar": [],
+     "cagirir": []
+    },
+    "TaskGenerator._flow_task_to_task": {
+     "okur": [
+      "emulator"
+     ],
+     "yazar": [],
+     "cagirir": [
+      "Task",
+      "_normalize_flow_line",
+      "_resolve_dynamic_op",
+      "bool",
+      "dict",
+      "enumerate",
+      "int",
+      "isinstance",
+      "len",
+      "range",
+      "str"
+     ]
+    },
+    "TaskGenerator.generate": {
+     "okur": [
+      "_flow_idx",
+      "_flow_task_specs",
+      "curriculum",
+      "emulator"
+     ],
+     "yazar": [
+      "_flow_idx"
+     ],
+     "cagirir": [
+      "Task",
+      "_flow_task_to_task",
+      "_reducible",
+      "_selected_ops",
+      "any",
+      "bool",
+      "enumerate",
+      "len",
+      "max",
+      "min",
+      "range",
+      "set",
+      "sorted",
+      "tuple"
+     ]
+    }
+   },
+   "durum": "bekliyor"
   }
  },
  "dosyalar": {
@@ -219909,13 +223590,13 @@
   },
   "/home/emrah/Genel/core/decision.py": {
    "yol": "decision.py",
-   "hash_sha256": "4653eced7bf24e379455bf396d0e2a687b9676ff1ab72e71f1dfdbb679cec4d6",
-   "boyut": 15576,
-   "mtime": 1798313662.8563187,
+   "hash_sha256": "53af5f4fbc1f5a49e3cc52a22735f6c11c94023d483fab0ad7c5e19877779bb1",
+   "boyut": 16599,
+   "mtime": 1798483641.5172102,
    "inode": 792686,
    "mod": 33188,
    "tur": "dosya",
-   "son_guncelleme": "2026-12-26T19:57:27.471013+00:00"
+   "son_guncelleme": "2026-12-28T18:56:47.009188+00:00"
   },
   "/home/emrah/Genel/core/surec.py": {
    "yol": "surec.py",
@@ -220759,13 +224440,13 @@
   },
   "/home/emrah/Genel/core/organism.py": {
    "yol": "organism.py",
-   "hash_sha256": "717fca7920c69aa18eb8551cedda402e7868aeba1e69e91f8a484daae64a2ba2",
-   "boyut": 144853,
-   "mtime": 1798192449.5207613,
+   "hash_sha256": "6f96ef6a694e5872c4f1a1a8641c912351283802399b3942802caea7aefcf356",
+   "boyut": 150102,
+   "mtime": 1798487012.8744028,
    "inode": 794430,
    "mod": 33188,
    "tur": "dosya",
-   "son_guncelleme": "2026-12-25T09:54:11.363612+00:00"
+   "son_guncelleme": "2026-12-28T19:46:28.807586+00:00"
   },
   "/home/emrah/Genel/core/journal.py": {
    "yol": "journal.py",
@@ -220799,13 +224480,13 @@
   },
   "/home/emrah/Genel/core/drives.py": {
    "yol": "drives.py",
-   "hash_sha256": "92cba86a80257237ae1eb596c9a12c98ad048bb9feda80630fb4d69a80ebdf3a",
-   "boyut": 20442,
-   "mtime": 1797975877.7988546,
+   "hash_sha256": "cc02ade4cf96930956313f246a020673bc7b0eed5d8e5898d08ac49bc6b4e672",
+   "boyut": 18544,
+   "mtime": 1798494567.9203725,
    "inode": 794129,
    "mod": 33188,
    "tur": "dosya",
-   "son_guncelleme": "2026-12-22T21:53:30.157580+00:00"
+   "son_guncelleme": "2026-12-28T21:59:16.522628+00:00"
   },
   "/home/emrah/Genel/core/durum_raporu.py": {
    "yol": "durum_raporu.py",
@@ -220909,13 +224590,13 @@
   },
   "/home/emrah/Genel/core/uzuv/asm_ogren.py": {
    "yol": "uzuv/asm_ogren.py",
-   "hash_sha256": "a8bcf31ea1c992b61485656e13735d362d02a7c365fb312ac74c7c83c818a14b",
-   "boyut": 199286,
-   "mtime": 1798049442.1340022,
+   "hash_sha256": "f02b823f59130edd12983ff7bfc8b51a1a298d65460287950ca505d85fc0ab51",
+   "boyut": 209419,
+   "mtime": 1798479767.8068454,
    "inode": 792673,
    "mod": 33188,
    "tur": "dosya",
-   "son_guncelleme": "2026-12-23T19:53:47.198368+00:00"
+   "son_guncelleme": "2026-12-28T17:59:15.423155+00:00"
   },
   "/home/emrah/Genel/core/uzuv/asm_uzuv_tail.py": {
    "yol": "uzuv/asm_uzuv_tail.py",
@@ -220939,13 +224620,13 @@
   },
   "/home/emrah/Genel/core/uzuv/asm_dogrula.py": {
    "yol": "uzuv/asm_dogrula.py",
-   "hash_sha256": "2a13f48c7ffbb502c058f2d2beb48e51bf29512face5d671b6e886a6c0a964d7",
-   "boyut": 12911,
-   "mtime": 1795854110.5935135,
-   "inode": 844711,
-   "mod": 33152,
+   "hash_sha256": "a15937ea4af7c5fa1e7832271df636480e63819910b580cdd9e8380ecb4fd719",
+   "boyut": 13185,
+   "mtime": 1798494741.64741,
+   "inode": 826118,
+   "mod": 33188,
    "tur": "dosya",
-   "son_guncelleme": "2026-11-28T08:25:37.666032+00:00"
+   "son_guncelleme": "2026-12-28T21:59:17.303543+00:00"
   },
   "/home/emrah/Genel/core/uzuv/asm_uzuv.py": {
    "yol": "uzuv/asm_uzuv.py",
@@ -220979,13 +224660,13 @@
   },
   "/home/emrah/Genel/core/uzuv/asm_dogrula_beden.py": {
    "yol": "uzuv/asm_dogrula_beden.py",
-   "hash_sha256": "ccca106bec6ae7188997ba430b75f9d6b496778fa99bda8a6492dbee4ce0197d",
-   "boyut": 1232,
-   "mtime": 1796945240.898258,
+   "hash_sha256": "c17cbe79f7470d278501215f18f076a4d52e54975664bedde0abdff1d0a238d3",
+   "boyut": 6557,
+   "mtime": 1798479767.7348459,
    "inode": 794678,
    "mod": 33188,
    "tur": "dosya",
-   "son_guncelleme": "2026-12-10T23:37:12.322300+00:00"
+   "son_guncelleme": "2026-12-28T17:59:16.242516+00:00"
   },
   "/home/emrah/Genel/core/uzuv-usb/usb_kayit.py": {
    "yol": "uzuv-usb/usb_kayit.py",
@@ -221189,13 +224870,13 @@
   },
   "/home/emrah/Genel/core/test_body_safety.py": {
    "yol": "test_body_safety.py",
-   "hash_sha256": "ea21254bb9fb2c7f43cd68df5aab291de0747adb1f943a42b5a16d906a96b8a9",
-   "boyut": 9366,
-   "mtime": 1796946042.0822287,
-   "inode": 794590,
+   "hash_sha256": "556f3f0f91bbef5542559bf1d45318ea3411e8b6647045979b6b2303a70b3600",
+   "boyut": 9437,
+   "mtime": 1798322018.2920125,
+   "inode": 839888,
    "mod": 33188,
    "tur": "dosya",
-   "son_guncelleme": "2026-12-10T23:41:19.877292+00:00"
+   "son_guncelleme": "2026-12-28T17:59:14.153372+00:00"
   },
   "/home/emrah/Genel/core/test_resource_guard.py": {
    "yol": "test_resource_guard.py",
@@ -228179,13 +231860,13 @@
   },
   "/home/emrah/Genel/core/yasam.py": {
    "yol": "yasam.py",
-   "hash_sha256": "8c0645c49cbf28d83cb9f1438b29924a23c0ca657cf3c52a2d09efd3385f6d98",
-   "boyut": 10274,
-   "mtime": 1797971689.4470081,
+   "hash_sha256": "f552153474733065bbfbfaa5b7c434b0bb30255bf4e57f49d6db0317e2193d6f",
+   "boyut": 10547,
+   "mtime": 1798494592.704235,
    "inode": 829604,
    "mod": 33188,
    "tur": "dosya",
-   "son_guncelleme": "2026-12-22T20:37:21.007683+00:00"
+   "son_guncelleme": "2026-12-28T21:59:16.444835+00:00"
   },
   "/home/emrah/Genel/core/test_oz_biyografi.py": {
    "yol": "test_oz_biyografi.py",
@@ -233039,13 +236720,13 @@
   },
   "/home/emrah/Genel/core/miras.py": {
    "yol": "miras.py",
-   "hash_sha256": "5001789fb7db51c7676238d240a05a0a4f92275ed4ebd7c00da8432ac2f5f7e9",
-   "boyut": 8439,
-   "mtime": 1797933437.13641,
+   "hash_sha256": "750593143d03a41e450784ced8e6219ccebe317038bfa41df45dff1dca47e814",
+   "boyut": 8010,
+   "mtime": 1798486142.7832663,
    "inode": 832303,
    "mod": 33188,
    "tur": "dosya",
-   "son_guncelleme": "2026-12-22T14:58:27.988887+00:00"
+   "son_guncelleme": "2026-12-28T19:46:28.760346+00:00"
   },
   "/home/emrah/Genel/core/komut_ogrenme.py": {
    "yol": "komut_ogrenme.py",
@@ -233206,6 +236887,176 @@
    "mod": 33188,
    "tur": "dosya",
    "son_guncelleme": "2026-12-26T20:48:34.705155+00:00"
+  },
+  "/home/emrah/Genel/core/test_asm_ogren.py": {
+   "yol": "test_asm_ogren.py",
+   "hash_sha256": "f0136b4fd6b3e97ba7ddd3c1eaef512f8c5fa73dd2a8f240561af0fcb69fcc2a",
+   "boyut": 24858,
+   "mtime": 1798320543.9200666,
+   "inode": 839799,
+   "mod": 33188,
+   "tur": "dosya",
+   "son_guncelleme": "2026-12-28T17:59:14.025881+00:00"
+  },
+  "/home/emrah/Genel/core/test_esdeger_genel_entegre.py": {
+   "yol": "test_esdeger_genel_entegre.py",
+   "hash_sha256": "fa40e1d261ba0e22cca437ac8b09b390d39c33867eb2c5c664849780c3e18a9a",
+   "boyut": 9583,
+   "mtime": 1798479767.6708462,
+   "inode": 833362,
+   "mod": 33188,
+   "tur": "dosya",
+   "son_guncelleme": "2026-12-28T17:59:14.102383+00:00"
+  },
+  "/home/emrah/Genel/core/test_asm_ogren_yedek.py": {
+   "yol": "test_asm_ogren_yedek.py",
+   "hash_sha256": "204da36f88891c7152a82cc10904dcef260e3dae2ca2b83f3852f6fd452e45cc",
+   "boyut": 6872,
+   "mtime": 1798323136.9919715,
+   "inode": 839905,
+   "mod": 33188,
+   "tur": "dosya",
+   "son_guncelleme": "2026-12-28T17:59:14.126679+00:00"
+  },
+  "/home/emrah/Genel/core/test_asm_golden_suite.py": {
+   "yol": "test_asm_golden_suite.py",
+   "hash_sha256": "9050edb0f9f1c4f7fc8a2df250ea86150ad388b67ed595bc51c8fd486e875456",
+   "boyut": 10712,
+   "mtime": 1798400954.4716117,
+   "inode": 839161,
+   "mod": 33188,
+   "tur": "dosya",
+   "son_guncelleme": "2026-12-28T17:59:14.141032+00:00"
+  },
+  "/home/emrah/Genel/core/test_sensor_kesif_entegre.py": {
+   "yol": "test_sensor_kesif_entegre.py",
+   "hash_sha256": "6d64661a2f8ec33ccb6998179e9b721c9a49dba4e6a4c90782701cdc297e4ec9",
+   "boyut": 10559,
+   "mtime": 1798322718.215987,
+   "inode": 839910,
+   "mod": 33188,
+   "tur": "dosya",
+   "son_guncelleme": "2026-12-28T17:59:14.176401+00:00"
+  },
+  "/home/emrah/Genel/core/test_asm_dogrula_beden.py": {
+   "yol": "test_asm_dogrula_beden.py",
+   "hash_sha256": "f0990e3e298ab167e129a99f9f5fd786191de8bfdbca7af8e2c2793657a21c70",
+   "boyut": 2239,
+   "mtime": 1798321055.3040478,
+   "inode": 839719,
+   "mod": 33188,
+   "tur": "dosya",
+   "son_guncelleme": "2026-12-28T17:59:14.613352+00:00"
+  },
+  "/home/emrah/Genel/core/uzuv/asm_ogren_learner.py": {
+   "yol": "uzuv/asm_ogren_learner.py",
+   "hash_sha256": "87ed631424952f90af2357760dba0445d371244d65ce1ee1db29b32f6e2a6d5c",
+   "boyut": 40775,
+   "mtime": 1798491506.5893483,
+   "inode": 838371,
+   "mod": 33188,
+   "tur": "dosya",
+   "son_guncelleme": "2026-12-28T21:03:07.401806+00:00"
+  },
+  "/home/emrah/Genel/core/uzuv/asm_ogren_curriculum.py": {
+   "yol": "uzuv/asm_ogren_curriculum.py",
+   "hash_sha256": "cd23d3b06ba7196bcb03728a13de3a350e9d379f30df534d0717b079ff6f158e",
+   "boyut": 4034,
+   "mtime": 1798478942.139451,
+   "inode": 837183,
+   "mod": 33188,
+   "tur": "dosya",
+   "son_guncelleme": "2026-12-28T17:59:15.414032+00:00"
+  },
+  "/home/emrah/Genel/core/uzuv/asm_ogren_nn.py": {
+   "yol": "uzuv/asm_ogren_nn.py",
+   "hash_sha256": "da325924ee55440d3bf40829220cb3518d3ca7b818d23be75e105b1e9ebf1a7c",
+   "boyut": 6522,
+   "mtime": 1798406569.5256333,
+   "inode": 838525,
+   "mod": 33188,
+   "tur": "dosya",
+   "son_guncelleme": "2026-12-28T17:59:16.051191+00:00"
+  },
+  "/home/emrah/Genel/core/uzuv/asm_ogren_emulator.py": {
+   "yol": "uzuv/asm_ogren_emulator.py",
+   "hash_sha256": "fb7c1ee9719b63b18e67eec0a947a3be549f7410a4ce396681289e4600c79fcc",
+   "boyut": 19677,
+   "mtime": 1798469471.08881,
+   "inode": 837146,
+   "mod": 33188,
+   "tur": "dosya",
+   "son_guncelleme": "2026-12-28T17:59:16.099715+00:00"
+  },
+  "/home/emrah/Genel/core/uzuv/asm_ogren_learning_state.py": {
+   "yol": "uzuv/asm_ogren_learning_state.py",
+   "hash_sha256": "9483f3a40dd60c62002f3f21703599a970b9db09899ee81ee58013188b22e093",
+   "boyut": 8382,
+   "mtime": 1798401346.173551,
+   "inode": 838624,
+   "mod": 33188,
+   "tur": "dosya",
+   "son_guncelleme": "2026-12-28T17:59:16.163942+00:00"
+  },
+  "/home/emrah/Genel/core/uzuv/asm_ogren_constants.py": {
+   "yol": "uzuv/asm_ogren_constants.py",
+   "hash_sha256": "6f1c1d2d4d2e39eb97f3fc2a642cf69cb96f3d8f597438f6d6005e9df69b06dd",
+   "boyut": 13544,
+   "mtime": 1798492956.2253013,
+   "inode": 792716,
+   "mod": 33188,
+   "tur": "dosya",
+   "son_guncelleme": "2026-12-28T21:59:17.253569+00:00"
+  },
+  "/home/emrah/Genel/core/uzuv/asm_ogren_weight_table.py": {
+   "yol": "uzuv/asm_ogren_weight_table.py",
+   "hash_sha256": "f06218d145dfd7911703a72105511e7a5af9faab3b8faa3adef55f7a105569d7",
+   "boyut": 5037,
+   "mtime": 1798403618.1735048,
+   "inode": 837961,
+   "mod": 33188,
+   "tur": "dosya",
+   "son_guncelleme": "2026-12-28T17:59:16.194570+00:00"
+  },
+  "/home/emrah/Genel/core/uzuv/asm_ogren_core.py": {
+   "yol": "uzuv/asm_ogren_core.py",
+   "hash_sha256": "dd75b3e6b65532ffc42e48c9980643e0d72610a9990652583ea924a3b73f9207",
+   "boyut": 10874,
+   "mtime": 1798396993.8968403,
+   "inode": 838039,
+   "mod": 33188,
+   "tur": "dosya",
+   "son_guncelleme": "2026-12-28T17:59:16.212624+00:00"
+  },
+  "/home/emrah/Genel/core/uzuv/asm_ogren_cli.py": {
+   "yol": "uzuv/asm_ogren_cli.py",
+   "hash_sha256": "57dababbd2cd0a04f32925dc1653ed6979f3ac320e4450a6e082dd4a2ceae09e",
+   "boyut": 362,
+   "mtime": 1798397674.8332365,
+   "inode": 838948,
+   "mod": 33188,
+   "tur": "dosya",
+   "son_guncelleme": "2026-12-28T17:59:16.241823+00:00"
+  },
+  "/home/emrah/Genel/core/uzuv/asm_ogren_beam_search.py": {
+   "yol": "uzuv/asm_ogren_beam_search.py",
+   "hash_sha256": "e149f6c12fc6342016a26b3f16b5a4728b1027a44992be7acfd04b0d05e07b59",
+   "boyut": 88145,
+   "mtime": 1798492984.1571465,
+   "inode": 829700,
+   "mod": 33188,
+   "tur": "dosya",
+   "son_guncelleme": "2026-12-28T21:59:17.341010+00:00"
+  },
+  "/home/emrah/Genel/core/uzuv/asm_ogren_task_generator.py": {
+   "yol": "uzuv/asm_ogren_task_generator.py",
+   "hash_sha256": "241d0b928658ffdd457c29b69f20e5e55ae93cf83e2fe8973053122162bdb879",
+   "boyut": 13148,
+   "mtime": 1798406280.8151894,
+   "inode": 829608,
+   "mod": 33188,
+   "tur": "dosya",
+   "son_guncelleme": "2026-12-28T17:59:16.551434+00:00"
   }
  },
  "degisiklikler": {
@@ -233224,27 +237075,28 @@
    "aciklandi_mi": true
   },
   "/home/emrah/Genel/core/uzuv/asm_dogrula.py": {
-   "zaman": "2026-11-29T10:29:01.743719+00:00",
+   "zaman": "2026-12-28T21:59:17.336473+00:00",
    "yol": "uzuv/asm_dogrula.py",
-   "onceki_hash": "3de6724ff5f842bfbc42037f75a772607f0b6ef9f21f6568af30f1dff4109c52",
-   "yeni_hash": "2a13f48c7ffbb502c058f2d2beb48e51bf29512face5d671b6e886a6c0a964d7",
+   "onceki_hash": "2a13f48c7ffbb502c058f2d2beb48e51bf29512face5d671b6e886a6c0a964d7",
+   "yeni_hash": "a15937ea4af7c5fa1e7832271df636480e63819910b580cdd9e8380ecb4fd719",
    "farklar": [
     "içerik (hash değişti)",
-    "boyut (12701 bayt -> 12911 bayt)"
+    "boyut (12911 bayt -> 13185 bayt)",
+    "izinler (-rw------- -> -rw-r--r--)"
    ],
-   "neden": "BFS entegrasyonu için gereken gerçek-makine doğrulama katmanı: assembly kodları as+ld ile derlenip çalıştırılır, yazmaç/bayrak/bellek sonucu döndürülür.",
-   "deger_eklemesi": "BFS çözümlerinin emülatör yerine gerçek CPU-da doğrulanmasını sağlar; BeamSearchSolver.solve_bfs içindeki _verify_real_all bu modülün dene()/karsilastir() fonksiyonlarını kullanır. BFS kapısında (gizli/eğitim örnekleri) bu modül sour-sokudur.",
-   "kod_parcasi": "dene() / karsilastir() / _sinir() / _SABLON",
-   "aciklandi_mi": true
+   "neden": "",
+   "deger_eklemesi": "",
+   "kod_parcasi": "",
+   "aciklandi_mi": false
   },
   "/home/emrah/Genel/core/uzuv/asm_ogren.py": {
-   "zaman": "2026-12-23T19:53:47.928583+00:00",
+   "zaman": "2026-12-28T17:59:16.050071+00:00",
    "yol": "uzuv/asm_ogren.py",
-   "onceki_hash": "02089857c251105d1d5bb2015a9095f7ec4af021c938c6169056ac4861fa130a",
-   "yeni_hash": "a8bcf31ea1c992b61485656e13735d362d02a7c365fb312ac74c7c83c818a14b",
+   "onceki_hash": "a8bcf31ea1c992b61485656e13735d362d02a7c365fb312ac74c7c83c818a14b",
+   "yeni_hash": "f02b823f59130edd12983ff7bfc8b51a1a298d65460287950ca505d85fc0ab51",
    "farklar": [
     "içerik (hash değişti)",
-    "boyut (198839 bayt -> 199286 bayt)"
+    "boyut (199286 bayt -> 209419 bayt)"
    ],
    "neden": "",
    "deger_eklemesi": "",
@@ -233280,13 +237132,13 @@
    "aciklandi_mi": true
   },
   "/home/emrah/Genel/core/organism.py": {
-   "zaman": "2026-12-25T09:54:11.850042+00:00",
+   "zaman": "2026-12-28T19:46:29.231921+00:00",
    "yol": "organism.py",
-   "onceki_hash": "c62b8c60b93c72b0f98154c05419b9ddd66a30696df4ae1aa44dd357aa54dbc4",
-   "yeni_hash": "717fca7920c69aa18eb8551cedda402e7868aeba1e69e91f8a484daae64a2ba2",
+   "onceki_hash": "dd638b73caffe4a4e575e3721824d66a6795442d5a156a5e4fbc8d8ead630699",
+   "yeni_hash": "6f96ef6a694e5872c4f1a1a8641c912351283802399b3942802caea7aefcf356",
    "farklar": [
     "içerik (hash değişti)",
-    "boyut (144887 bayt -> 144853 bayt)"
+    "boyut (151430 bayt -> 150102 bayt)"
    ],
    "neden": "",
    "deger_eklemesi": "",
@@ -233685,32 +237537,32 @@
    "aciklandi_mi": false
   },
   "/home/emrah/Genel/core/uzuv/asm_dogrula_beden.py": {
-   "zaman": "2026-12-22T08:46:48.167707+00:00",
+   "zaman": "2026-12-28T17:59:16.251436+00:00",
    "yol": "uzuv/asm_dogrula_beden.py",
-   "onceki_hash": "7dfd0a6c904b2d0e42fea6d1284851e8fb7642c30f3e63f199779f289a56806b",
-   "yeni_hash": "ccca106bec6ae7188997ba430b75f9d6b496778fa99bda8a6492dbee4ce0197d",
+   "onceki_hash": "ccca106bec6ae7188997ba430b75f9d6b496778fa99bda8a6492dbee4ce0197d",
+   "yeni_hash": "c17cbe79f7470d278501215f18f076a4d52e54975664bedde0abdff1d0a238d3",
    "farklar": [
     "içerik (hash değişti)",
-    "boyut (11752 bayt -> 1232 bayt)"
+    "boyut (1232 bayt -> 6557 bayt)"
    ],
-   "neden": "ASM doğrulama beden modülü güncellemesi.",
-   "deger_eklemesi": "ASM doğrulama sistemi genişletildi.",
-   "kod_parcasi": "uzuv.asm_dogrula_beden",
-   "aciklandi_mi": true
+   "neden": "",
+   "deger_eklemesi": "",
+   "kod_parcasi": "",
+   "aciklandi_mi": false
   },
   "/home/emrah/Genel/core/test_body_safety.py": {
-   "zaman": "2026-12-22T08:46:48.452463+00:00",
+   "zaman": "2026-12-28T17:59:14.171527+00:00",
    "yol": "test_body_safety.py",
-   "onceki_hash": "ad3238304607bd59ce3b76e6806730afe34863c3995e86febddef6642c021937",
-   "yeni_hash": "ea21254bb9fb2c7f43cd68df5aab291de0747adb1f943a42b5a16d906a96b8a9",
+   "onceki_hash": "ea21254bb9fb2c7f43cd68df5aab291de0747adb1f943a42b5a16d906a96b8a9",
+   "yeni_hash": "556f3f0f91bbef5542559bf1d45318ea3411e8b6647045979b6b2303a70b3600",
    "farklar": [
     "içerik (hash değişti)",
-    "boyut (8321 bayt -> 9366 bayt)"
+    "boyut (9366 bayt -> 9437 bayt)"
    ],
-   "neden": "Beden güvenlik testleri güncellendi.",
-   "deger_eklemesi": "Beden güvenlik testi kapsamı genişletildi.",
-   "kod_parcasi": "test_body_safety",
-   "aciklandi_mi": true
+   "neden": "",
+   "deger_eklemesi": "",
+   "kod_parcasi": "",
+   "aciklandi_mi": false
   },
   "/home/emrah/Genel/core/test_homeostasis_exploration.py": {
    "zaman": "2026-12-22T14:58:28.116784+00:00",
@@ -233727,13 +237579,13 @@
    "aciklandi_mi": false
   },
   "/home/emrah/Genel/core/drives.py": {
-   "zaman": "2026-12-22T21:53:30.246172+00:00",
+   "zaman": "2026-12-28T21:59:16.568396+00:00",
    "yol": "drives.py",
-   "onceki_hash": "58a4aaa948aac1f75a6fcbc6c113f7ee7fc0852c965a3e8350c12f5975546296",
-   "yeni_hash": "92cba86a80257237ae1eb596c9a12c98ad048bb9feda80630fb4d69a80ebdf3a",
+   "onceki_hash": "df820595568eb96e77496037165199ae91bf709e6085b6cef1ff25692215e835",
+   "yeni_hash": "cc02ade4cf96930956313f246a020673bc7b0eed5d8e5898d08ac49bc6b4e672",
    "farklar": [
     "içerik (hash değişti)",
-    "boyut (20206 bayt -> 20442 bayt)"
+    "boyut (20487 bayt -> 18544 bayt)"
    ],
    "neden": "",
    "deger_eklemesi": "",
@@ -233939,13 +237791,13 @@
    "aciklandi_mi": true
   },
   "/home/emrah/Genel/core/decision.py": {
-   "zaman": "2026-12-26T19:57:27.501834+00:00",
+   "zaman": "2026-12-28T18:56:47.068696+00:00",
    "yol": "decision.py",
-   "onceki_hash": "91d00d22ba669e728f6093de6ba7dbb50adc29cc0627612f04eb5f2e051ea598",
-   "yeni_hash": "4653eced7bf24e379455bf396d0e2a687b9676ff1ab72e71f1dfdbb679cec4d6",
+   "onceki_hash": "4653eced7bf24e379455bf396d0e2a687b9676ff1ab72e71f1dfdbb679cec4d6",
+   "yeni_hash": "53af5f4fbc1f5a49e3cc52a22735f6c11c94023d483fab0ad7c5e19877779bb1",
    "farklar": [
     "içerik (hash değişti)",
-    "boyut (14808 bayt -> 15576 bayt)"
+    "boyut (15576 bayt -> 16599 bayt)"
    ],
    "neden": "",
    "deger_eklemesi": "",
@@ -234107,13 +237959,13 @@
    "aciklandi_mi": true
   },
   "/home/emrah/Genel/core/miras.py": {
-   "zaman": "2026-12-22T14:58:28.010652+00:00",
+   "zaman": "2026-12-28T19:46:28.778609+00:00",
    "yol": "miras.py",
-   "onceki_hash": "e4d5744b6cd99b61730580d04292e93b822cd36fffb5da25c1d226991ae58cd8",
-   "yeni_hash": "5001789fb7db51c7676238d240a05a0a4f92275ed4ebd7c00da8432ac2f5f7e9",
+   "onceki_hash": "5001789fb7db51c7676238d240a05a0a4f92275ed4ebd7c00da8432ac2f5f7e9",
+   "yeni_hash": "750593143d03a41e450784ced8e6219ccebe317038bfa41df45dff1dca47e814",
    "farklar": [
     "içerik (hash değişti)",
-    "boyut (8311 bayt -> 8439 bayt)"
+    "boyut (8439 bayt -> 8010 bayt)"
    ],
    "neden": "",
    "deger_eklemesi": "",
@@ -234205,13 +238057,13 @@
    "aciklandi_mi": false
   },
   "/home/emrah/Genel/core/yasam.py": {
-   "zaman": "2026-12-22T20:37:21.059821+00:00",
+   "zaman": "2026-12-28T21:59:16.493216+00:00",
    "yol": "yasam.py",
-   "onceki_hash": "78141ac11b56ddf3c7f91129810ea90b2df4be2468504acbbb0098bc4992bb7d",
-   "yeni_hash": "8c0645c49cbf28d83cb9f1438b29924a23c0ca657cf3c52a2d09efd3385f6d98",
+   "onceki_hash": "a290f1e07f0f4f25b9892753263238c9494c94ff23efa6ddcf7111f86be6445d",
+   "yeni_hash": "f552153474733065bbfbfaa5b7c434b0bb30255bf4e57f49d6db0317e2193d6f",
    "farklar": [
     "içerik (hash değişti)",
-    "boyut (10012 bayt -> 10274 bayt)"
+    "boyut (10427 bayt -> 10547 bayt)"
    ],
    "neden": "",
    "deger_eklemesi": "",
@@ -234315,12 +238167,53 @@
    "deger_eklemesi": "",
    "kod_parcasi": "",
    "aciklandi_mi": false
+  },
+  "/home/emrah/Genel/core/uzuv/asm_ogren_learner.py": {
+   "zaman": "2026-12-28T21:03:07.530067+00:00",
+   "yol": "uzuv/asm_ogren_learner.py",
+   "onceki_hash": "b992123496031b46d305f05442584b5da0594b15aaee7c6857ea788c7dca01f9",
+   "yeni_hash": "87ed631424952f90af2357760dba0445d371244d65ce1ee1db29b32f6e2a6d5c",
+   "farklar": [
+    "içerik (hash değişti)"
+   ],
+   "neden": "",
+   "deger_eklemesi": "",
+   "kod_parcasi": "",
+   "aciklandi_mi": false
+  },
+  "/home/emrah/Genel/core/uzuv/asm_ogren_constants.py": {
+   "zaman": "2026-12-28T21:59:17.302777+00:00",
+   "yol": "uzuv/asm_ogren_constants.py",
+   "onceki_hash": "ae562aa8bb7783595731af6c0fa83104761d573659a1fcec1823306d8f02d9fb",
+   "yeni_hash": "6f1c1d2d4d2e39eb97f3fc2a642cf69cb96f3d8f597438f6d6005e9df69b06dd",
+   "farklar": [
+    "içerik (hash değişti)",
+    "boyut (3919 bayt -> 13544 bayt)"
+   ],
+   "neden": "",
+   "deger_eklemesi": "",
+   "kod_parcasi": "",
+   "aciklandi_mi": false
+  },
+  "/home/emrah/Genel/core/uzuv/asm_ogren_beam_search.py": {
+   "zaman": "2026-12-28T21:59:17.727268+00:00",
+   "yol": "uzuv/asm_ogren_beam_search.py",
+   "onceki_hash": "98cd8d1fbd9fbf1d34f4d67b313a41bcfe9aed53a5eb7481cdde5f7efaeed5e7",
+   "yeni_hash": "e149f6c12fc6342016a26b3f16b5a4728b1027a44992be7acfd04b0d05e07b59",
+   "farklar": [
+    "içerik (hash değişti)",
+    "boyut (84241 bayt -> 88145 bayt)"
+   ],
+   "neden": "",
+   "deger_eklemesi": "",
+   "kod_parcasi": "",
+   "aciklandi_mi": false
   }
  },
  "istatistik": {
-  "toplam_tarama": 271,
-  "toplam_degisiklik": 290,
-  "toplam_yeni": 1490,
+  "toplam_tarama": 278,
+  "toplam_degisiklik": 307,
+  "toplam_yeni": 1507,
   "toplam_silinen": 133,
   "toplam_aciklama": 71
  },
@@ -234866,7 +238759,14 @@
    "toplam_secim",
    "komut_tehlike",
    "intent_komut_skorlari",
-   "komut_kullanim_gecmisi"
+   "komut_kullanim_gecmisi",
+   "kapasite_bonusu",
+   "kefedilen_sensorler",
+   "weights",
+   "failures",
+   "primitives",
+   "programs",
+   "adapter"
   ],
   "aday": {
    "timeout": {
@@ -237381,9 +241281,10 @@
     ]
    },
    "uzuv_dir": {
-    "sayi": 1,
+    "sayi": 2,
     "defler": [
-     "AsmUzuv.__init__"
+     "AsmUzuv.__init__",
+     "_FakeAsm.__init__"
     ]
    },
    "beyn_path": {
@@ -237480,78 +241381,57 @@
     ]
    },
    "level_max_length": {
-    "sayi": 2,
-    "defler": [
-     "LearningState.load",
-     "LearningState.save"
-    ]
-   },
-   "weights": {
     "sayi": 4,
     "defler": [
      "LearningState.load",
      "LearningState.save",
-     "TestCov.test_aweights",
-     "TestCov.test_unit_fweights_and_aweights"
-    ]
-   },
-   "failures": {
-    "sayi": 3,
-    "defler": [
-     "LearningState.load",
-     "LearningState.save",
-     "MultipleDoctestFailures.__init__"
+     "LearningState._durum_yukle",
+     "LearningState.yedekle"
     ]
    },
    "history": {
-    "sayi": 2,
+    "sayi": 4,
     "defler": [
      "LearningState.load",
-     "LearningState.save"
+     "LearningState.save",
+     "LearningState._durum_yukle",
+     "LearningState.yedekle"
     ]
    },
    "level_start_idx": {
-    "sayi": 2,
+    "sayi": 4,
     "defler": [
      "LearningState.load",
-     "LearningState.save"
+     "LearningState.save",
+     "LearningState._durum_yukle",
+     "LearningState.yedekle"
     ]
    },
    "max_length": {
-    "sayi": 2,
+    "sayi": 4,
     "defler": [
      "LearningState.load",
-     "LearningState.save"
+     "LearningState.save",
+     "LearningState._durum_yukle",
+     "LearningState.yedekle"
     ]
    },
    "max_level": {
-    "sayi": 2,
-    "defler": [
-     "LearningState.load",
-     "LearningState.save"
-    ]
-   },
-   "primitives": {
-    "sayi": 3,
+    "sayi": 4,
     "defler": [
      "LearningState.load",
      "LearningState.save",
-     "LearningState.remember_program"
-    ]
-   },
-   "programs": {
-    "sayi": 3,
-    "defler": [
-     "LearningState.load",
-     "LearningState.save",
-     "LearningState.remember_program"
+     "LearningState._durum_yukle",
+     "LearningState.yedekle"
     ]
    },
    "total_tasks": {
-    "sayi": 2,
+    "sayi": 4,
     "defler": [
      "LearningState.load",
-     "LearningState.save"
+     "LearningState.save",
+     "LearningState._durum_yukle",
+     "LearningState.yedekle"
     ]
    },
    "asm": {
@@ -237581,22 +241461,6 @@
     "sayi": 1,
     "defler": [
      "AssemblyLearner.__init__"
-    ]
-   },
-   "kapasite_bonusu": {
-    "sayi": 3,
-    "defler": [
-     "SensorKesifMotoru.__init__",
-     "SensorKesifMotoru.kesfet",
-     "SensorKesifMotoru.rapor"
-    ]
-   },
-   "kefedilen_sensorler": {
-    "sayi": 3,
-    "defler": [
-     "SensorKesifMotoru.__init__",
-     "SensorKesifMotoru.kesfet",
-     "SensorKesifMotoru.rapor"
     ]
    },
    "toplam_odul": {
@@ -237807,15 +241671,6 @@
      "AsmUzuv.__init__",
      "AsmUzuv.dene_kod",
      "AsmUzuv.test_kod"
-    ]
-   },
-   "adapter": {
-    "sayi": 4,
-    "defler": [
-     "TaskGenerator.__init__",
-     "BeamSearchSolver.__init__",
-     "BeamSearchSolver.solve",
-     "AssemblyLearner.__init__"
     ]
    },
    "pruner": {
@@ -248097,6 +251952,122 @@
     "defler": [
      "_KomutTehlike.__init__",
      "_KomutTehlike.tahmin"
+    ]
+   },
+   "kaydedildi": {
+    "sayi": 2,
+    "defler": [
+     "_FakeAsm.__init__",
+     "_FakeAsm.program_kaydet"
+    ]
+   },
+   "tekrar_yolu": {
+    "sayi": 2,
+    "defler": [
+     "AssemblyLearner.__init__",
+     "AssemblyLearner._tekrar_kaydet"
+    ]
+   },
+   "sensor_motoru": {
+    "sayi": 3,
+    "defler": [
+     "AssemblyLearner.__init__",
+     "AssemblyLearner._sensor_kesif_adim_calistir",
+     "AssemblyLearner._sensor_keisf_basarili_uygula"
+    ]
+   },
+   "YEDEK_DOSYA_ADI": {
+    "sayi": 1,
+    "defler": [
+     "LearningState.yedek_dosya"
+    ]
+   },
+   "failure_types": {
+    "sayi": 3,
+    "defler": [
+     "LearningState._durum_yukle",
+     "LearningState.yedekle",
+     "LearningState.save"
+    ]
+   },
+   "yedek_dosya": {
+    "sayi": 2,
+    "defler": [
+     "LearningState.yedekten_yukle",
+     "LearningState.yedekle"
+    ]
+   },
+   "YEDEK_ARALIGI": {
+    "sayi": 1,
+    "defler": [
+     "LearningState.save"
+    ]
+   },
+   "yedek_sayaci": {
+    "sayi": 1,
+    "defler": [
+     "LearningState.save"
+    ]
+   },
+   "prefer_flag_change": {
+    "sayi": 2,
+    "defler": [
+     "AdapterFilterStrategy.__init__",
+     "AdapterFilterStrategy.order_ops"
+    ]
+   },
+   "strategies": {
+    "sayi": 4,
+    "defler": [
+     "CompositeStrategy.__init__",
+     "CompositeStrategy.order_ops",
+     "BeamSearchSolver.__init__",
+     "BeamSearchSolver.solve"
+    ]
+   },
+   "attempts": {
+    "sayi": 3,
+    "defler": [
+     "BeamSearchMetrics.record_attempt",
+     "BeamSearchMetrics.get_success_rate",
+     "BeamSearchMetrics.get_report"
+    ]
+   },
+   "strategy_attempts": {
+    "sayi": 2,
+    "defler": [
+     "BeamSearchMetrics.record_attempt",
+     "BeamSearchMetrics.get_report"
+    ]
+   },
+   "strategy_successes": {
+    "sayi": 2,
+    "defler": [
+     "BeamSearchMetrics.record_success",
+     "BeamSearchMetrics.get_report"
+    ]
+   },
+   "successes": {
+    "sayi": 3,
+    "defler": [
+     "BeamSearchMetrics.record_success",
+     "BeamSearchMetrics.get_success_rate",
+     "BeamSearchMetrics.get_report"
+    ]
+   },
+   "metrics": {
+    "sayi": 4,
+    "defler": [
+     "BeamSearchSolver.__init__",
+     "BeamSearchSolver.solve",
+     "BeamSearchSolver.solve.try_candidate",
+     "BeamSearchSolver._try_level4_templates"
+    ]
+   },
+   "yasam_istegi_kritik": {
+    "sayi": 1,
+    "defler": [
+     "Drives.safe_to_explore"
     ]
    }
   }

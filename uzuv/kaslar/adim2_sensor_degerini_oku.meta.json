@@ -3,6 +3,6 @@
   "ad": "sensor_degerini_oku",
   "ikili_dosya": "adim2_sensor_degerini_oku.bin",
   "asm_dosya": "adim2_sensor_degerini_oku.s",
-  "stdout_ornek": "78000",
-  "dogrulama_tarihi": "2026-11-26T21:29:29.679176"
+  "stdout_ornek": "76000",
+  "dogrulama_tarihi": "2026-12-29T12:05:56.144116"
 }
