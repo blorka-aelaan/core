@@ -1,27 +1,27 @@
 # Öz-Biyografi
 
-Tik: 31000 · 2026-12-29 21:44
+Tik: 36000 · 2026-12-30 00:39
 
 ## Eylem Dağılımı
-- eat: 1006
-- sense_usb_kernel: 592
-- sense_kullanici: 586
-- sense_disk: 583
-- sense_usb_nodes: 560
-- terminal_var: 554
-- sistem_umuru: 531
-- sense_ag_trafigi: 526
-- sense_bellek: 175
-- rest: 168
+- eat: 777
+- terminal_var: 464
+- sense_ag_trafigi: 445
+- sense_usb_nodes: 445
+- sense_kullanici: 434
+- sistem_umuru: 422
+- sense_disk: 413
+- sense_usb_kernel: 392
+- rest: 119
+- sense_bellek: 116
 
 ## Keşif Özeti
 - Yeni USB cihaz keşfedildi: 0
-- Ağ tarama olayı: 131
+- Ağ tarama olayı: 108
 
 ## Ödül Özeti
-- Toplam öğrenme kaydı: 499
-- Ortalama ödül: +3.79
-- Başarılı: 401 · Hatalı: 98
+- Toplam öğrenme kaydı: 379
+- Ortalama ödül: +3.93
+- Başarılı: 311 · Hatalı: 68
 
 ## Kalıcı Hedefler
 - Assembly öğrenmesini seviye 3e taşı: %100 · tamamlandi

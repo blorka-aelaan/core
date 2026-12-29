@@ -1201526,16 +1201526,16 @@
     1
    ],
    "lea:r": [
-    342,
-    342
+    378,
+    378
    ],
    "call:l2": [
     0,
     1
    ],
    "sub:rr": [
-    342,
-    342
+    378,
+    378
    ],
    "pop:rcx": [
     0,
@@ -1201770,16 +1201770,16 @@
     1
    ],
    "not:r": [
-    342,
-    342
+    378,
+    378
    ],
    "or:ri": [
     0,
     1
    ],
    "cmp:rr": [
-    342,
-    342
+    378,
+    378
    ],
    "mov:ri": [
     0,
@@ -1201808,16 +1201808,16 @@
     1
    ],
    "lea:r": [
-    342,
-    342
+    378,
+    378
    ],
    "call:l2": [
     0,
     1
    ],
    "sub:rr": [
-    342,
-    342
+    378,
+    378
    ],
    "pop:rcx": [
     0,
@@ -1202052,16 +1202052,16 @@
     1
    ],
    "not:r": [
-    342,
-    342
+    378,
+    378
    ],
    "or:ri": [
     0,
     1
    ],
    "cmp:rr": [
-    342,
-    342
+    378,
+    378
    ],
    "mov:ri": [
     0,
@@ -1204802,330 +1204802,6 @@
  "gecmis": [
   {
    "seviye": 4,
-   "uzunluk": 4,
-   "cozuldu": true,
-   "deneme": 158229,
-   "emu_yanilgi": 0,
-   "cozum_uzunluk": 3,
-   "kaynak": "beam"
-  },
-  {
-   "seviye": 4,
-   "uzunluk": 4,
-   "cozuldu": true,
-   "deneme": 157873,
-   "emu_yanilgi": 0,
-   "cozum_uzunluk": 3,
-   "kaynak": "beam"
-  },
-  {
-   "seviye": 4,
-   "uzunluk": 7,
-   "cozuldu": true,
-   "deneme": 176513,
-   "emu_yanilgi": 0,
-   "cozum_uzunluk": 6,
-   "kaynak": "beam"
-  },
-  {
-   "seviye": 4,
-   "uzunluk": 5,
-   "cozuldu": true,
-   "deneme": 1,
-   "emu_yanilgi": 0,
-   "cozum_uzunluk": 4,
-   "kaynak": "beam"
-  },
-  {
-   "seviye": 4,
-   "uzunluk": 5,
-   "cozuldu": true,
-   "deneme": 1,
-   "emu_yanilgi": 0,
-   "cozum_uzunluk": 4,
-   "kaynak": "beam"
-  },
-  {
-   "seviye": 4,
-   "uzunluk": 5,
-   "cozuldu": true,
-   "deneme": 1,
-   "emu_yanilgi": 0,
-   "cozum_uzunluk": 4,
-   "kaynak": "beam"
-  },
-  {
-   "seviye": 4,
-   "uzunluk": 5,
-   "cozuldu": true,
-   "deneme": 1,
-   "emu_yanilgi": 0,
-   "cozum_uzunluk": 4,
-   "kaynak": "beam"
-  },
-  {
-   "seviye": 4,
-   "uzunluk": 5,
-   "cozuldu": true,
-   "deneme": 1,
-   "emu_yanilgi": 0,
-   "cozum_uzunluk": 4,
-   "kaynak": "beam"
-  },
-  {
-   "seviye": 4,
-   "uzunluk": 5,
-   "cozuldu": true,
-   "deneme": 1,
-   "emu_yanilgi": 0,
-   "cozum_uzunluk": 4,
-   "kaynak": "beam"
-  },
-  {
-   "seviye": 4,
-   "uzunluk": 5,
-   "cozuldu": true,
-   "deneme": 1,
-   "emu_yanilgi": 0,
-   "cozum_uzunluk": 4,
-   "kaynak": "beam"
-  },
-  {
-   "seviye": 4,
-   "uzunluk": 5,
-   "cozuldu": true,
-   "deneme": 1,
-   "emu_yanilgi": 0,
-   "cozum_uzunluk": 4,
-   "kaynak": "beam"
-  },
-  {
-   "seviye": 4,
-   "uzunluk": 5,
-   "cozuldu": true,
-   "deneme": 1,
-   "emu_yanilgi": 0,
-   "cozum_uzunluk": 4,
-   "kaynak": "beam"
-  },
-  {
-   "seviye": 4,
-   "uzunluk": 5,
-   "cozuldu": true,
-   "deneme": 1,
-   "emu_yanilgi": 0,
-   "cozum_uzunluk": 4,
-   "kaynak": "beam"
-  },
-  {
-   "seviye": 4,
-   "uzunluk": 5,
-   "cozuldu": true,
-   "deneme": 1,
-   "emu_yanilgi": 0,
-   "cozum_uzunluk": 4,
-   "kaynak": "beam"
-  },
-  {
-   "seviye": 4,
-   "uzunluk": 5,
-   "cozuldu": true,
-   "deneme": 1,
-   "emu_yanilgi": 0,
-   "cozum_uzunluk": 4,
-   "kaynak": "beam"
-  },
-  {
-   "seviye": 4,
-   "uzunluk": 5,
-   "cozuldu": true,
-   "deneme": 1,
-   "emu_yanilgi": 0,
-   "cozum_uzunluk": 4,
-   "kaynak": "beam"
-  },
-  {
-   "seviye": 4,
-   "uzunluk": 5,
-   "cozuldu": true,
-   "deneme": 1,
-   "emu_yanilgi": 0,
-   "cozum_uzunluk": 4,
-   "kaynak": "beam"
-  },
-  {
-   "seviye": 4,
-   "uzunluk": 5,
-   "cozuldu": true,
-   "deneme": 1,
-   "emu_yanilgi": 0,
-   "cozum_uzunluk": 4,
-   "kaynak": "beam"
-  },
-  {
-   "seviye": 4,
-   "uzunluk": 5,
-   "cozuldu": true,
-   "deneme": 1,
-   "emu_yanilgi": 0,
-   "cozum_uzunluk": 4,
-   "kaynak": "beam"
-  },
-  {
-   "seviye": 4,
-   "uzunluk": 5,
-   "cozuldu": true,
-   "deneme": 1,
-   "emu_yanilgi": 0,
-   "cozum_uzunluk": 4,
-   "kaynak": "beam"
-  },
-  {
-   "seviye": 4,
-   "uzunluk": 5,
-   "cozuldu": true,
-   "deneme": 1,
-   "emu_yanilgi": 0,
-   "cozum_uzunluk": 4,
-   "kaynak": "beam"
-  },
-  {
-   "seviye": 4,
-   "uzunluk": 5,
-   "cozuldu": true,
-   "deneme": 1,
-   "emu_yanilgi": 0,
-   "cozum_uzunluk": 4,
-   "kaynak": "beam"
-  },
-  {
-   "seviye": 4,
-   "uzunluk": 5,
-   "cozuldu": true,
-   "deneme": 1,
-   "emu_yanilgi": 0,
-   "cozum_uzunluk": 4,
-   "kaynak": "beam"
-  },
-  {
-   "seviye": 4,
-   "uzunluk": 5,
-   "cozuldu": true,
-   "deneme": 1,
-   "emu_yanilgi": 0,
-   "cozum_uzunluk": 4,
-   "kaynak": "beam"
-  },
-  {
-   "seviye": 4,
-   "uzunluk": 5,
-   "cozuldu": true,
-   "deneme": 1,
-   "emu_yanilgi": 0,
-   "cozum_uzunluk": 4,
-   "kaynak": "beam"
-  },
-  {
-   "seviye": 4,
-   "uzunluk": 5,
-   "cozuldu": true,
-   "deneme": 1,
-   "emu_yanilgi": 0,
-   "cozum_uzunluk": 4,
-   "kaynak": "beam"
-  },
-  {
-   "seviye": 4,
-   "uzunluk": 5,
-   "cozuldu": true,
-   "deneme": 1,
-   "emu_yanilgi": 0,
-   "cozum_uzunluk": 4,
-   "kaynak": "beam"
-  },
-  {
-   "seviye": 4,
-   "uzunluk": 5,
-   "cozuldu": true,
-   "deneme": 1,
-   "emu_yanilgi": 0,
-   "cozum_uzunluk": 4,
-   "kaynak": "beam"
-  },
-  {
-   "seviye": 4,
-   "uzunluk": 5,
-   "cozuldu": true,
-   "deneme": 1,
-   "emu_yanilgi": 0,
-   "cozum_uzunluk": 4,
-   "kaynak": "beam"
-  },
-  {
-   "seviye": 4,
-   "uzunluk": 5,
-   "cozuldu": true,
-   "deneme": 1,
-   "emu_yanilgi": 0,
-   "cozum_uzunluk": 4,
-   "kaynak": "beam"
-  },
-  {
-   "seviye": 4,
-   "uzunluk": 5,
-   "cozuldu": true,
-   "deneme": 1,
-   "emu_yanilgi": 0,
-   "cozum_uzunluk": 4,
-   "kaynak": "beam"
-  },
-  {
-   "seviye": 4,
-   "uzunluk": 5,
-   "cozuldu": true,
-   "deneme": 1,
-   "emu_yanilgi": 0,
-   "cozum_uzunluk": 4,
-   "kaynak": "beam"
-  },
-  {
-   "seviye": 4,
-   "uzunluk": 5,
-   "cozuldu": true,
-   "deneme": 1,
-   "emu_yanilgi": 0,
-   "cozum_uzunluk": 4,
-   "kaynak": "beam"
-  },
-  {
-   "seviye": 4,
-   "uzunluk": 5,
-   "cozuldu": true,
-   "deneme": 1,
-   "emu_yanilgi": 0,
-   "cozum_uzunluk": 4,
-   "kaynak": "beam"
-  },
-  {
-   "seviye": 4,
-   "uzunluk": 5,
-   "cozuldu": true,
-   "deneme": 1,
-   "emu_yanilgi": 0,
-   "cozum_uzunluk": 4,
-   "kaynak": "beam"
-  },
-  {
-   "seviye": 4,
-   "uzunluk": 5,
-   "cozuldu": true,
-   "deneme": 1,
-   "emu_yanilgi": 0,
-   "cozum_uzunluk": 4,
-   "kaynak": "beam"
-  },
-  {
-   "seviye": 4,
    "uzunluk": 5,
    "cozuldu": true,
    "deneme": 1,
@@ -1207499,6 +1207175,330 @@
    "emu_yanilgi": 0,
    "cozum_uzunluk": 4,
    "kaynak": "beam"
+  },
+  {
+   "seviye": 4,
+   "uzunluk": 5,
+   "cozuldu": true,
+   "deneme": 1,
+   "emu_yanilgi": 0,
+   "cozum_uzunluk": 4,
+   "kaynak": "beam"
+  },
+  {
+   "seviye": 4,
+   "uzunluk": 5,
+   "cozuldu": true,
+   "deneme": 1,
+   "emu_yanilgi": 0,
+   "cozum_uzunluk": 4,
+   "kaynak": "beam"
+  },
+  {
+   "seviye": 4,
+   "uzunluk": 5,
+   "cozuldu": true,
+   "deneme": 1,
+   "emu_yanilgi": 0,
+   "cozum_uzunluk": 4,
+   "kaynak": "beam"
+  },
+  {
+   "seviye": 4,
+   "uzunluk": 5,
+   "cozuldu": true,
+   "deneme": 1,
+   "emu_yanilgi": 0,
+   "cozum_uzunluk": 4,
+   "kaynak": "beam"
+  },
+  {
+   "seviye": 4,
+   "uzunluk": 5,
+   "cozuldu": true,
+   "deneme": 1,
+   "emu_yanilgi": 0,
+   "cozum_uzunluk": 4,
+   "kaynak": "beam"
+  },
+  {
+   "seviye": 4,
+   "uzunluk": 5,
+   "cozuldu": true,
+   "deneme": 1,
+   "emu_yanilgi": 0,
+   "cozum_uzunluk": 4,
+   "kaynak": "beam"
+  },
+  {
+   "seviye": 4,
+   "uzunluk": 5,
+   "cozuldu": true,
+   "deneme": 1,
+   "emu_yanilgi": 0,
+   "cozum_uzunluk": 4,
+   "kaynak": "beam"
+  },
+  {
+   "seviye": 4,
+   "uzunluk": 5,
+   "cozuldu": true,
+   "deneme": 1,
+   "emu_yanilgi": 0,
+   "cozum_uzunluk": 4,
+   "kaynak": "beam"
+  },
+  {
+   "seviye": 4,
+   "uzunluk": 5,
+   "cozuldu": true,
+   "deneme": 1,
+   "emu_yanilgi": 0,
+   "cozum_uzunluk": 4,
+   "kaynak": "beam"
+  },
+  {
+   "seviye": 4,
+   "uzunluk": 5,
+   "cozuldu": true,
+   "deneme": 1,
+   "emu_yanilgi": 0,
+   "cozum_uzunluk": 4,
+   "kaynak": "beam"
+  },
+  {
+   "seviye": 4,
+   "uzunluk": 5,
+   "cozuldu": true,
+   "deneme": 1,
+   "emu_yanilgi": 0,
+   "cozum_uzunluk": 4,
+   "kaynak": "beam"
+  },
+  {
+   "seviye": 4,
+   "uzunluk": 5,
+   "cozuldu": true,
+   "deneme": 1,
+   "emu_yanilgi": 0,
+   "cozum_uzunluk": 4,
+   "kaynak": "beam"
+  },
+  {
+   "seviye": 4,
+   "uzunluk": 5,
+   "cozuldu": true,
+   "deneme": 1,
+   "emu_yanilgi": 0,
+   "cozum_uzunluk": 4,
+   "kaynak": "beam"
+  },
+  {
+   "seviye": 4,
+   "uzunluk": 5,
+   "cozuldu": true,
+   "deneme": 1,
+   "emu_yanilgi": 0,
+   "cozum_uzunluk": 4,
+   "kaynak": "beam"
+  },
+  {
+   "seviye": 4,
+   "uzunluk": 5,
+   "cozuldu": true,
+   "deneme": 1,
+   "emu_yanilgi": 0,
+   "cozum_uzunluk": 4,
+   "kaynak": "beam"
+  },
+  {
+   "seviye": 4,
+   "uzunluk": 5,
+   "cozuldu": true,
+   "deneme": 1,
+   "emu_yanilgi": 0,
+   "cozum_uzunluk": 4,
+   "kaynak": "beam"
+  },
+  {
+   "seviye": 4,
+   "uzunluk": 5,
+   "cozuldu": true,
+   "deneme": 1,
+   "emu_yanilgi": 0,
+   "cozum_uzunluk": 4,
+   "kaynak": "beam"
+  },
+  {
+   "seviye": 4,
+   "uzunluk": 5,
+   "cozuldu": true,
+   "deneme": 1,
+   "emu_yanilgi": 0,
+   "cozum_uzunluk": 4,
+   "kaynak": "beam"
+  },
+  {
+   "seviye": 4,
+   "uzunluk": 5,
+   "cozuldu": true,
+   "deneme": 1,
+   "emu_yanilgi": 0,
+   "cozum_uzunluk": 4,
+   "kaynak": "beam"
+  },
+  {
+   "seviye": 4,
+   "uzunluk": 5,
+   "cozuldu": true,
+   "deneme": 1,
+   "emu_yanilgi": 0,
+   "cozum_uzunluk": 4,
+   "kaynak": "beam"
+  },
+  {
+   "seviye": 4,
+   "uzunluk": 5,
+   "cozuldu": true,
+   "deneme": 1,
+   "emu_yanilgi": 0,
+   "cozum_uzunluk": 4,
+   "kaynak": "beam"
+  },
+  {
+   "seviye": 4,
+   "uzunluk": 5,
+   "cozuldu": true,
+   "deneme": 1,
+   "emu_yanilgi": 0,
+   "cozum_uzunluk": 4,
+   "kaynak": "beam"
+  },
+  {
+   "seviye": 4,
+   "uzunluk": 5,
+   "cozuldu": true,
+   "deneme": 1,
+   "emu_yanilgi": 0,
+   "cozum_uzunluk": 4,
+   "kaynak": "beam"
+  },
+  {
+   "seviye": 4,
+   "uzunluk": 5,
+   "cozuldu": true,
+   "deneme": 1,
+   "emu_yanilgi": 0,
+   "cozum_uzunluk": 4,
+   "kaynak": "beam"
+  },
+  {
+   "seviye": 4,
+   "uzunluk": 5,
+   "cozuldu": true,
+   "deneme": 1,
+   "emu_yanilgi": 0,
+   "cozum_uzunluk": 4,
+   "kaynak": "beam"
+  },
+  {
+   "seviye": 4,
+   "uzunluk": 5,
+   "cozuldu": true,
+   "deneme": 1,
+   "emu_yanilgi": 0,
+   "cozum_uzunluk": 4,
+   "kaynak": "beam"
+  },
+  {
+   "seviye": 4,
+   "uzunluk": 5,
+   "cozuldu": true,
+   "deneme": 1,
+   "emu_yanilgi": 0,
+   "cozum_uzunluk": 4,
+   "kaynak": "beam"
+  },
+  {
+   "seviye": 4,
+   "uzunluk": 5,
+   "cozuldu": true,
+   "deneme": 1,
+   "emu_yanilgi": 0,
+   "cozum_uzunluk": 4,
+   "kaynak": "beam"
+  },
+  {
+   "seviye": 4,
+   "uzunluk": 5,
+   "cozuldu": true,
+   "deneme": 1,
+   "emu_yanilgi": 0,
+   "cozum_uzunluk": 4,
+   "kaynak": "beam"
+  },
+  {
+   "seviye": 4,
+   "uzunluk": 5,
+   "cozuldu": true,
+   "deneme": 1,
+   "emu_yanilgi": 0,
+   "cozum_uzunluk": 4,
+   "kaynak": "beam"
+  },
+  {
+   "seviye": 4,
+   "uzunluk": 5,
+   "cozuldu": true,
+   "deneme": 1,
+   "emu_yanilgi": 0,
+   "cozum_uzunluk": 4,
+   "kaynak": "beam"
+  },
+  {
+   "seviye": 4,
+   "uzunluk": 5,
+   "cozuldu": true,
+   "deneme": 1,
+   "emu_yanilgi": 0,
+   "cozum_uzunluk": 4,
+   "kaynak": "beam"
+  },
+  {
+   "seviye": 4,
+   "uzunluk": 5,
+   "cozuldu": true,
+   "deneme": 1,
+   "emu_yanilgi": 0,
+   "cozum_uzunluk": 4,
+   "kaynak": "beam"
+  },
+  {
+   "seviye": 4,
+   "uzunluk": 5,
+   "cozuldu": true,
+   "deneme": 1,
+   "emu_yanilgi": 0,
+   "cozum_uzunluk": 4,
+   "kaynak": "beam"
+  },
+  {
+   "seviye": 4,
+   "uzunluk": 5,
+   "cozuldu": true,
+   "deneme": 1,
+   "emu_yanilgi": 0,
+   "cozum_uzunluk": 4,
+   "kaynak": "beam"
+  },
+  {
+   "seviye": 4,
+   "uzunluk": 5,
+   "cozuldu": true,
+   "deneme": 1,
+   "emu_yanilgi": 0,
+   "cozum_uzunluk": 4,
+   "kaynak": "beam"
   }
  ],
  "max_length": 10,
@@ -1207510,7 +1207510,7 @@
  },
  "level_start_idx": 0,
  "max_level": 4,
- "total_tasks": 284026,
+ "total_tasks": 284242,
  "failures": {
   "v2:r[rax,rbx]:f[]:000000000001110000": [
    [
