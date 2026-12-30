@@ -2170,6 +2170,57 @@ def _dedup_uygun(code) -> bool:
     return not any(fc in c for fc in _FLOW_CONTROL_CODES)
 
 
+def _macro_footprint(
+    codes: Sequence[str],
+    registers: Sequence[str],
+) -> Dict[str, Set[str]]:
+    """Bir kod dizisinin hangi yazmacıları, bellek adreslerini ve bayrakları
+    okuduğunu/yazdığını döner.
+
+    Döner: {"writes": set(), "reads": set(), "flags": set(), "mem": set()}
+    """
+    writes: Set[str] = set()
+    reads: Set[str] = set()
+    flags: Set[str] = set()
+    mem: Set[str] = set()
+
+    for code in codes:
+        parts = code.split()
+        if not parts:
+            continue
+        mnemonic = parts[0].lower()
+        operands = [p.strip().rstrip(",") for p in parts[1:]]
+
+        for op in operands:
+            if "[" in op:
+                mem.add(op)
+                inner = op.strip("[]").split("+")[0].strip()
+                if inner in registers:
+                    reads.add(inner)
+
+        if len(operands) >= 1:
+            dst = operands[0]
+            if dst in registers:
+                writes.add(dst)
+            elif dst.startswith("["):
+                mem.add(dst)
+
+        if len(operands) >= 2:
+            src = operands[1]
+            if src in registers:
+                reads.add(src)
+            elif src.startswith("["):
+                mem.add(src)
+
+        if mnemonic in (
+            "add", "sub", "imul", "and", "or", "xor", "inc", "dec",
+            "neg", "shl", "shr", "sar", "cmp", "test",
+        ):
+            flags.update(("ZF", "CF", "OF"))
+
+    return {"writes": writes, "reads": reads, "flags": flags, "mem": mem}
+
+
 def score_yogun(
     emulator: Emulator,
     program: List[OP],
@@ -2855,6 +2906,72 @@ class BeamSearchSolver:
                 elif len(scratch_ops) < 2:
                     scratch_ops.append(op)
             selected_ops = filtered_ops + scratch_ops
+
+        # --- Hierarchical Macro-Search: seviye 3 ve 4 için makro-op havuzu ---
+        # Kayıtlı primitivler ve kısa çözüm programları (2-4 komut) mevcut
+        # görevin hedef yazmaçları/belleği/bayraklarıyla örtüşüyorsa makro olarak
+        # kullanılır. Exact context_key eşleşmesi ZORUNLU DEĞIL, böylece
+        # farklı görevlerden öğrenilen kalıplar genelleştirilebilir.
+        macro_ops: List[List[OP]] = []
+        if state is not None and level >= 3:
+            # Tüm bağlamlardan primitiv ve programları topla
+            candidate_codes: List[List[str]] = []
+            for _ctx, prims in state.primitives.items():
+                for p in prims:
+                    candidate_codes.append([p])
+            for _ctx, progs in state.programs.items():
+                for pg in progs:
+                    if 2 <= len(pg) <= 4:
+                        candidate_codes.append(list(pg))
+
+            # Görev hedefleri
+            flag_targets = {
+                f for ex in egitim for f in ("ZF", "CF", "OF") if f in ex.get("cikti", {})
+            }
+            mem_targets: Set[str] = set()
+            for ex in egitim:
+                b = ex.get("cikti", {}).get("bellek")
+                if isinstance(b, dict):
+                    mem_targets.update(b.keys())
+
+            # operation_by_code: kod dizisi -> OP tuple
+            op_by_code: Dict[str, OP] = {}
+            for op in selected_ops:
+                op_by_code[op[1]] = op
+
+            seen_macro_keys: Set[Tuple[str, ...]] = set()
+            for codes in candidate_codes:
+                if len(macro_ops) >= 32:
+                    break
+                key = tuple(codes)
+                if key in seen_macro_keys:
+                    continue
+                seen_macro_keys.add(key)
+
+                # Akış kontrolü içeren makroları dışla (tahmin edilmez davranış)
+                if any(c.endswith(":") or any(fc in c.lower() for fc in _FLOW_CONTROL_CODES) for c in codes):
+                    continue
+
+                footprint = _macro_footprint(codes, registers)
+                writes = footprint["writes"]
+                flags = footprint["flags"]
+                mems = footprint["mem"]
+
+                # Örtüşme kontrolü: hedef yazmaç, bayrak veya bellek ile örtüşmeli
+                overlaps_target = bool(
+                    writes & degisen_yazmaclar
+                    or flags & flag_targets
+                    or mems & mem_targets
+                )
+                if not overlaps_target:
+                    continue
+
+                # Tüm komutlar selected_ops içinde olmalı
+                ops = [op_by_code.get(c) for c in codes]
+                if any(o is None for o in ops):
+                    continue
+                macro_ops.append([o for o in ops if o is not None])
+
         search_max_length = self.curriculum[level].max_instructions
         if task.program:
             search_max_length = min(search_max_length, len(task.program))
@@ -3027,6 +3144,39 @@ class BeamSearchSolver:
             if state is None:
                 return
             state.remember_program((ctx_fine, ctx_coarse), codes)
+
+            # Alt-primitif çıkarma: çok komutlu çözümlerden 2-3 komutluk
+            # tek-register/mem/flag dönüşümlerini ayıkla ve primitif olarak kaydet.
+            # Exact context_key zorunlu değil; farklı görevlerde de kullanılabilir.
+            if record_to_brain and len(codes) >= 2:
+                for start in range(len(codes)):
+                    for length in (2, 3):
+                        end = start + length
+                        if end > len(codes):
+                            continue
+                        sub = list(codes[start:end])
+                        # Akış kontrolü içeren alt dizileri atla
+                        if any(
+                            c.endswith(":")
+                            or any(fc in c.lower() for fc in _FLOW_CONTROL_CODES)
+                            for c in sub
+                        ):
+                            continue
+                        # Bu alt dizinin hedef yazmaçlarını/bayraklarını hesapla
+                        fp = _macro_footprint(sub, registers)
+                        if not (fp["writes"] & degisen_yazmaclar or fp["flags"]):
+                            continue
+                        # Geniş bağlam anahtarı: seviye + değişen yazmaç imzası
+                        wide_ctx = (
+                            f"v{level}:w[{','.join(sorted(fp['writes']))}]"
+                            f":f[{','.join(sorted(fp['flags']))}]"
+                        )
+                        existing = state.primitives.get(wide_ctx, [])
+                        sub_key = tuple(sub)
+                        if sub_key not in {tuple(x) for x in existing}:
+                            existing.append(sub)
+                            del existing[:-256]
+                            state.primitives[wide_ctx] = existing
 
         # --- 1. Aynı bağlamda daha önce doğrulanan programları yeniden kullan ---
         if state is not None:
@@ -3781,6 +3931,132 @@ class BeamSearchSolver:
                             if komut_prefix not in ("cmp", "test", "syscall", "push", "pop"):
                                 puan += 0.3
                         yeni_beam.append((yeni_program, puan))
+
+                    # --- Makro-op genişleme: tüm makroyu tek adımda ekle ---
+                    if macro_ops and mevcut_uzunluk + 1 <= search_max_length:
+                        for macro in macro_ops:
+                            macro_len = len(macro)
+                            if mevcut_uzunluk + macro_len > search_max_length:
+                                continue
+                            macro_codes = tuple(c for _, c, _ in macro)
+                            if any(c.endswith(":") for c in macro_codes):
+                                continue
+                            yeni_program_macro = program + macro
+                            anahtar_macro = tuple(k for _, k, _ in yeni_program_macro)
+                            if state is not None and anahtar_macro in failure_cache:
+                                continue
+                            if anahtar_macro in seen:
+                                continue
+                            seen.add(anahtar_macro)
+                            if exhausted():
+                                break
+
+                            branch_ops_macro = [c for _, c, _ in yeni_program_macro]
+                            goal_flags_macro: dict[str, Any] = {}
+                            if egitim:
+                                for f in ("ZF", "CF", "OF"):
+                                    if f in egitim[0].get("cikti", {}):
+                                        goal_flags_macro[f] = egitim[0]["cikti"][f]
+
+                            dedup_safe_macro = all(
+                                _dedup_uygun(c) for _, c, _ in yeni_program_macro
+                            )
+                            dedup_sig_parts_macro = []
+                            hamming_toplam_macro = 0.0
+                            tam_eslesme_macro = 0.0
+                            kirli_macro = True
+                            run_failed_macro = False
+
+                            for ex_i, ex in enumerate(egitim):
+                                initial = {r: ex.get(r, 0) for r in registers}
+                                expected = ex["cikti"]
+                                res = self.emulator.run(
+                                    yeni_program_macro,
+                                    initial,
+                                    include_flags=True,
+                                    include_memory=bool(memory_registers),
+                                    initial_memory=ex.get("bellek_girdi"),
+                                )
+                                if res is None:
+                                    run_failed_macro = True
+                                    break
+                                if ex_i == 0:
+                                    branch_flags_macro = {
+                                        f: res[f]
+                                        for f in ("ZF", "CF", "OF")
+                                        if f in res
+                                    }
+                                if kirli_macro:
+                                    for r in registers:
+                                        if r != "rsp" and res.get(r, 0) != initial.get(r, 0):
+                                            kirli_macro = False
+                                            break
+                                    if kirli_macro:
+                                        for f in ("ZF", "CF", "OF"):
+                                            if f in res and res[f] != initial.get(f, 0):
+                                                kirli_macro = False
+                                                break
+                                if dedup_safe_macro:
+                                    reg_part = tuple(
+                                        res[r] for r in registers if r != "rsp"
+                                    )
+                                    flag_part = (res["ZF"], res["CF"], res["OF"])
+                                    mem_part = (
+                                        tuple(
+                                            sorted(res.get("bellek", {}).items())
+                                        )
+                                        if memory_registers
+                                        else ()
+                                    )
+                                    dedup_sig_parts_macro.append(
+                                        (reg_part, flag_part, mem_part)
+                                    )
+
+                                hamming_toplam_macro += self.emulator._hamming_puani(
+                                    res, expected, initial, degisen_yazmaclar
+                                )
+                                if all(res.get(k) == expected[k] for k in expected):
+                                    tam_eslesme_macro += 1.0
+
+                            if run_failed_macro or kirli_macro:
+                                continue
+
+                            pruned_macro, reason_macro = pruner.should_prune(
+                                branch_ops_macro,
+                                level=level,
+                                mode=mode,
+                                target_flow_id=target_flow_id,
+                                current_flags=branch_flags_macro,
+                                expected_flags=goal_flags_macro,
+                                is_complete=len(branch_ops_macro)
+                                >= search_max_length,
+                            )
+                            if pruned_macro:
+                                logger.debug(
+                                    "flow_prune_macro: %s (%s)",
+                                    reason_macro,
+                                    " ".join(branch_ops_macro),
+                                )
+                                continue
+
+                            if dedup_safe_macro:
+                                dedup_sig_macro = tuple(dedup_sig_parts_macro)
+                                if dedup_sig_macro in dedup_seen:
+                                    continue
+                                dedup_seen.add(dedup_sig_macro)
+
+                            explored[0] += 1
+                            attempts += 1
+                            for prefix, _code, _fn in macro:
+                                attempts_detail[prefix] = (
+                                    attempts_detail.get(prefix, 0) + 1
+                                )
+                            puan_macro = hamming_toplam_macro / max(
+                                1, len(egitim)
+                            )
+                            if tam_eslesme_macro >= len(egitim):
+                                puan_macro += _EXACT_BONUS
+                            yeni_beam.append((yeni_program_macro, puan_macro))
                 if exhausted():
                     # Bütçe bu seviyenin ortasında bitti. Eskiden yeni_beam burada
                     # atılıyordu; oysa içinde eğitim örneklerinin tamamını sağlayan
